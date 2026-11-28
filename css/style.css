@@ -328,3 +328,6 @@
  .site-nav .nav-links a{font-size:1rem;padding:12px 8px}
  .site-nav .nav-links .nav-action{padding:12px 15px;text-align:center}
 }
+.nav-links .nav-industrial{color:#f5c400;font-weight:600}.nav-links .nav-industrial:hover{color:#ffd633}
+.industrial-banner{background:#0e1013;border-top:3px solid #f5c400;border-bottom:1px solid var(--rule)}.industrial-banner-inner{display:flex;align-items:center;justify-content:space-between;gap:32px;padding:38px 0}.industrial-banner-tag{font:600 .8rem var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#f5c400;margin-bottom:10px}.industrial-banner h2{font:700 clamp(1.5rem,2.6vw,2.1rem)/1.1 var(--sans);text-transform:uppercase;letter-spacing:.01em;color:var(--white);margin-bottom:10px;max-width:none}.industrial-banner p{margin:0;max-width:640px}.industrial-banner-cta{flex:none;display:inline-flex;align-items:center;gap:8px;background:#f5c400;color:#0b0b0b;padding:14px 22px;min-height:50px;text-decoration:none;font:600 .95rem var(--sans);text-transform:uppercase;letter-spacing:.06em}.industrial-banner-cta:hover{background:#ffd633}
+@media(max-width:760px){.industrial-banner-inner{flex-direction:column;align-items:flex-start;gap:20px}.industrial-banner-cta{width:100%;justify-content:center}}
