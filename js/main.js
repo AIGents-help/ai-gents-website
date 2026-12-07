@@ -40,7 +40,7 @@
   const form = document.querySelector('#inquiry-form');
   if (!form) return;
   const choice = new URLSearchParams(location.search).get('service');
-  const choices = {platform:'Proprietary business platform', workflow:'Field to Flow assessment', documents:'Workflow and documents', advisory:'Field to Flow assessment', language:'Corporate language development', website:'Website or portal'};
+  const choices = {platform:'Proprietary business platform', workflow:'Field to Flow assessment', documents:'Workflow and documents', advisory:'Field to Flow assessment', language:'Corporate language development', website:'Website or portal', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant'};
   if (choices[choice]) form.elements.service.value = choices[choice];
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
