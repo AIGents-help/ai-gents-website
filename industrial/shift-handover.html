@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift Handover Assistant for Refineries &amp; Chemical Plants | AI Gents Industrial</title>
+<meta name="description" content="An AI shift handover assistant for refineries and chemical plants. Turns operator logs into a structured handover brief where every item cites its log line. Advisory only, built on Claude.">
+<link rel="canonical" href="https://aigents.help/industrial/shift-handover">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Gents Industrial">
+<meta property="og:url" content="https://aigents.help/industrial/shift-handover">
+<meta property="og:title" content="Shift Handover Assistant for Refineries &amp; Chemical Plants | AI Gents Industrial">
+<meta property="og:description" content="An AI shift handover assistant for refineries and chemical plants. Turns operator logs into a structured handover brief where every item cites its log line. Advisory only, built on Claude.">
+<meta property="og:image" content="https://aigents.help/images/ai-gents-social-preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0e1013">
+<link rel="icon" type="image/png" href="/images/logo-white.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/industrial.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Service", "@id": "https://aigents.help/industrial/shift-handover#service", "name": "Shift Handover Assistant", "serviceType": "AI shift handover assistant for process plants", "description": "An AI shift handover assistant for refineries and chemical plants. Turns operator logs into a structured handover brief where every item cites its log line. Advisory only, built on Claude.", "url": "https://aigents.help/industrial/shift-handover", "provider": {"@id": "https://aigents.help/industrial#organization"}, "audience": {"@type": "BusinessAudience", "name": "Refineries and chemical process plants"}}, {"@type": "Organization", "@id": "https://aigents.help/industrial#organization", "name": "AI Gents Industrial", "url": "https://aigents.help/industrial", "parentOrganization": {"@id": "https://aigents.help/#organization"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does it connect to the DCS or historian?", "acceptedAnswer": {"@type": "Answer", "text": "No. It reads shift logs and notes only. It has no connection to control systems and cannot change anything in the plant."}}, {"@type": "Question", "name": "What if it misses something or gets it wrong?", "acceptedAnswer": {"@type": "Answer", "text": "Every item cites its source line so it can be checked quickly, and the outgoing operator still reviews and signs the handover. The brief supports the handover; it does not replace it."}}, {"@type": "Question", "name": "What logging systems does it work with?", "acceptedAnswer": {"@type": "Answer", "text": "We start with however your unit logs today, whether that is an electronic logbook export, a shared document or typed notes, and agree the data path with your IT team during discovery."}}, {"@type": "Question", "name": "Where does our data go?", "acceptedAnswer": {"@type": "Answer", "text": "It is agreed with your IT and security teams before anything runs. Your logs are used only for your agent and are not used to train public models."}}, {"@type": "Question", "name": "Who builds it?", "acceptedAnswer": {"@type": "Answer", "text": "A refinery operator who has stood rotating shifts, and a data analyst who leads accuracy testing."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "AI Gents Industrial", "item": "https://aigents.help/industrial"}, {"@type": "ListItem", "position": 2, "name": "Shift Handover Assistant", "item": "https://aigents.help/industrial/shift-handover"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="AI Gents Industrial">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/industrial" aria-label="AI Gents Industrial home"><img src="/images/logo-white.png" alt="" width="36" height="36"><span class="brand-name">AI Gents <b>Industrial</b></span></a>
+    <div class="nav-links">
+      <a href="/industrial/shift-handover" aria-current="page">Shift handover</a>
+      <a href="/industrial/procedure-qa">Procedure Q&amp;A</a>
+      <a href="/industrial/incident-reports">Incident reports</a>
+      <a class="nav-cta" href="/industrial?agent=shift-handover#contact">Book a call</a>
+    </div>
+  </div>
+</nav>
+<main id="main">
+<header class="hero">
+  <div class="wrap">
+    <p class="crumb"><a href="/industrial">AI Gents Industrial</a> / AGI-01</p>
+    <p class="tag">AGI-01 · Shift Handover Assistant</p>
+    <h1>Shift handovers that don’t drop items</h1>
+    <p class="lede">The agent reads a shift’s operator log and drafts a structured handover brief. Every item cites the log line it came from, so the incoming crew can check it in seconds.</p>
+    <div class="actions"><a class="btn btn-primary" href="/industrial?agent=shift-handover#contact">Book a 20-minute call</a><a class="btn btn-ghost" href="#example">See an example</a></div>
+    <p class="hero-note">Built on Claude · Advisory only · Your documents stay your documents</p>
+  </div>
+</header>
+<section class="section" aria-labelledby="problem-h"><div class="wrap">
+  <p class="tag">The problem</p><h2 id="problem-h">Where handovers break down</h2>
+  <div class="grid3"><article class="plate"><span class="plate-id">01</span><h3>Items get lost between shifts</h3><p>Open work, bypassed equipment and active permits sit in a long log and don’t make it into the verbal handover.</p></article><article class="plate"><span class="plate-id">02</span><h3>Logs are hard to scan</h3><p>Free-text entries, abbreviations and late additions make the important items hard to find at 0600.</p></article><article class="plate"><span class="plate-id">03</span><h3>Every handover looks different</h3><p>Quality depends on who is writing it and how tired they are.</p></article></div>
+</div></section>
+<section class="section section-alt" aria-labelledby="does-h"><div class="wrap">
+  <p class="tag">What it does</p><h2 id="does-h">A consistent brief, every shift</h2>
+  <div class="grid3"><article class="plate plate-accent"><span class="plate-id">Structure</span><h3>Sorted brief</h3><p>Groups the log into open items, equipment status, bypasses and overrides, permits, and watch items for the next shift.</p></article><article class="plate plate-accent"><span class="plate-id">Trace</span><h3>Every item cited</h3><p>Each line in the brief links back to the log entry it came from. Nothing appears without a source.</p></article><article class="plate plate-accent"><span class="plate-id">Flag</span><h3>Gaps called out</h3><p>Flags items that look open with no follow-up, and anything the log mentions once and never closes.</p></article></div>
+</div></section>
+<section class="section" id="example" aria-labelledby="example-h"><div class="wrap">
+  <p class="tag">Example output</p><h2 id="example-h">What the incoming crew sees</h2>
+  <figure class="sample"><div class="sample-head"><span>UNIT 2 · NIGHTS → DAYS HANDOVER (SAMPLE)</span><b>DRAFT · FOR REVIEW</b></div><ul class="sample-list"><li><span class="sample-k">Open item</span><span class="sample-v">P-201B seal leak reported 02:10. Maintenance notified, work order pending.</span><span class=sample-src>Log 02:10</span></li><li><span class="sample-k">Bypass</span><span class="sample-v">High-level alarm on V-204 in bypass for instrument work. Permit still open.</span><span class=sample-src>Log 23:45</span></li><li><span class="sample-k">Watch</span><span class="sample-v">Reflux drum level trending up since 04:00. Operator adjusted twice.</span><span class=sample-src>Log 04:05, 04:40</span></li><li><span class="sample-k">Flag</span><span class="sample-v">Hot work permit HW-118 opened 21:30. No closure entry found in this log.</span><span class=sample-src>Log 21:30</span></li></ul>
+  <figcaption>Illustrative example on synthetic data. Not from any real plant.</figcaption></figure>
+</div></section>
+<section class="safety" aria-labelledby="safety-h"><div class="wrap safety-inner">
+  <h2 id="safety-h" class="safety-title">Advisory only.</h2>
+  <p class="safety-copy">The agent drafts and flags. It never connects to control systems, never gives operating instructions, and never replaces your procedures or management of change. A qualified person always reviews and signs off.</p>
+</div></section>
+<section class="section" aria-labelledby="how-h"><div class="wrap">
+  <p class="tag">How a pilot works</p><h2 id="how-h">Start with one unit. Prove it. Then grow.</h2>
+  <ol class="steps">
+    <li class="step"><span class="step-no">1</span><div><h3>Discovery sprint <span class="step-time">2 weeks</span></h3><p>Map one unit’s handover: what gets logged, what gets missed, and what a good brief looks like to your crews.</p></div></li>
+    <li class="step"><span class="step-no">2</span><div><h3>Pilot <span class="step-time">6–10 weeks</span></h3><p>The agent runs on your unit’s historical logs first, with accuracy checks against what supervisors actually handed over, then alongside live shifts.</p></div></li>
+    <li class="step"><span class="step-no">3</span><div><h3>Run and improve <span class="step-time">Monthly</span></h3><p>Monthly quality review, format updates and expansion to more units.</p></div></li>
+  </ol>
+</div></section>
+<section class="section section-alt" aria-labelledby="faq-h"><div class="wrap">
+  <p class="tag">Questions</p><h2 id="faq-h">What plant teams ask first</h2>
+  <div class="faq"><details><summary>Does it connect to the DCS or historian?</summary><p>No. It reads shift logs and notes only. It has no connection to control systems and cannot change anything in the plant.</p></details><details><summary>What if it misses something or gets it wrong?</summary><p>Every item cites its source line so it can be checked quickly, and the outgoing operator still reviews and signs the handover. The brief supports the handover; it does not replace it.</p></details><details><summary>What logging systems does it work with?</summary><p>We start with however your unit logs today, whether that is an electronic logbook export, a shared document or typed notes, and agree the data path with your IT team during discovery.</p></details><details><summary>Where does our data go?</summary><p>It is agreed with your IT and security teams before anything runs. Your logs are used only for your agent and are not used to train public models.</p></details><details><summary>Who builds it?</summary><p>A refinery operator who has stood rotating shifts, and a data analyst who leads accuracy testing.</p></details></div>
+</div></section>
+<section class="section" aria-labelledby="more-h"><div class="wrap">
+  <p class="tag">The other agents</p><h2 id="more-h">One job each. Use one or all three.</h2>
+  <div class="grid2"><a class="plate plate-link" href="/industrial/procedure-qa"><span class="plate-id">AGI-02</span><h3>Procedure Q&A</h3><p>Plain-English answers to operator questions, sourced from your own SOPs. <span aria-hidden="true">→</span></p></a><a class="plate plate-link" href="/industrial/incident-reports"><span class="plate-id">AGI-03</span><h3>Incident Report Drafting</h3><p>Drafts near-miss and incident reports and spots recurring patterns. <span aria-hidden="true">→</span></p></a></div>
+</div></section>
+<section class="section section-alt cta-band" aria-labelledby="cta-h"><div class="wrap">
+  <p class="tag">Next step</p><h2 id="cta-h">Pick one unit. We’ll start there.</h2>
+  <p>Tell us which unit and what gets missed at handover today.</p>
+  <a class="btn btn-primary" href="/industrial?agent=shift-handover#contact">Book a 20-minute call</a>
+</div></section>
+</main>
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div><a class="brand" href="/industrial"><img src="/images/logo-white.png" alt="" width="32" height="32"><span class="brand-name">AI Gents <b>Industrial</b></span></a>
+      <p class="fine">An <a href="/">AI Gents</a> company · Built on Claude</p></div>
+    <div class="footer-links"><a href="/industrial/shift-handover">Shift handover</a><a href="/industrial/procedure-qa">Procedure Q&amp;A</a><a href="/industrial/incident-reports">Incident reports</a><a href="mailto:contact@aigents.help">contact@aigents.help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+  </div>
+  <div class="wrap fine footer-bottom">© 2026 AI Gents LLC</div>
+</footer>
+</body>
+</html>

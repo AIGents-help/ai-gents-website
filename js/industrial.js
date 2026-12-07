@@ -10,6 +10,10 @@
   // Public (anon) key, same one the main site already uses.
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwY3ZmZXpmbWVncXFqdW9ucmdsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzNDI5MDksImV4cCI6MjA5NTkxODkwOX0.3p2hvVCTERknQwgh6F3s98St0uNPDVtojH8XVBz2POc';
   const startedAt = Date.now();
+  // Prefill the message when arriving from a product page (?agent=shift-handover).
+  const agents = {'shift-handover':'Shift Handover Assistant', 'procedure-qa':'Procedure Q&A', 'incident-reports':'Incident Report Drafting'};
+  const agent = agents[new URLSearchParams(location.search).get('agent')];
+  if (agent && !form.elements.message.value) form.elements.message.value = 'Interested in: ' + agent + '\n\n';
 
   const say = (text, kind) => { status.textContent = text; status.className = 'status ' + (kind || ''); };
 
