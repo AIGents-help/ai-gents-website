@@ -1,0 +1,1 @@
+document.querySelectorAll('[data-picker]').forEach(function(p){var b=p.querySelectorAll('.prob'),v=p.querySelectorAll('.pp');p.addEventListener('click',function(e){var t=e.target.closest('.prob');if(!t)return;var i=+t.dataset.i;b.forEach(function(x){x.setAttribute('aria-pressed',String(+x.dataset.i===i))});v.forEach(function(x,k){x.hidden=k!==i})})});
