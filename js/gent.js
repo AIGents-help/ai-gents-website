@@ -158,9 +158,10 @@
     post({ action: 'chat', session_id: state.id, messages: state.messages })
       .then(function (res) {
         typing(false);
+        var reply = null;
         if (res.reply) {
           state.messages.push({ role: 'assistant', content: res.reply });
-          bubbleMsg('assistant', res.reply);
+          reply = bubbleMsg('assistant', res.reply);
         }
         if (res.service && res.service !== 'Not clear yet') state.service = res.service;
         if (res.summary) state.summary = res.summary;
@@ -169,6 +170,8 @@
         if (res.show_form) showForm(false);
         lockInput(state.locked);
         scroll();
+        // Keep the start of the Gent's answer in view, even when the form follows it.
+        if (reply && reply.offsetTop < log.scrollTop) log.scrollTop = reply.offsetTop - 12;
       })
       .catch(function () {
         typing(false);
