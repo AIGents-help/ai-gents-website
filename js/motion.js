@@ -68,6 +68,12 @@
 
   if (reduce) return;
 
+  // Hero video: load only when motion is allowed, and show it once it can play.
+  document.querySelectorAll('.hero-video[data-src]').forEach(function (v) {
+    v.addEventListener('canplay', function () { v.parentNode.classList.add('video-on'); v.play().catch(function () {}); }, { once: true });
+    v.src = v.getAttribute('data-src');
+  });
+
   // 4. Gentle hero parallax and the pinned story, driven by one rAF scroll loop.
   var story = document.querySelector('[data-story]');
   var steps = story ? story.querySelectorAll('.m-step') : [];

@@ -32,6 +32,12 @@
 @keyframes m-node{to{opacity:.9}}
 @keyframes m-pulse{to{stroke-dashoffset:0}}
 
+/* Rotating gold Gent video (homepage hero). Fades in over the gold mark once it can play. */
+.hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.6s ease;-webkit-mask:radial-gradient(closest-side,#000 58%,transparent 100%);mask:radial-gradient(closest-side,#000 58%,transparent 100%)}
+.hero-emblem.video-on .hero-video{opacity:.92}
+.hero-emblem.video-on .gent-mark{opacity:0;transition:opacity 1.2s}
+.hero-emblem.video-on .m-traces{opacity:.5}
+
 /* ---------- Marquee of where customers find you ---------- */
 .m-marquee{border-bottom:1px solid var(--rule);background:#0f1013;overflow:hidden;padding:18px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .m-marquee-track{display:flex;width:max-content;animation:m-marquee 42s linear infinite}
@@ -88,6 +94,7 @@
   .m-story-sticky{grid-template-columns:1fr}
   .m-story-visual{width:min(78%,360px);order:-1}
   .hero-emblem{right:-90px;top:-20px;width:300px}
+  .hero-emblem.video-on .hero-video{opacity:.4}
 }
 
 /* ---------- Reduced motion: show everything, stop the loops ---------- */
