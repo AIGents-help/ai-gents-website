@@ -43,8 +43,8 @@
 .m-marquee-track{display:flex;width:max-content;animation:m-marquee 42s linear infinite}
 .m-marquee:hover .m-marquee-track{animation-play-state:paused}
 .m-marquee ul{display:flex;align-items:center;gap:0;margin:0;padding:0;list-style:none}
-.m-marquee li{display:flex;align-items:center;font:400 clamp(1.1rem,2vw,1.5rem) var(--serif);color:var(--white);white-space:nowrap}
-.m-marquee li::after{content:'';width:7px;height:7px;margin:0 clamp(22px,3vw,40px);background:var(--gold);transform:rotate(45deg)}
+.m-marquee li{display:block;font:400 clamp(1.1rem,2vw,1.5rem) var(--serif);color:var(--white);white-space:nowrap}
+.m-marquee li::after{content:'';display:inline-block;vertical-align:middle;width:7px;height:7px;margin:0 clamp(22px,3vw,40px);background:var(--gold);transform:rotate(45deg)}
 .m-marquee li em{color:var(--gold)}
 @keyframes m-marquee{to{transform:translateX(-50%)}}
 
