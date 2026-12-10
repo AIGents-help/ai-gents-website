@@ -1,0 +1,16 @@
+/* Enterprise | Industrial switch under the logo, on every page.
+   Left = Enterprise (gold), right = Industrial (safety yellow). Plain links, so it works without JS. */
+.brand-stack{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.brand-stack .brand img{width:34px;height:34px}
+.side-switch{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid #3a3f49;border-radius:999px;padding:2px;background:#0b0c0e;font:700 .6rem/1 'DM Sans',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;isolation:isolate}
+.side-switch a{position:relative;z-index:1;display:block;padding:5px 11px;text-align:center;text-decoration:none;color:#9aa0aa;border-radius:999px;transition:color .35s;white-space:nowrap}
+.side-switch a:hover{color:#f5f4f0}
+.side-switch a[aria-current]{color:#0b0b0b}
+.side-switch::before{content:'';position:absolute;z-index:0;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:999px;background:#c8a96e;box-shadow:0 0 14px rgba(200,169,110,.35);transition:transform .45s cubic-bezier(.65,0,.35,1),background .45s,box-shadow .45s}
+.side-switch.is-industrial::before{transform:translateX(100%);background:#f5c400;box-shadow:0 0 14px rgba(245,196,0,.35)}
+/* The thumb glides across before the page changes (js/side-switch.js). */
+.side-switch.go-industrial::before{transform:translateX(100%);background:#f5c400}
+.side-switch.go-enterprise::before{transform:none;background:#c8a96e}
+.side-switch a:focus-visible{outline:2px solid #f5c400;outline-offset:2px}
+@media(max-width:760px){.side-switch{font-size:.56rem}.side-switch a{padding:4px 9px}.brand-stack{gap:3px}.brand-stack .brand img{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.side-switch::before{transition:none}}

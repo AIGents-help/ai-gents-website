@@ -1,0 +1,55 @@
+/* AI Gents Industrial: plant-floor motion with a light brass touch (gears, gauge, steam, rivets).
+   Professional first: safety yellow leads, brass only as trim. Loaded after industrial.css and motion.css. */
+:root{--brass:#b8894a;--brass-hi:#e3c27a}
+
+/* ---------- Hero machine ---------- */
+.hero{position:relative;overflow:hidden;isolation:isolate}
+.hero::after{content:'';position:absolute;inset:auto 0 0 0;height:10px;z-index:-1;background:repeating-linear-gradient(-45deg,#f5c400 0 14px,#0e1013 14px 28px);opacity:.85;background-size:39.6px 10px;animation:ind-hazard 2.4s linear infinite}
+.ind-machine{position:absolute;z-index:-1;right:max(-40px,calc((100vw - 1180px)/2 - 70px));top:50%;width:clamp(320px,40vw,560px);aspect-ratio:1;transform:translateY(-50%);pointer-events:none}
+.ind-svg{width:100%;height:100%;overflow:visible}
+.ind-gear{transform-box:fill-box;transform-origin:center}
+.ind-gear-big{animation:ind-spin 48s linear infinite}
+.ind-gear-small{animation:ind-spin 21.8s linear infinite reverse}
+.ind-mark{position:absolute;left:calc(330/560*100%);top:calc(250/560*100%);width:calc(200/560*100%);aspect-ratio:1;transform:translate(-50%,-52%);-webkit-mask:url(/images/gent-mark-industrial.png) center/contain no-repeat;mask:url(/images/gent-mark-industrial.png) center/contain no-repeat;background:linear-gradient(115deg,#9c7a12 0%,#f5c400 40%,#fff3b0 50%,#f5c400 60%,#9c7a12 100%);background-size:260% 100%;animation:m-sheen 8s ease-in-out infinite}
+.ind-needle{transform-origin:0 0;transform:rotate(-135deg);animation:ind-needle 2.6s cubic-bezier(.3,1.4,.5,1) .6s forwards,ind-jitter 3.2s ease-in-out 3.4s infinite}
+.ind-pipe path{fill:none;stroke:url(#brass);stroke-width:12;stroke-linecap:round}
+.ind-pipe .ind-flow{stroke:#f5c400;stroke-width:2;stroke-dasharray:6 14;opacity:.8;animation:ind-flow 1.4s linear infinite}
+.ind-steam circle{fill:#d9dde3;opacity:0;filter:blur(6px);animation:ind-steam 4.2s ease-out infinite}
+.ind-steam circle:nth-child(2){animation-delay:1.4s}
+.ind-steam circle:nth-child(3){animation-delay:2.8s}
+
+@keyframes ind-spin{to{transform:rotate(360deg)}}
+@keyframes ind-needle{to{transform:rotate(62deg)}}
+@keyframes ind-jitter{0%,100%{transform:rotate(62deg)}30%{transform:rotate(66deg)}55%{transform:rotate(59deg)}80%{transform:rotate(64deg)}}
+@keyframes ind-flow{to{stroke-dashoffset:-40}}
+@keyframes ind-steam{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.22}100%{opacity:0;transform:translate(-46px,-64px) scale(2.2)}}
+@keyframes ind-hazard{to{background-position:39.6px 0}}
+
+/* ---------- Plates get rivets and a brass edge on hover ---------- */
+.plate{background-image:radial-gradient(circle at 10px 10px,var(--brass-hi) 0 2.5px,transparent 3px),radial-gradient(circle at calc(100% - 10px) 10px,var(--brass-hi) 0 2.5px,transparent 3px),radial-gradient(circle at 10px calc(100% - 10px),var(--brass) 0 2.5px,transparent 3px),radial-gradient(circle at calc(100% - 10px) calc(100% - 10px),var(--brass) 0 2.5px,transparent 3px);transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s,border-color .35s}
+.plate:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 1px rgba(184,137,74,.45)}
+.m-ready .plate::after{background:var(--yellow)}
+
+/* ---------- Tag line: a short brass gauge rule that draws in ---------- */
+.m-ready .tag{position:relative}
+
+/* ---------- Ticker band under the hero ---------- */
+.ind-ticker{background:#0b0c0f;border-block:1px solid var(--rule);overflow:hidden;padding:14px 0;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.ind-ticker .m-marquee-track{animation-duration:36s}
+.ind-ticker ul{display:flex;margin:0;padding:0;list-style:none}
+.ind-ticker li{display:block;font:800 clamp(1rem,1.8vw,1.3rem)/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--text);white-space:nowrap}
+.ind-ticker li::after{content:'';display:inline-block;vertical-align:middle;width:12px;height:12px;margin:0 28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--brass-hi),var(--brass) 55%,#5a3d1b);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.ind-ticker li b{color:var(--yellow);font-weight:800}
+
+/* ---------- Industrial brand mark (hard hat) gets a slow yellow glint ---------- */
+.nav .brand img{transition:transform .4s}
+.brand-stack .brand img{width:30px;height:30px}
+.brand-stack .brand-name{font-size:1.15rem}
+.nav .brand:hover img{transform:rotate(-6deg)}
+
+@media(max-width:900px){.ind-machine{opacity:.28;right:-120px;width:380px}}
+@media(prefers-reduced-motion:reduce){
+  .hero::after,.ind-gear-big,.ind-gear-small,.ind-mark,.ind-pipe .ind-flow,.ind-steam circle{animation:none}
+  .ind-needle{animation:none;transform:rotate(62deg)}
+  .plate,.plate:hover{transition:none;transform:none}
+}

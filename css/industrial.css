@@ -7,6 +7,7 @@
   --text:#f4f5f2;
   --muted:#bcc1c8;
   --yellow:#f5c400;
+  --gold:var(--yellow); /* accent used by css/motion.css */
   --yellow-hi:#ffd633;
   --ink:#0b0b0b;
   --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif;
