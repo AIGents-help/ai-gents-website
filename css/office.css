@@ -455,3 +455,5 @@ form[data-proposal-decision] .btn{white-space:normal}
  .main .item{min-width:0;flex-wrap:wrap}
  .main .item>div:first-child{min-width:0;overflow-wrap:anywhere}
 }
+.event-row .event-main{min-width:0}.event-row .eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.event-side{letter-spacing:0;text-transform:none;font-weight:600}.event-side-industrial{background:#3d3410;color:#f2c94c}.event-fit{color:#cfc6b4}.event-dialog{padding:0;border:0;background:transparent;color:var(--text)}.event-dialog::backdrop{background:#000c}.event-dialog .dialog-card{width:min(92vw,560px)}details.card>summary{cursor:pointer;color:var(--gold);font-weight:600;margin-bottom:8px}
+@media(max-width:700px){.event-row{flex-direction:column;align-items:flex-start}.event-row .action-area{justify-content:flex-start}}
