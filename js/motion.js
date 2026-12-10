@@ -29,7 +29,7 @@
     el.classList.add('m-split');
     if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
   }
-  document.querySelectorAll('main h1, main section > .wrap > h2, main .m-story h2, main .hero-h, main .point-of-view h2, main .industrial-banner h2').forEach(split);
+  document.querySelectorAll('main h1, main section > .wrap > h2, main section > .wrap > header > h2, main .m-story h2, main .hero-h, main .point-of-view h2, main .industrial-banner h2').forEach(split);
 
   // 2. Tag the things that should reveal on scroll (no markup changes needed).
   document.querySelectorAll('main .eyebrow').forEach(function (e) { e.classList.add('m-rule'); });
@@ -38,11 +38,12 @@
     'main .section > .wrap > .eyebrow', 'main .section > .wrap > .section-lede', 'main .section-lede',
     'main .platform-preview', 'main .hero-copy > *:not(.hero-h)', 'main .industrial-banner-inner > *',
     'main .platform-principles span', 'main .ownership-note', 'main .after-cards', 'main .point-layout > div',
-    'main .m-story-visual', 'main .faq details', 'main .page-head > .wrap > *:not(h1)'
+    'main .m-story-visual', 'main .faq details', 'main .page-head > .wrap > *:not(h1)', 'main .page-head.wrap > *:not(h1)',
+    'main header.hero .wrap > *:not(h1)', 'main section > .wrap > *:not(h2):not(.cards):not(.portfolio-grid):not(.grid3):not(.m-story-sticky)'
   ].join(',');
   document.querySelectorAll(revealSel).forEach(function (e) { e.setAttribute('data-reveal', ''); });
   // Card grids stagger left to right.
-  document.querySelectorAll('main .cards, main .portfolio-grid').forEach(function (g) {
+  document.querySelectorAll('main .cards, main .portfolio-grid, main .grid3').forEach(function (g) {
     Array.prototype.forEach.call(g.children, function (c, k) { c.setAttribute('data-reveal', ''); c.style.setProperty('--d', (k * 0.12) + 's'); });
   });
   document.querySelectorAll('main .platform-principles span').forEach(function (s, k) { s.style.setProperty('--d', (k * 0.1) + 's'); });
