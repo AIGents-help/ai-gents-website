@@ -1,0 +1,55 @@
+name: IndexNow ping
+
+# After each push to main, tell Bing (and other IndexNow engines) which pages changed.
+# Google does not use IndexNow; it reads sitemap.xml instead.
+
+on:
+  push:
+    branches: [main]
+    paths: ['**.html', 'sitemap.xml']
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Wait for Vercel to publish
+        run: sleep 120
+      - name: Send changed URLs to IndexNow
+        env:
+          KEY: 556e8ea98a2bc8e585fcbaa398278b8f
+          HOST: aigents.help
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request
+          host, key = os.environ["HOST"], os.environ["KEY"]
+          before, after = os.environ.get("BEFORE", ""), os.environ["AFTER"]
+          skip = {"office.html"}
+          if os.environ["EVENT"] == "push" and before and set(before) != {"0"}:
+              out = subprocess.run(["git", "diff", "--name-only", "--diff-filter=AM", before, after],
+                                   capture_output=True, text=True, check=True).stdout.split()
+          else:
+              out = subprocess.run(["git", "ls-files", "*.html"], capture_output=True, text=True, check=True).stdout.split()
+          urls = []
+          for f in out:
+              if "/" in f or not f.endswith(".html") or f in skip:
+                  continue
+              path = "" if f == "index.html" else f[:-5]
+              urls.append(f"https://{host}/{path}")
+          if not urls:
+              print("No public pages changed; nothing to send.")
+              raise SystemExit(0)
+          body = json.dumps({"host": host, "key": key,
+                             "keyLocation": f"https://{host}/{key}.txt",
+                             "urlList": urls}).encode()
+          req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body,
+                                       headers={"Content-Type": "application/json; charset=utf-8"})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print("IndexNow", r.status, "for", len(urls), "URLs:", *urls, sep="\n  ")
+          PY
