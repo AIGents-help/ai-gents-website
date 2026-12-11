@@ -59,7 +59,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const now = new Date().toISOString()
-    const { data: existing } = await supabase.from('subscribers').select('id, status, signup_count, consent_marketing').eq('email', email).maybeSingle()
+    const { data: existing } = await supabase.from('subscribers').select('id, status, signup_count, consent_marketing, access_token, last_signup_at').eq('email', email).maybeSingle()
+    let accessToken: string | null = existing?.access_token ?? null
+    let isNew = false
 
     const attribution = {
       utm_source: clip(body.utm_source, 80) || null,
@@ -83,29 +85,36 @@ Deno.serve(async (req: Request) => {
       const { error } = await supabase.from('subscribers').update(patch).eq('id', existing.id)
       if (error) { console.error('DB update error:', error); return json({ error: 'Could not save your sign-up. Please try again.' }, 500) }
     } else {
-      const { error } = await supabase.from('subscribers').insert({
+      const { data: inserted, error } = await supabase.from('subscribers').insert({
         email, first_name, company, trade, town,
         source: 'website', lead_magnet: magnet.name, status: 'active',
         consent_marketing: consent, consent_text, consented_at: consent ? now : null,
         ...attribution,
         ip_address: ip, user_agent: clip(req.headers.get('user-agent'), 300) || null,
         tags: ['course:' + magnetKey],
-      })
+      }).select('access_token').single()
+      accessToken = inserted?.access_token ?? null
+      isNew = true
       if (error) { console.error('DB insert error:', error); return json({ error: 'Could not save your sign-up. Please try again.' }, 500) }
     }
 
-    if (RESEND_API_KEY) await sendWelcome({ email, first_name, magnet })
+    // Don't re-send the welcome email more than once a minute to the same address.
+    const recent = existing?.last_signup_at && Date.now() - new Date(existing.last_signup_at).getTime() < 60_000
+    if (RESEND_API_KEY && !recent) await sendWelcome({ email, first_name, magnet, token: accessToken })
     if (LOOPS_API_KEY && consent) await syncToLoops({ email, first_name, company, trade, town, magnetKey, consent, ...attribution })
 
-    return json({ success: true, url: magnet.url })
+    // The private progress token goes back to the browser only for a brand-new sign-up. A repeat sign-up
+    // gets it by email, so typing someone else's address never exposes their progress.
+    return json({ success: true, url: magnet.url, ...(isNew && accessToken ? { token: accessToken } : {}) })
   } catch (err) {
     console.error('Unhandled error:', err)
     return json({ error: 'Something went wrong. Please try again.' }, 500)
   }
 })
 
-async function sendWelcome({ email, first_name, magnet }: { email: string; first_name: string | null; magnet: { name: string; url: string } }) {
-  const link = magnet.url + '?welcome=1'
+async function sendWelcome({ email, first_name, magnet, token }: { email: string; first_name: string | null; magnet: { name: string; url: string }; token: string | null }) {
+  // The ?t= token links this browser to the subscriber's saved progress and certificate.
+  const link = magnet.url + '?welcome=1' + (token ? `&t=${token}` : '')
   const modules = [
     'Get found everywhere: Google, Siri, Alexa, ChatGPT, Copilot and Facebook',
     'Reviews that win the click',
@@ -133,6 +142,7 @@ async function sendWelcome({ email, first_name, magnet }: { email: string; first
   <p style="margin:30px 0;"><a href="${link}" style="background:#C8A96E;color:#0c0c0c;padding:14px 24px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold;font-size:15px;">Open the course</a></p>
   <p style="${p}">Start with the 10-point scorecard, then work through one module a few days at a time:</p>
   <ol style="${p}padding-left:22px;">${modules.map((m) => `<li>${m}</li>`).join('')}</ol>
+  <p style="${p}">Your ticks are saved to your account when you open the course from this email, so you can switch between phone and computer. Finish all 7 modules and you earn a certificate of completion.</p>
   <p style="${p}">Save this email so you can come back to the course anytime. If you get stuck, just reply. A real person reads every message.</p>
   <p style="${p}margin-top:36px;">&mdash; Tony &amp; Soni<br><span style="color:#888;font-size:14px;">AI Gents &nbsp;&bull;&nbsp; <a href="https://aigents.help" style="color:#C8A96E;">aigents.help</a></span></p>
   <div style="border-top:1px solid #e5e0d8;padding-top:18px;margin-top:36px;">

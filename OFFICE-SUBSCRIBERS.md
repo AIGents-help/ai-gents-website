@@ -25,3 +25,29 @@ UTM params (`utm_source`, `utm_medium`, `utm_campaign`) and the first external r
 ## The Office → Subscribers
 Staff-only list with search, status filter, status change (Customer / Unsubscribed) and CSV export. Overview shows a "Course sign-ups" card.
 Unsubscribes made in Loops are not synced back yet; mark them here or export from Loops.
+
+## Course progress, certificates and milestone emails
+
+- **Private link.** Every subscriber has an `access_token` (uuid). The welcome email links to
+  `/mastery/course?welcome=1&t=<token>`. `js/mastery.js` stores the token on the device
+  (`localStorage.obm_token`) and strips it from the address bar. A brand-new sign-up also gets the
+  token back from `subscribe` directly; a repeat sign-up only gets it by email, so typing someone
+  else's address never exposes their progress. The bottom of the course has "Email me my link".
+- **Edge function `course-progress`** (public, `verify_jwt` off, validates the token itself):
+  `get`, `sync` (merges ticks; an untick only removes keys the device marks as removed), `claim`
+  (name on the certificate, only after completion) and `verify` (public certificate lookup by ID).
+- **CRM columns** on `public.subscribers`: `course_progress` (jsonb of ticked keys), `progress_pct`,
+  `modules_completed` (int[]), `course_started_at`, `last_active_at`, `completed_at`,
+  `certificate_id` (`OBM-XXXX-XXXX`), `certificate_name`. A trigger posts a staff notification on
+  completion. The Office → Subscribers shows progress, "In progress" / "Completed" filters and a
+  certificate link, and the CSV includes the progress columns.
+- **Certificate page** `/mastery/certificate?id=OBM-XXXX-XXXX` (noindex): verify, print/PDF
+  (landscape), Add to LinkedIn, copy link.
+- **Emails.** Resend sends the completion email (claim link). For opted-in people, Loops gets the
+  events `module_completed` {module, moduleTitle, progress} and `course_completed` {certificateId},
+  and the contact properties `courseProgress`, `modulesCompleted`, `courseCompleted`,
+  `certificateId` (created in Loops Dec 11 2026). The planned series is in the
+  "Online Business Mastery email series" doc.
+- **Module item counts** are duplicated in `supabase/functions/course-progress/index.ts`
+  (`MODULES`). If a module's checklist changes in `content/mastery/*.md`, update that map and
+  redeploy the function.

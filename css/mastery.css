@@ -139,3 +139,42 @@ ul.checks input:checked+span{color:#8d919b;text-decoration:line-through}
 @media(max-width:960px){.obm-feature .wrap,.obm-hero{grid-template-columns:1fr}.obm-sticky{position:static}.obm-modal .in{grid-template-columns:1fr}.obm-modal .art{display:none}}
 @media(max-width:760px){.obm-points{grid-template-columns:1fr}.obm-modules{grid-template-columns:1fr}.obm-form .row{grid-template-columns:1fr;gap:0}.obm-form{padding:22px}.course-nav{top:68px}.obm-bar{font-size:.84rem}.obm-modal .copy{padding:28px 20px 22px}}
 @media print{.site-nav,.footer,.course-nav,.course-tools,.obm-bar,.course-gate,.course-module .dfy .button{display:none!important}body{background:#fff;color:#111}.course-module p,.course-module li,.course-module td{color:#222}.course-module h1,.course-module h2{color:#111}.course-module{page-break-before:always;padding-top:20px}.table-scroll{overflow:visible}}
+
+/* Course progress sync + completion panel */
+.course-sync{font-size:.85rem;color:var(--muted);margin:10px 0 0;min-height:1.3em}
+.course-sync.ok{color:var(--gold)}
+.course-sync.warn{color:#e0b080}
+.course-complete{margin:20px auto 0;padding:44px clamp(22px,4vw,48px);border:1px solid var(--gold);background:linear-gradient(160deg,var(--surface-2),var(--black));max-width:900px}
+.course-complete:empty{display:none}
+.course-complete h2 em{color:var(--gold);font-style:normal}
+.course-complete .obm-form.claim{max-width:520px;margin-top:18px;padding:22px}
+.course-complete .obm-form.claim .row{grid-template-columns:1fr}
+.course-complete .linkish{background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;margin-left:14px}
+.mod-dots{display:flex;gap:8px;margin-top:16px}
+.mod-dots span{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--rule);color:var(--muted);font-weight:600}
+.mod-dots span.on{background:var(--gold);border-color:var(--gold);color:var(--black)}
+
+/* Certificate page */
+.cert-wrap{padding:60px 0 80px}
+.cert-msg{text-align:center;color:var(--muted);padding:80px 0}
+.cert{max-width:980px;margin:0 auto;aspect-ratio:1.414;background:#f7f3ea;color:#1a1a1a;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.cert-in{height:100%;border:2px solid #c8a96e;outline:1px solid #c8a96e;outline-offset:-10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4% 7%}
+.cert-logo{width:64px;height:64px;object-fit:contain;mix-blend-mode:multiply;margin-bottom:10px}
+.cert-k{font:700 .8rem var(--sans);letter-spacing:.3em;text-transform:uppercase;color:#9a7b3f;margin:0 0 3%}
+.cert-pre{font:italic 1.05rem var(--serif);color:#555;margin:0}
+.cert-name{font:400 clamp(2rem,5vw,3.8rem) var(--serif);color:#111;margin:2% 0;border-bottom:1px solid #c8a96e;padding:0 4% 1.5%}
+.cert-course{font:400 clamp(1.5rem,3.2vw,2.4rem) var(--serif);color:#111;margin:1.5% 0}
+.cert-course em{color:#9a7b3f}
+.cert-desc{font-size:.85rem;color:#666;margin:0 0 4%}
+.cert-foot{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;width:100%;margin-top:auto}
+.cert-foot div{display:flex;flex-direction:column;align-items:center;border-top:1px solid #bbb;padding-top:8px}
+.cert-foot span{font:500 1rem var(--sans);color:#222}
+.cert-foot .sig{font:italic 1.35rem var(--serif)}
+.cert-foot small{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:#888}
+.cert-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
+.cert-actions .button.alt{background:transparent;color:var(--gold)}
+.cert-verify{text-align:center;font-size:.85rem;margin-top:14px}
+.cert-cta{max-width:700px;margin:50px auto 0;text-align:center;border-top:1px solid var(--rule);padding-top:30px}
+.cert-cta a{color:var(--gold)}
+@media(max-width:760px){.cert{aspect-ratio:auto;padding:12px}.cert-in{padding:28px 16px}.cert-foot{grid-template-columns:1fr;gap:12px;margin-top:22px}}
+@media print{@page{size:landscape;margin:0}.cert-page .cert-actions,.cert-page .cert-verify,.cert-page .cert-cta,.cert-page .obm-bar{display:none!important}.cert-page .cert-wrap{padding:0;width:100%}.cert{box-shadow:none;max-width:none;width:100vw;height:100vh;aspect-ratio:auto}.course-complete,.course-sync{display:none!important}}
