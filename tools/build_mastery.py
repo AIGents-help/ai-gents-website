@@ -60,11 +60,12 @@ mods=''.join(render(n) for n in range(8))
 cnav=''.join(f'<a href="#m{n}">{"Start" if n==0 else str(n)+". "+TITLES[n]}</a>' for n in range(8))
 course=(head('Online Business Mastery: the course | AI Gents','Your free 30-day Online Business Mastery course from AI Gents.','https://aigents.help/mastery/course','noindex,follow')
  +'<body class="offer-page" data-obm-course>'+nav+'<main><header class="wrap course-head"><p class="eyebrow">Free course · by AI Gents</p><h1>Online Business <em>Mastery</em></h1>'
- +'<p class="lede">A 30-day plan to get your business found, chosen and called on Google, Siri, Alexa, ChatGPT, Copilot and Facebook. Every step works from your phone. Your ticks save on this device.</p>'
- +'<div class="course-progress"><div class="bar"><i></i></div><span>0% complete</span></div>'
+ +'<p class="lede">A 30-day plan to get your business found, chosen and called on Google, Siri, Alexa, ChatGPT, Copilot and Facebook. Every step works from your phone. Finish all 7 modules to earn your certificate.</p>'
+ +'<div class="course-progress"><div class="bar"><i></i></div><span>0% complete</span></div><p class="course-sync" data-sync></p>'
  +'<div class="course-tools"><button type="button" data-print>Print or save as PDF</button><button type="button" data-reset>Clear my ticks</button></div></header>'
  +f'<nav class="course-nav" aria-label="Course modules"><div class="wrap">{cnav}</div></nav>'
  +f'<div class="wrap course-body"><div>{mods}</div></div>'
+ +'<section class="course-complete wrap" id="finish" aria-live="polite"></section>'
  +'<section class="course-finish wrap"><p class="eyebrow">At your service</p><h2>Rather have it <em style="color:var(--gold);font-style:normal">done for you?</em></h2><p class="section-lede" style="margin-inline:auto">AI Gents does every module in this course for local businesses, on your phone, with you. Start with a free 10-minute listing check.</p><a class="button" href="/contact?service=reviews">Book a free listing check <span aria-hidden="true">↗</span></a></section>'
  +'</main>'+foot+SCRIPTS+'</body></html>')
 import os; os.makedirs(SITE+'/mastery',exist_ok=True)
@@ -93,4 +94,11 @@ landing=(head('Free Course: Online Business Mastery for Local Businesses | AI Ge
  +'<section class="section cta-section"><div class="wrap obm-hero" style="padding:0"><div><p class="eyebrow">Start today</p><h2>Your customers are searching<br><em style="color:var(--gold);font-style:normal">right now.</em></h2><p class="section-lede">Make sure they find you. The course is free, and module 1 takes one afternoon.</p></div><div data-obm-slot data-short data-title="Send me the course"></div></div></section>'
  +'</main>'+foot+SCRIPTS+'</body></html>')
 open(SITE+'/mastery.html','w').write(landing)
+
+# ---- certificate page (public verify link; content filled by js/mastery.js from the course-progress function)
+cert=(head('Certificate of completion: Online Business Mastery | AI Gents','Verified certificate of completion for the Online Business Mastery course by AI Gents.','https://aigents.help/mastery/certificate','noindex,follow')
+ +'<body class="offer-page cert-page" data-obm-cert>'+nav+'<main class="wrap cert-wrap"><div data-cert><p class="cert-msg">Checking certificate…</p></div>'
+ +'<section class="cert-cta"><p class="eyebrow">Online Business Mastery</p><p>A free 30-day course from AI Gents that helps local owners get found, chosen and called. <a href="/mastery">Take the course free →</a></p></section>'
+ +'</main>'+foot+SCRIPTS+'</body></html>')
+open(SITE+'/mastery/certificate.html','w').write(cert)
 print('built', len(course), len(landing))

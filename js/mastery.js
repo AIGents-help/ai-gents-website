@@ -2,9 +2,13 @@
    - Site-wide: announcement bar + one-time invite modal (Enterprise pages only).
    - Any [data-obm-form] form posts to the Supabase "subscribe" function, which saves the
      subscriber to the CRM (public.subscribers), emails the course link and syncs to Loops.
-   - Course page: soft gate, saved checklist progress, scorecard totals, copy buttons. */
+   - Course page: soft gate, checklist progress (saved on the device, and to the subscriber's CRM record
+     via the "course-progress" function when they arrive from their private email link ?t=...),
+     scorecard totals, copy buttons, and the completion panel / certificate claim.
+   - Certificate page (/mastery/certificate?id=OBM-XXXX-XXXX): public verify + print + LinkedIn. */
 (function () {
   var ENDPOINT = 'https://apcvfezfmegqqjuonrgl.supabase.co/functions/v1/subscribe';
+  var PROGRESS = 'https://apcvfezfmegqqjuonrgl.supabase.co/functions/v1/course-progress';
   var COURSE = '/mastery/course';
   var CONSENT = 'Email me the course plus short tips and offers from AI Gents. Unsubscribe anytime.';
   var path = location.pathname.replace(/\.html$/, '');
@@ -24,6 +28,17 @@
   var ss = function (k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };
 
   if (qs.get('welcome') === '1') ls.set('obm_access', '1');
+  // Private progress link from the welcome email: keep the token on this device, then hide it from the address bar.
+  if (/^[0-9a-f-]{36}$/i.test(qs.get('t') || '')) {
+    ls.set('obm_token', qs.get('t')); ls.set('obm_access', '1'); ls.set('obm_subscribed', '1');
+    qs.delete('t'); qs.delete('welcome');
+    try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
+  }
+  function api(body) {
+    return fetch(PROGRESS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status: r.status }); return d; }); });
+  }
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   function formHTML(id, opts) {
     opts = opts || {};
@@ -63,6 +78,7 @@
         .then(function (res) {
           if (!res.ok || !res.d.success) throw new Error((res.d && res.d.error) || 'Something went wrong.');
           ls.set('obm_access', '1'); ls.set('obm_subscribed', '1');
+          if (res.d.token) ls.set('obm_token', res.d.token);
           if (window.gtag) try { window.gtag('event', 'generate_lead', { method: 'online_business_mastery' }); } catch (e) {}
           status.textContent = 'You’re in! Check your inbox for the link. Opening the course…';
           setTimeout(function () { location.href = COURSE + '?welcome=1'; }, 900);
@@ -131,13 +147,72 @@
     }
 
     if (document.body.hasAttribute('data-obm-course')) course();
+    if (document.body.hasAttribute('data-obm-cert')) certificate();
   }
 
   function course() {
     var KEY = 'obm_progress';
     var state = {}; try { state = JSON.parse(ls.get(KEY) || '{}'); } catch (e) {}
     var boxes = document.querySelectorAll('[data-k]');
+    var token = ls.get('obm_token'), server = null, removed = {}, timer = null;
     var save = function () { ls.set(KEY, JSON.stringify(state)); };
+    var syncEl = document.querySelector('[data-sync]');
+    function syncLabel(t, cls) { if (syncEl) { syncEl.textContent = t; syncEl.className = 'course-sync ' + (cls || ''); } }
+    function push() {
+      if (!token) return;
+      syncLabel('Saving…');
+      api({ action: 'sync', token: token, progress: state, removed: Object.keys(removed) }).then(function (d) {
+        removed = {}; server = d; syncLabel('✓ Saved to your account', 'ok'); finish();
+        if (d.just_finished) { var f = document.getElementById('finish'); if (f) f.scrollIntoView({ behavior: 'smooth' }); }
+      }).catch(function (e) {
+        if (e.status === 401) { token = null; ls.set('obm_token', ''); finish(); }
+        syncLabel('Saved on this device. We’ll retry when you’re back online.', 'warn');
+      });
+    }
+    var queue = function () { if (!token) return; clearTimeout(timer); timer = setTimeout(push, 1200); };
+    function finish() {
+      var el = document.getElementById('finish'); if (!el) return;
+      var mods = [1, 2, 3, 4, 5, 6, 7].filter(function (m) {
+        var cs = document.querySelectorAll('#m' + m + ' ul.checks [data-k]');
+        return cs.length && Array.prototype.every.call(cs, function (c) { return c.checked; });
+      }).length;
+      var h = '<p class="eyebrow">Certificate of completion</p>';
+      if (server && server.completed_at) {
+        var url = '/mastery/certificate?id=' + encodeURIComponent(server.certificate_id);
+        h += '<h2>You finished <em>the course.</em></h2>' +
+          (server.certificate_name
+            ? '<p>Your certificate is issued to <strong>' + esc(server.certificate_name) + '</strong>. Certificate ID ' + esc(server.certificate_id) + '.</p><p><a class="button" href="' + url + '">View my certificate <span aria-hidden="true">→</span></a> <button type="button" class="linkish" data-rename>Change the name</button></p>'
+            : '<p>Add your name the way you want it printed on your certificate.</p>') +
+          '<form class="obm-form claim" data-claim' + (server.certificate_name ? ' hidden' : '') + '><div class="row"><label>Name on certificate<input type="text" name="name" maxlength="80" required value="' + esc(server.certificate_name || server.first_name || '') + '"></label></div>' +
+          '<button class="button" type="submit">Issue my certificate</button><p class="status" role="status" aria-live="polite"></p></form>';
+      } else if (token) {
+        h += '<h2>Finish all 7 modules <em>to earn it.</em></h2><p>You’ve completed ' + mods + ' of 7 modules. Tick every step in each module and your certificate unlocks here, with a link you can print or add to LinkedIn.</p>' +
+          '<div class="mod-dots">' + [1, 2, 3, 4, 5, 6, 7].map(function (m) { var l = document.querySelector('.course-nav a[href="#m' + m + '"]'); return '<span class="' + (l && l.classList.contains('done') ? 'on' : '') + '">' + m + '</span>'; }).join('') + '</div>';
+      } else {
+        h += '<h2>Earn your <em>certificate.</em></h2><p>You’ve completed ' + mods + ' of 7 modules on this device. To save your progress to your account (phone and computer) and earn a certificate, open the course from the link in your welcome email. Lost it? We’ll send it again.</p>' +
+          '<form class="obm-form claim" data-resend><div class="row"><label>Your email<input type="email" name="email" required maxlength="200" autocomplete="email"></label></div><button class="button" type="submit">Email me my link</button><p class="status" role="status" aria-live="polite"></p></form>';
+      }
+      el.innerHTML = h;
+      var claim = el.querySelector('[data-claim]');
+      if (claim) claim.onsubmit = function (ev) {
+        ev.preventDefault(); var st = claim.querySelector('.status'), b = claim.querySelector('button');
+        b.disabled = true; st.className = 'status'; st.textContent = 'Issuing…';
+        api({ action: 'claim', token: token, name: claim.elements.name.value }).then(function (d) { server = d; location.href = '/mastery/certificate?id=' + encodeURIComponent(d.certificate_id); })
+          .catch(function (e) { st.className = 'status err'; st.textContent = e.message; b.disabled = false; });
+      };
+      var rn = el.querySelector('[data-rename]'); if (rn) rn.onclick = function () { el.querySelector('[data-claim]').hidden = false; rn.remove(); };
+      var rs = el.querySelector('[data-resend]');
+      if (rs) rs.onsubmit = function (ev) {
+        ev.preventDefault(); var st = rs.querySelector('.status'), em = rs.elements.email.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { st.className = 'status err'; st.textContent = 'Please enter a valid email address.'; return; }
+        st.className = 'status'; st.textContent = 'Sending…';
+        fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, lead_magnet: 'online-business-mastery', consent_marketing: false, website: '' }) })
+          .then(function (r) { return r.json(); }).then(function (d) {
+            if (d.token) { token = d.token; ls.set('obm_token', token); push(); }
+            st.textContent = 'Sent. Check your inbox and open the course from that email.';
+          }).catch(function () { st.className = 'status err'; st.textContent = 'Could not send. Email contact@aigents.help.'; });
+      };
+    }
     function refresh() {
       var checks = document.querySelectorAll('ul.checks [data-k]'), done = 0;
       checks.forEach(function (c) { if (c.checked) done++; });
@@ -155,9 +230,27 @@
     }
     boxes.forEach(function (b) {
       b.checked = !!state[b.dataset.k];
-      b.addEventListener('change', function () { if (b.checked) state[b.dataset.k] = 1; else delete state[b.dataset.k]; save(); refresh(); });
+      b.addEventListener('change', function () {
+        if (b.checked) { state[b.dataset.k] = 1; delete removed[b.dataset.k]; } else { delete state[b.dataset.k]; removed[b.dataset.k] = 1; }
+        save(); refresh(); finish(); queue();
+      });
     });
     refresh();
+    syncLabel(token ? 'Loading your saved progress…' : 'Your ticks save on this device.', '');
+    finish();
+    if (token) {
+      api({ action: 'get', token: token }).then(function (d) {
+        server = d; var p = d.progress || {}, extra = false;
+        Object.keys(state).forEach(function (k) { if (!p[k]) extra = true; });
+        Object.keys(p).forEach(function (k) { state[k] = 1; });
+        save(); boxes.forEach(function (b) { b.checked = !!state[b.dataset.k]; }); refresh();
+        syncLabel('✓ Saved to your account' + (d.first_name ? ', ' + d.first_name : ''), 'ok'); finish();
+        if (extra) push();
+      }).catch(function (e) {
+        if (e.status === 401) { token = null; ls.set('obm_token', ''); syncLabel('Your ticks save on this device.', ''); finish(); }
+        else syncLabel('Saved on this device. Could not reach your account just now.', 'warn');
+      });
+    }
 
     document.querySelectorAll('.copybox button').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -167,7 +260,7 @@
       });
     });
     var pr = document.querySelector('[data-print]'); if (pr) pr.onclick = function () { window.print(); };
-    var rs = document.querySelector('[data-reset]'); if (rs) rs.onclick = function () { if (confirm('Clear all your ticks on this device?')) { state = {}; save(); boxes.forEach(function (b) { b.checked = false; }); refresh(); } };
+    var rs = document.querySelector('[data-reset]'); if (rs) rs.onclick = function () { if (confirm('Clear all your ticks?')) { Object.keys(state).forEach(function (k) { removed[k] = 1; }); state = {}; save(); boxes.forEach(function (b) { b.checked = false; }); refresh(); finish(); queue(); } };
 
     var links = document.querySelectorAll('.course-nav a');
     if ('IntersectionObserver' in window) {
@@ -192,6 +285,28 @@
       });
       var first = form.querySelector('input'); if (first) first.focus();
     }
+  }
+
+  function certificate() {
+    var box = document.querySelector('[data-cert]'), id = (qs.get('id') || '').toUpperCase();
+    if (!box) return;
+    if (!/^OBM-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(id)) { box.innerHTML = '<p class="cert-msg">No certificate ID in this link.</p>'; return; }
+    api({ action: 'verify', cert: id }).then(function (d) {
+      var dt = new Date(d.completed_at), date = dt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      var url = 'https://aigents.help/mastery/certificate?id=' + encodeURIComponent(d.certificate_id);
+      var li = 'https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=' + encodeURIComponent('Online Business Mastery') + '&organizationName=' + encodeURIComponent('AI Gents') +
+        '&issueYear=' + dt.getFullYear() + '&issueMonth=' + (dt.getMonth() + 1) + '&certUrl=' + encodeURIComponent(url) + '&certId=' + encodeURIComponent(d.certificate_id);
+      document.title = d.name + ' — Online Business Mastery certificate | AI Gents';
+      box.innerHTML = '<div class="cert"><div class="cert-in"><img src="/images/logo-dark.png" alt="" class="cert-logo"><p class="cert-k">Certificate of completion</p>' +
+        '<p class="cert-pre">This certifies that</p><h1 class="cert-name">' + esc(d.name) + '</h1>' +
+        '<p class="cert-pre">has completed all seven modules of</p><h2 class="cert-course">Online Business <em>Mastery</em></h2>' +
+        '<p class="cert-desc">Listings on every assistant · Reviews · Website · Posts · Local ads · AI back office · Measurement</p>' +
+        '<div class="cert-foot"><div><span class="sig">Tony &amp; Soni</span><small>AI Gents</small></div><div><span>' + esc(date) + '</span><small>Date completed</small></div><div><span>' + esc(d.certificate_id) + '</span><small>Certificate ID</small></div></div></div></div>' +
+        '<div class="cert-actions"><button class="button" type="button" data-print>Print or save as PDF</button><a class="button alt" href="' + li + '" target="_blank" rel="noopener">Add to LinkedIn</a>' +
+        '<button class="button alt" type="button" data-copy>Copy link</button></div><p class="cert-verify">Verify this certificate any time at ' + esc(url.replace('https://', '')) + '</p>';
+      box.querySelector('[data-print]').onclick = function () { window.print(); };
+      var cp = box.querySelector('[data-copy]'); cp.onclick = function () { if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { cp.textContent = 'Copied ✓'; }); };
+    }).catch(function () { box.innerHTML = '<p class="cert-msg">We couldn’t find certificate ' + esc(id) + '. Check the link, or email contact@aigents.help.</p>'; });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
