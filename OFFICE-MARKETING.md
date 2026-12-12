@@ -3,7 +3,7 @@
 **The Office → Marketing** (staff only) is the AI Gents post queue.
 
 - Campaign: **"They searched. You weren't there."** Realistic emergency moments where a customer picks whichever business has a correct listing. Direction doc lives in Claude Docs ("AI Gents marketing direction").
-- Status flow: Idea → **Ready** (waiting for Tony's OK) → **Approved** (cleared to post) → **Posted** (optional live link), or Skipped. Nothing is published without approval.
+- Status flow (no approval step, Tony 2026-12-12): **Ready** (in the queue, cleared to post) → **Posted** (optional live link), or Remove/Skip what he doesn't like. Legacy `approved` rows display as Ready. Nothing is published automatically.
 - Each card shows the asset (image or video), hook, caption (Copy button), channels, Download, and a status picker. **+ Add post** adds one as Ready.
 - Overview shows a **Marketing queue** card with Ready / Approved counts against the target of 5 Ready.
 - Assets for seeded posts live in `images/marketing/`.
