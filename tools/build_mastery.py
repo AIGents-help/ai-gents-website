@@ -61,7 +61,7 @@ cnav=''.join(f'<a href="#m{n}">{"Start" if n==0 else str(n)+". "+TITLES[n]}</a>'
 course=(head('Online Business Mastery: the course | AI Gents','Your free 30-day Online Business Mastery course from AI Gents.','https://aigents.help/mastery/course','noindex,follow')
  +'<body class="offer-page" data-obm-course>'+nav+'<main><header class="wrap course-head"><p class="eyebrow">Free course · by AI Gents</p><h1>Online Business <em>Mastery</em></h1>'
  +'<p class="lede">A 30-day plan to get your business found, chosen and called on Google, Siri, Alexa, ChatGPT, Copilot and Facebook. Every step works from your phone. Finish all 7 modules to earn your certificate.</p>'
- +'<div class="course-progress"><div class="bar"><i></i></div><span>0% complete</span></div><p class="course-sync" data-sync></p>'
+ +'<div class="course-progress"><div class="bar"><i></i></div><span>0% complete</span></div><p class="course-sync" data-sync></p><p class="course-account" data-account></p>'
  +'<div class="course-tools"><button type="button" data-print>Print or save as PDF</button><button type="button" data-reset>Clear my ticks</button></div></header>'
  +f'<nav class="course-nav" aria-label="Course modules"><div class="wrap">{cnav}</div></nav>'
  +f'<div class="wrap course-body"><div>{mods}</div></div>'
@@ -79,7 +79,8 @@ faq=[('Is it really free?','Yes. No credit card, no trial. We share it because o
  ('Do I need a computer?','No. Every step works from your phone, using apps you mostly already have.'),
  ('How long does it take?','About 2 hours a week for 30 days, then 10 minutes on Fridays to keep it running.'),
  ('Who is it for?','Owners of local service businesses: trades, salons and barbers, groomers, auto shops, landscapers, restaurants and shops.'),
- ('What emails will I get?','The course link right away, then short, useful tips and the occasional offer from AI Gents. Unsubscribe anytime.')]
+ ('Do I need an account?','Yes, a free one. Create it with your email and a password and the course opens right away. Confirm your email from the link we send, then sign in on any device and your progress follows you.'),
+ ('What emails will I get?','A link to confirm your account right away, then short, useful tips and the occasional offer from AI Gents. Unsubscribe anytime.')]
 faqh=''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in faq)
 landing=(head('Free Course: Online Business Mastery for Local Businesses | AI Gents',desc,'https://aigents.help/mastery',None,f'<script type="application/ld+json">{ld}</script>')
  +'<body class="offer-page">'+nav+'<main>'
@@ -87,11 +88,11 @@ landing=(head('Free Course: Online Business Mastery for Local Businesses | AI Ge
  +'<p class="lede">Online Business Mastery is the exact playbook we use for our clients, free. Step by step, you&rsquo;ll fix how your business shows up on Google, Siri, Alexa, ChatGPT and Copilot, earn more reviews, and turn posts into phone calls. All from your phone.</p>'
  +'<ul class="obm-points" style="margin-top:26px"><li>7 short modules + a 30-day plan</li><li>Phone-friendly checklists that save your progress</li><li>Copy-and-paste texts and AI prompts</li><li>A 10-point scorecard to measure your gains</li></ul>'
  +'<div data-obm-cover></div></div>'
- +'<div class="obm-sticky"><div data-obm-slot data-title="Get the course free" data-sub="We&rsquo;ll email your link and open the course right away."></div></div></header>'
+ +'<div class="obm-sticky"><div data-obm-slot data-title="Create your free account" data-sub="The course opens right away."></div></div></header>'
  +f'<section class="section muted" id="what"><div class="wrap"><p class="eyebrow">What&rsquo;s inside</p><h2>Seven modules. One small win at a time.</h2><p class="section-lede">Start with a 10-point scorecard, then do one module every few days. Each ends with a checklist and a clear &ldquo;done when&rdquo; line, so you always know where you stand.</p><ol class="obm-modules">{mlist}</ol></div></section>'
  +'<section class="section"><div class="wrap offer-split"><div><p class="eyebrow">Why we give it away</p><h2>Built by owners, for owners.</h2></div><div><p class="section-lede">AI Gents is a small Delaware County team that sets up AI and online tools for local businesses. Plenty of owners would rather do it themselves, and this course shows you exactly how. If you&rsquo;d rather hand it off, we&rsquo;re here for that too.</p></div></div></section>'
  +f'<section class="section muted"><div class="wrap"><p class="eyebrow">Questions</p><h2>Before you start.</h2><div class="faq">{faqh}</div></div></section>'
- +'<section class="section cta-section"><div class="wrap obm-hero" style="padding:0"><div><p class="eyebrow">Start today</p><h2>Your customers are searching<br><em style="color:var(--gold);font-style:normal">right now.</em></h2><p class="section-lede">Make sure they find you. The course is free, and module 1 takes one afternoon.</p></div><div data-obm-slot data-short data-title="Send me the course"></div></div></section>'
+ +'<section class="section cta-section"><div class="wrap obm-hero" style="padding:0"><div><p class="eyebrow">Start today</p><h2>Your customers are searching<br><em style="color:var(--gold);font-style:normal">right now.</em></h2><p class="section-lede">Make sure they find you. The course is free, and module 1 takes one afternoon.</p></div><div data-obm-slot data-short data-title="Create your free account"></div></div></section>'
  +'</main>'+foot+SCRIPTS+'</body></html>')
 open(SITE+'/mastery.html','w').write(landing)
 
@@ -101,4 +102,13 @@ cert=(head('Certificate of completion: Online Business Mastery | AI Gents','Veri
  +'<section class="cert-cta"><p class="eyebrow">Online Business Mastery</p><p>A free 30-day course from AI Gents that helps local owners get found, chosen and called. <a href="/mastery">Take the course free →</a></p></section>'
  +'</main>'+foot+SCRIPTS+'</body></html>')
 open(SITE+'/mastery/certificate.html','w').write(cert)
+
+# ---- account page: sign in / create account / forgot password (filled by js/mastery.js; handles our email links)
+acct=(head('Sign in: Online Business Mastery | AI Gents','Sign in to your free Online Business Mastery course account, or create one.','https://aigents.help/mastery/account','noindex,follow')
+ +'<body class="offer-page" data-obm-account>'+nav+'<main class="wrap acct-wrap"><p class="eyebrow">Free course · Online Business Mastery</p><h1>Your course <em>account.</em></h1>'
+ +'<p class="lede">Sign in to pick up where you left off on any device, or create a free account to start.</p>'
+ +'<div data-acct><p class="cert-msg">Loading…</p></div>'
+ +'<p class="acct-note">AI Gents client or team member? <a href="/office">Sign in to The Office</a>.</p>'
+ +'</main>'+foot+SCRIPTS+'</body></html>')
+open(SITE+'/mastery/account.html','w').write(acct)
 print('built', len(course), len(landing))

@@ -51,3 +51,28 @@ Unsubscribes made in Loops are not synced back yet; mark them here or export fro
 - **Module item counts** are duplicated in `supabase/functions/course-progress/index.ts`
   (`MODULES`). If a module's checklist changes in `content/mastery/*.md`, update that map and
   redeploy the function.
+
+## Course accounts (sign up / sign in), Dec 12 2026
+
+- The course forms now create a real account: first name, email, **password** (10+ chars), optional business and
+  trade, consent box. They post to the edge function **`course-account`** (`verify_jwt` off; it checks the user JWT
+  itself for `link`).
+  - `signup`: saves/updates the subscriber (same CRM fields and Loops sync as `subscribe`), then
+    `auth.admin.generateLink({type:'signup'})` creates an **unconfirmed** auth user with
+    `app_metadata.account_type = 'student'`, and Resend sends "Confirm your email" with a link to
+    `/mastery/account?token_hash=…&type=signup`. If the email already has an account, it sends a "you already have
+    an account, sign in" email instead. The browser gets the same answer either way.
+  - `reset`: emails a set-new-password link (`type=recovery`), same answer whether the account exists or not.
+  - `link` (Bearer user JWT, **email must be confirmed**): links `subscribers.user_id` to the account (by user id,
+    else by matching email) and returns the private progress token, so ticks and the certificate follow the account.
+  - No email is ever sent to reserved test domains (example.com, .test, .invalid).
+- **`/mastery/account`**: Sign in / Create account / Forgot password, and it handles the confirm and reset links.
+  After the link is used it signs out every other session on that account.
+- **Separation from The Office.** Students are never added to `ag_staff`, `ag_team_members` or `ag_client_users`,
+  so RLS gives them nothing. If a student opens `/office`, they see "Your course is waiting" with a link to the course
+  instead of an empty client portal. The nav shows **My Course** for students, **My Account** for clients and team,
+  and on `/mastery` pages a signed-out visitor's **Sign in** goes to `/mastery/account`.
+- `public.inquiries` was readable by any signed-in user; it is now staff-only (migration `course_student_accounts`,
+  which also added `subscribers.user_id` and `account_created_at`).
+- Older email-link subscribers keep working: their `?t=` link still opens their progress, and when they create an
+  account with the same email and confirm it, the account picks up the same progress.

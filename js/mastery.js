@@ -9,6 +9,9 @@
 (function () {
   var ENDPOINT = 'https://apcvfezfmegqqjuonrgl.supabase.co/functions/v1/subscribe';
   var PROGRESS = 'https://apcvfezfmegqqjuonrgl.supabase.co/functions/v1/course-progress';
+  var ACCOUNT = 'https://apcvfezfmegqqjuonrgl.supabase.co/functions/v1/course-account';
+  var SB_URL = 'https://apcvfezfmegqqjuonrgl.supabase.co', SB_KEY = 'sb_publishable_zV6w0DBZzfe4oX2OCSYZmg_dp1OvBn0';
+  var ACCOUNT_PAGE = '/mastery/account';
   var COURSE = '/mastery/course';
   var CONSENT = 'Email me the course plus short tips and offers from AI Gents. Unsubscribe anytime.';
   var path = location.pathname.replace(/\.html$/, '');
@@ -34,6 +37,26 @@
     qs.delete('t'); qs.delete('welcome');
     try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {}
   }
+  var sbP = null;
+  function sb() {
+    if (window.agSb) return Promise.resolve(window.agSb);
+    if (!sbP) sbP = import('https://esm.sh/@supabase/supabase-js@2.80.0').then(function (m) {
+      return window.agSb || (window.agSb = m.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }));
+    });
+    return sbP;
+  }
+  function session() { return sb().then(function (c) { return c.auth.getSession(); }).then(function (r) { return r.data.session; }).catch(function () { return null; }); }
+  // Links a signed-in, email-confirmed account to its course record and stores the progress token on this device.
+  function linkAccount(s) {
+    return fetch(ACCOUNT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ action: 'link' }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status: r.status }); return d; }); })
+      .then(function (d) { ls.set('obm_token', d.token); ls.set('obm_access', '1'); ls.set('obm_subscribed', '1'); return d; });
+  }
+  function account_(body) {
+    return fetch(ACCOUNT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.success) throw new Error(d.error || 'Something went wrong.'); return d; }); });
+  }
+
   function api(body) {
     return fetch(PROGRESS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status: r.status }); return d; }); });
@@ -46,12 +69,14 @@
       (opts.title ? '<h3>' + opts.title + '</h3>' : '') + (opts.sub ? '<p class="sub">' + opts.sub + '</p>' : '') +
       '<div class="row"><label>First name<input type="text" name="first_name" autocomplete="given-name" maxlength="80"></label>' +
       '<label>Email<input type="email" name="email" autocomplete="email" required maxlength="200"></label></div>' +
+      '<label>Create a password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="72"><span class="hint">At least 10 characters. You&rsquo;ll use it to sign in on any device.</span></label>' +
       (opts.short ? '' : '<div class="row"><label>Business name <small>(optional)</small><input type="text" name="company" autocomplete="organization" maxlength="160"></label>' +
       '<label>Your trade <small>(optional)</small><input type="text" name="trade" placeholder="e.g. plumber, barber" maxlength="80"></label></div>') +
       '<div class="obm-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
       '<label class="consent"><input type="checkbox" name="consent" required><span>' + CONSENT + '</span></label>' +
-      '<button class="button" type="submit">Send me the free course <span aria-hidden="true">→</span></button>' +
+      '<button class="button" type="submit">Create my free account <span aria-hidden="true">→</span></button>' +
       '<p class="status" role="status" aria-live="polite"></p>' +
+      '<p class="switch">Already have an account? <a href="' + ACCOUNT_PAGE + '">Sign in</a></p>' +
       '<p class="fine">Free. No credit card. We never sell your email. <a href="/privacy">Privacy</a></p></form>';
   }
   window.obmFormHTML = formHTML;
@@ -65,11 +90,13 @@
       status.className = 'status'; status.textContent = '';
       var email = (f.email.value || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { status.className = 'status err'; status.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
+      if ((f.password.value || '').length < 10) { status.className = 'status err'; status.textContent = 'Please choose a password of at least 10 characters.'; f.password.focus(); return; }
       if (!f.consent.checked) { status.className = 'status err'; status.textContent = 'Please tick the box so we can email you the course.'; return; }
-      btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
-      fetch(ENDPOINT, {
+      btn.disabled = true; btn.firstChild.textContent = 'Creating your account… ';
+      fetch(ACCOUNT, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'signup', password: f.password.value,
           email: email, first_name: f.first_name.value, company: f.company ? f.company.value : '', trade: f.trade ? f.trade.value : '',
           website: f.website.value, consent_marketing: true, consent_text: CONSENT, lead_magnet: 'online-business-mastery',
           utm_source: ss('utm_source'), utm_medium: ss('utm_medium'), utm_campaign: ss('utm_campaign'), referrer: ss('obm_ref') || document.referrer
@@ -80,12 +107,13 @@
           ls.set('obm_access', '1'); ls.set('obm_subscribed', '1');
           if (res.d.token) ls.set('obm_token', res.d.token);
           if (window.gtag) try { window.gtag('event', 'generate_lead', { method: 'online_business_mastery' }); } catch (e) {}
-          status.textContent = 'You’re in! Check your inbox for the link. Opening the course…';
-          setTimeout(function () { location.href = COURSE + '?welcome=1'; }, 900);
+          ls.set('obm_pending_email', email);
+          status.className = 'status ok'; status.textContent = 'Your account is ready. Check your inbox to confirm your email. Opening the course…';
+          setTimeout(function () { location.href = COURSE + '?welcome=1&new=1'; }, 1400);
         })
         .catch(function (e) {
           status.className = 'status err'; status.textContent = e.message + ' You can also email contact@aigents.help.';
-          btn.disabled = false; btn.firstChild.textContent = 'Send me the free course ';
+          btn.disabled = false; btn.firstChild.textContent = 'Create my free account ';
         });
     });
   }
@@ -148,6 +176,7 @@
 
     if (document.body.hasAttribute('data-obm-course')) course();
     if (document.body.hasAttribute('data-obm-cert')) certificate();
+    if (document.body.hasAttribute('data-obm-account')) account();
   }
 
   function course() {
@@ -189,8 +218,9 @@
         h += '<h2>Finish all 7 modules <em>to earn it.</em></h2><p>You’ve completed ' + mods + ' of 7 modules. Tick every step in each module and your certificate unlocks here, with a link you can print or add to LinkedIn.</p>' +
           '<div class="mod-dots">' + [1, 2, 3, 4, 5, 6, 7].map(function (m) { var l = document.querySelector('.course-nav a[href="#m' + m + '"]'); return '<span class="' + (l && l.classList.contains('done') ? 'on' : '') + '">' + m + '</span>'; }).join('') + '</div>';
       } else {
-        h += '<h2>Earn your <em>certificate.</em></h2><p>You’ve completed ' + mods + ' of 7 modules on this device. To save your progress to your account (phone and computer) and earn a certificate, open the course from the link in your welcome email. Lost it? We’ll send it again.</p>' +
-          '<form class="obm-form claim" data-resend><div class="row"><label>Your email<input type="email" name="email" required maxlength="200" autocomplete="email"></label></div><button class="button" type="submit">Email me my link</button><p class="status" role="status" aria-live="polite"></p></form>';
+        h += '<h2>Earn your <em>certificate.</em></h2><p>You’ve completed ' + mods + ' of 7 modules on this device. Sign in to save your progress to your account, use it on your phone and computer, and earn your certificate.</p>' +
+          (ls.get('obm_pending_email') ? '<p>We sent a confirmation link to <strong>' + esc(ls.get('obm_pending_email')) + '</strong>. Open it, then your progress saves to your account automatically.</p>' : '') +
+          '<p><a class="button" href="' + ACCOUNT_PAGE + '">Sign in</a> <a class="linkish" href="' + ACCOUNT_PAGE + '#create">Create a free account</a></p>';
       }
       el.innerHTML = h;
       var claim = el.querySelector('[data-claim]');
@@ -238,7 +268,8 @@
     refresh();
     syncLabel(token ? 'Loading your saved progress…' : 'Your ticks save on this device.', '');
     finish();
-    if (token) {
+    function load() {
+      if (!token) return;
       api({ action: 'get', token: token }).then(function (d) {
         server = d; var p = d.progress || {}, extra = false;
         Object.keys(state).forEach(function (k) { if (!p[k]) extra = true; });
@@ -251,6 +282,28 @@
         else syncLabel('Saved on this device. Could not reach your account just now.', 'warn');
       });
     }
+    load();
+
+    // Account line under the progress bar; a signed-in, confirmed account brings its saved progress to this device.
+    var acct = document.querySelector('[data-account]');
+    session().then(function (s) {
+      if (!acct) acct = { set innerHTML(v) {} };
+      if (!s) {
+        acct.innerHTML = ls.get('obm_pending_email') && qs.get('new') === '1'
+          ? 'Check your inbox to confirm your email. Then <a href="' + ACCOUNT_PAGE + '">sign in</a> on any device.'
+          : '<a href="' + ACCOUNT_PAGE + '">Sign in</a> or <a href="' + ACCOUNT_PAGE + '#create">create a free account</a> to save your progress on every device.';
+        return;
+      }
+      acct.innerHTML = 'Signed in as ' + esc(s.user.email) + ' · <button type="button" data-signout>Sign out</button>';
+      var so = document.querySelector('[data-signout]');
+      if (so) so.onclick = function () { sb().then(function (c) { return c.auth.signOut(); }).then(function () { ls.set('obm_token', ''); location.href = '/mastery'; }); };
+      linkAccount(s).then(function (d) {
+        ls.set('obm_pending_email', '');
+        if (d.token !== token) { token = d.token; load(); }
+      }).catch(function (e) {
+        if (e.status === 403) acct.innerHTML = 'Signed in as ' + esc(s.user.email) + '. Confirm your email (check your inbox) to save progress to your account.';
+      });
+    });
 
     document.querySelectorAll('.copybox button').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -273,8 +326,9 @@
       document.querySelectorAll('.course-module').forEach(function (m) { io.observe(m); });
     }
 
-    // Soft gate: the course is free, but we ask for an email once per device.
-    if (!hasAccess()) {
+    // Soft gate: the course is free, but we ask visitors to create an account (or sign in) once per device.
+    if (!hasAccess()) session().then(function (s) {
+      if (s) { ls.set('obm_access', '1'); return; }
       var g = document.createElement('div'); g.className = 'course-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-label', 'Get free access');
       g.innerHTML = '<div class="box"><p>This course is free. Tell us where to send your copy and the page unlocks right away.</p>' +
         formHTML('gate', { title: 'Unlock Online Business Mastery', sub: 'Free 30-day course for local business owners.' }) + '</div>';
@@ -284,7 +338,98 @@
         var t = setInterval(function () { if (hasAccess()) { clearInterval(t); g.remove(); document.body.style.overflow = ''; } }, 300);
       });
       var first = form.querySelector('input'); if (first) first.focus();
+    });
+  }
+
+  // Sign in / create account / forgot password page (/mastery/account). Also handles the links in our emails:
+  // ?token_hash=…&type=signup (confirm email) and ?token_hash=…&type=recovery (set a new password).
+  function account() {
+    var box = document.querySelector('[data-acct]'); if (!box) return;
+    var next = COURSE;
+    var signin = '<form class="obm-form" data-signin novalidate><label>Email<input type="email" name="email" autocomplete="email" required maxlength="200"></label>' +
+      '<label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="72"></label>' +
+      '<button class="button" type="submit">Sign in <span aria-hidden="true">→</span></button><p class="status" role="status" aria-live="polite"></p>' +
+      '<p class="switch"><a href="#forgot" data-tab-link="forgot">Forgot your password?</a></p></form>';
+    var forgot = '<form class="obm-form" data-forgot novalidate><p class="sub">Enter your email and we’ll send a link to set a new password.</p><label>Email<input type="email" name="email" autocomplete="email" required maxlength="200"></label>' +
+      '<button class="button" type="submit">Email me a link</button><p class="status" role="status" aria-live="polite"></p><p class="switch"><a href="#signin" data-tab-link="signin">Back to sign in</a></p></form>';
+    var setpw = '<form class="obm-form" data-setpw novalidate><h3>Set a new password</h3><label>New password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="72"><span class="hint">At least 10 characters.</span></label>' +
+      '<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="10" maxlength="72"></label><button class="button" type="submit">Save and open the course</button><p class="status" role="status" aria-live="polite"></p></form>';
+    box.innerHTML = '<div class="acct-tabs" role="tablist"><button type="button" role="tab" data-tab="signin">Sign in</button><button type="button" role="tab" data-tab="create">Create account</button></div>' +
+      '<div class="acct-panel" data-panel="signin">' + signin + '</div><div class="acct-panel" data-panel="create">' + formHTML('acct', { title: 'Create your free account', sub: 'Then the course opens right away.' }) + '</div>' +
+      '<div class="acct-panel" data-panel="forgot">' + forgot + '</div><div class="acct-panel" data-panel="setpw">' + setpw + '</div><div class="acct-panel" data-panel="msg"><div class="obm-form"><div class="status" data-msg></div></div></div>';
+    var tabs = box.querySelector('.acct-tabs');
+    function show(name) {
+      box.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+      tabs.hidden = !(name === 'signin' || name === 'create');
+      tabs.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
     }
+    function msg(html) { box.querySelector('[data-msg]').innerHTML = html; show('msg'); }
+    tabs.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { show(b.dataset.tab); }; });
+    box.querySelectorAll('[data-tab-link]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); show(a.dataset.tabLink); }; });
+    var cf = box.querySelector('[data-panel=create] form'); var sw = cf.querySelector('.switch'); if (sw) sw.remove(); wireForm(cf);
+    show(location.hash === '#create' ? 'create' : location.hash === '#forgot' ? 'forgot' : 'signin');
+
+    function go(s, st) {
+      return linkAccount(s).then(function () { ls.set('obm_pending_email', ''); location.href = next; })
+        .catch(function (e) {
+          var t = e.status === 403 ? 'Please confirm your email first. Check your inbox for the link we sent.' : e.message;
+          if (st) { st.className = 'status err'; st.textContent = t; } else msg(esc(t));
+        });
+    }
+    var si = box.querySelector('[data-signin]');
+    si.onsubmit = function (ev) {
+      ev.preventDefault(); var st = si.querySelector('.status'), b = si.querySelector('button');
+      var email = si.elements.email.value.trim(), pw = si.elements.password.value;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !pw) { st.className = 'status err'; st.textContent = 'Enter your email and password.'; return; }
+      b.disabled = true; st.className = 'status'; st.textContent = 'Signing in…';
+      sb().then(function (c) { return c.auth.signInWithPassword({ email: email, password: pw }); }).then(function (r) {
+        if (r.error) {
+          b.disabled = false; st.className = 'status err';
+          st.textContent = /confirm/i.test(r.error.message) ? 'Please confirm your email first. Check your inbox for the link we sent.' : 'That email and password don’t match. Try again, or use “Forgot your password?”.';
+          return;
+        }
+        st.textContent = 'Opening your course…'; return go(r.data.session, st).then(function () { b.disabled = false; });
+      });
+    };
+    var fg = box.querySelector('[data-forgot]');
+    fg.onsubmit = function (ev) {
+      ev.preventDefault(); var st = fg.querySelector('.status'), email = fg.elements.email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { st.className = 'status err'; st.textContent = 'Please enter a valid email address.'; return; }
+      st.className = 'status'; st.textContent = 'Sending…';
+      account_({ action: 'reset', email: email }).then(function () { st.className = 'status ok'; st.textContent = 'If that email has a course account, a link to set a new password is on its way.'; })
+        .catch(function (e) { st.className = 'status err'; st.textContent = e.message; });
+    };
+    var sp = box.querySelector('[data-setpw]');
+    sp.onsubmit = function (ev) {
+      ev.preventDefault(); var st = sp.querySelector('.status'), a = sp.elements.password.value, c2 = sp.elements.confirm.value;
+      if (a.length < 10 || a !== c2) { st.className = 'status err'; st.textContent = 'Passwords must match and be at least 10 characters.'; return; }
+      st.className = 'status'; st.textContent = 'Saving…';
+      sb().then(function (c) { return c.auth.updateUser({ password: a }).then(function (r) { if (r.error) throw r.error; return c.auth.getSession(); }); })
+        .then(function (r) { return go(r.data.session, st); })
+        .catch(function (e) { st.className = 'status err'; st.textContent = e.message || 'Could not save. Try again.'; });
+    };
+
+    var th = qs.get('token_hash'), type = qs.get('type');
+    if (th && (type === 'signup' || type === 'recovery')) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      msg('Checking your link…');
+      sb().then(function (c) {
+        return c.auth.verifyOtp({ token_hash: th, type: type }).then(function (r) {
+          if (r.error || !r.data.session) { msg('This link has expired or was already used. <a href="#signin" data-again>Sign in</a>, or use “Forgot your password?” to get a new link.'); var ag = box.querySelector('[data-again]'); if (ag) ag.onclick = function (e) { e.preventDefault(); show('signin'); }; return; }
+          // Sign out any other session on this account, so only the inbox owner stays signed in.
+          return c.auth.signOut({ scope: 'others' }).catch(function () {}).then(function () {
+            if (type === 'recovery') { show('setpw'); return; }
+            msg('Email confirmed. Opening your course…'); return go(r.data.session);
+          });
+        });
+      });
+      return;
+    }
+    session().then(function (s) {
+      if (!s) return;
+      msg('<p>You’re signed in as <strong>' + esc(s.user.email) + '</strong>.</p><p><a class="button" href="' + next + '">Open the course</a> <button type="button" class="linkish" data-out>Sign out</button></p>');
+      box.querySelector('[data-out]').onclick = function () { sb().then(function (c) { return c.auth.signOut(); }).then(function () { ls.set('obm_token', ''); location.reload(); }); };
+    });
   }
 
   function certificate() {
