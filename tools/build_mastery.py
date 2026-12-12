@@ -8,6 +8,10 @@ def absol(s):
     s=re.sub(r'href="([a-z0-9-]+)\.html"',lambda m:'href="/'+('' if m.group(1)=='index' else m.group(1))+'"',s)
     return s.replace('src="images/','src="/images/')
 nav=absol(nav); foot=absol(foot)
+# On the course pages, the account link goes to the course sign-in / sign-up page (The Office stays linked from there and elsewhere).
+_office='<a class="nav-account" href="/office" aria-label="Sign in to your AI Gents account">Account / Sign in</a>'
+assert _office in nav
+nav=nav.replace(_office,'<a class="nav-account" href="/mastery/account" aria-label="Sign in to your free course account">Sign in</a>')
 FONTS='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">'
 def head(title,desc,canon,robots=None,extra=''):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -87,6 +91,7 @@ landing=(head('Free Course: Online Business Mastery for Local Businesses | AI Ge
  +'<header class="wrap obm-hero"><div><p class="eyebrow">Free 30-day course · for local business owners</p><h1>Get found, chosen<br><em>and called.</em></h1>'
  +'<p class="lede">Online Business Mastery is the exact playbook we use for our clients, free. Step by step, you&rsquo;ll fix how your business shows up on Google, Siri, Alexa, ChatGPT and Copilot, earn more reviews, and turn posts into phone calls. All from your phone.</p>'
  +'<ul class="obm-points" style="margin-top:26px"><li>7 short modules + a 30-day plan</li><li>Phone-friendly checklists that save your progress</li><li>Copy-and-paste texts and AI prompts</li><li>A 10-point scorecard to measure your gains</li></ul>'
+ +'<div class="obm-actions" style="margin-top:28px"><a class="button" href="/mastery/account#create">Create free account <span aria-hidden="true">→</span></a><a class="text-link" href="/mastery/account">Already have an account? Sign in</a></div>'
  +'<div data-obm-cover></div></div>'
  +'<div class="obm-sticky"><div data-obm-slot data-title="Create your free account" data-sub="The course opens right away."></div></div></header>'
  +f'<section class="section muted" id="what"><div class="wrap"><p class="eyebrow">What&rsquo;s inside</p><h2>Seven modules. One small win at a time.</h2><p class="section-lede">Start with a 10-point scorecard, then do one module every few days. Each ends with a checklist and a clear &ldquo;done when&rdquo; line, so you always know where you stand.</p><ol class="obm-modules">{mlist}</ol></div></section>'
