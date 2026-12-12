@@ -368,6 +368,7 @@
     box.querySelectorAll('[data-tab-link]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); show(a.dataset.tabLink); }; });
     var cf = box.querySelector('[data-panel=create] form'); var sw = cf.querySelector('.switch'); if (sw) sw.remove(); wireForm(cf);
     show(location.hash === '#create' ? 'create' : location.hash === '#forgot' ? 'forgot' : 'signin');
+    window.addEventListener('hashchange', function () { var h = location.hash.slice(1); if (h === 'create' || h === 'forgot' || h === 'signin') show(h); });
 
     function go(s, st) {
       return linkAccount(s).then(function () { ls.set('obm_pending_email', ''); location.href = next; })

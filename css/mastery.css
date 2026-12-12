@@ -195,3 +195,4 @@ ul.checks input:checked+span{color:#8d919b;text-decoration:line-through}
 .acct-note a{color:var(--gold)}
 .course-account{font-size:.86rem;color:var(--muted);margin:8px 0 0}
 .course-account a,.course-account button{color:var(--gold);background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline}
+.acct-tabs[hidden]{display:none}
