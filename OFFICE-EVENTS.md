@@ -13,5 +13,5 @@
 - Trigger `ag_events_notify` (function `private.ag_events_notify_staff`, security definer) inserts one `ag_notifications` row per `ag_staff` user with category `event` on every new event. The notifications category check now allows `event`.
 - Migrations applied 2026-12-10: `ag_events_networking_feed`, `ag_notifications_allow_event_category`.
 
-## Weekly scan
-A scheduled Claude task runs Monday mornings, searches the web for events in the next 6 weeks, and inserts new ones with `source = 'scan'` (`on conflict do nothing`). New rows trigger the notification automatically.
+## Scan (every two weeks)
+A scheduled Claude task runs on the 1st and 15th of each month at 5:23 AM ET (the weekly Monday scan was replaced 2026-12-12), searches the web for events in the next 6 weeks, and inserts new ones with `source = 'scan'` (`on conflict do nothing`). New rows trigger the notification automatically.
