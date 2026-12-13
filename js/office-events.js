@@ -23,14 +23,14 @@ function eventRow(e,h,compact){
 export function eventsOverviewCard({rows,escape}){
  const soon=upcoming(rows).filter(e=>e.status!=='skipped'&&new Date(e.starts_at)<=new Date(Date.now()+21*864e5)).slice(0,4);
  return '<section class="card" style="margin-top:20px"><div class="section-head"><div><h2>Events to work</h2><p>Networking and rapport-building in the next three weeks.</p></div><button class="btn alt small" type="button" data-view="events">All events →</button></div>'+
-  (soon.length?soon.map(e=>eventRow(e,escape,true)).join(''):'<div class="empty">Nothing in the next three weeks. The weekly scan adds new events every Monday.</div>')+'</section>';
+  (soon.length?soon.map(e=>eventRow(e,escape,true)).join(''):'<div class="empty">Nothing in the next three weeks. The scan adds new events on the 1st and 15th of each month.</div>')+'</section>';
 }
 
 export function eventsPage({rows,escape}){
  const h=escape,list=upcoming(rows),past=(rows.ag_events||[]).filter(e=>!list.includes(e)).sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at));
  const filters=[['all','All'],['enterprise','Enterprise'],['industrial','Industrial'],['going','Going']];
  return '<div class="section-head"><div><h2>Events</h2><p>Where to sell AI Gents and build rapport: Delaware County business groups on the Enterprise side, plant, process-safety and automation groups on the Industrial side.</p></div><button class="btn" type="button" data-event-new>+ Add event</button></div>'+
- '<p class="tiny muted">A weekly scan adds new events here every Monday morning and posts each one to Notifications. Mark the ones you will attend as Going.</p>'+
+ '<p class="tiny muted">A scan adds new events here on the 1st and 15th of each month and posts each one to Notifications. Mark the ones you will attend as Going.</p>'+
  '<div class="action-area" style="margin:14px 0">'+filters.map(([id,n],i)=>'<button class="btn alt small" type="button" data-event-filter="'+id+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('')+'</div>'+
  '<section class="card">'+(list.length?list.map(e=>eventRow(e,h,false)).join(''):'<div class="empty">No upcoming events yet.</div>')+'</section>'+
  (past.length?'<details class="card" style="margin-top:20px"><summary>Past events ('+past.length+')</summary>'+past.map(e=>eventRow(e,h,false)).join('')+'</details>':'')+
