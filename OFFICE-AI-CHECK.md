@@ -36,7 +36,7 @@ from ai_visibility_scans order by created_at desc limit 50;
 
 ## Own domain
 
-The function already accepts requests from theyaskedai.com, didaipickyou.com and isaifindingyou.com. To serve the grader on its own domain, add the domain to the Vercel project and redirect or rewrite `/` to `/ai-check`, then set `AI_CHECK_PUBLIC_URL` so report emails link to it.
+The function already accepts requests from doesaipromoteme.com (Tony's pick, Dec 16 2026). Simplest setup: add the domain to the Vercel project as a 308 redirect to https://aigents.help/ai-check (same as aigentshelp.com), so search credit stays on aigents.help and no function change is needed. To serve the page on the domain itself instead, rewrite `/` to `/ai-check` and redeploy the function so the origin list is live.
 
 ## Schema (applied Dec 16 2026)
 

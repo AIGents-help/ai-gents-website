@@ -45,7 +45,7 @@ const PUBLIC_URL = Deno.env.get('AI_CHECK_PUBLIC_URL') ?? 'https://aigents.help/
 const ALLOWED_ORIGIN = (o: string) =>
   /^https:\/\/(www\.)?aigents\.help$/.test(o) ||
   /^https:\/\/(www\.)?aigentshelp\.com$/.test(o) ||
-  /^https:\/\/(www\.)?(theyaskedai|didaipickyou|isaifindingyou)\.com$/.test(o) ||
+  /^https:\/\/(www\.)?(doesaipromoteme|theyaskedai|didaipickyou|isaifindingyou)\.com$/.test(o) ||
   /^https:\/\/ai-gents-website[a-z0-9-]*\.vercel\.app$/.test(o) ||
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
 
