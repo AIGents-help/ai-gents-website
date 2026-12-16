@@ -126,6 +126,7 @@
     return '<div class="aic-bar"><div class="aic-bar-top"><span>' + esc(label) + '</span><b>' + esc(s ? s.score : 0) + '<small>/' + esc(s ? s.max : 0) + '</small></b></div><div class="aic-bar-track"><i style="width:' + pct + '%"></i></div></div>';
   }
 
+  function srcTag(x) { return x && x.rating_source && x.rating_source !== 'Google' ? ' <small class="aic-src">' + esc(x.rating_source) + '</small>' : ''; }
   function stars(r) { return r == null ? '' : '<span class="aic-stars">' + esc(Number(r).toFixed(1)) + '&#9733;</span>'; }
 
   function queryCard(q, i) {
@@ -134,7 +135,7 @@
     if (q.locked) return '<article class="aic-q locked">' + head + '<div class="aic-q-lock">Unlock to see who AI named</div></article>';
     var list = (q.businesses || []).map(function (b) {
       return '<li class="' + (b.you ? 'you' : '') + '"><span class="n">' + esc(b.name) + (b.you ? ' <em>(you)</em>' : '') + '</span>' +
-        (b.rating != null || b.review_count != null ? '<span class="m">' + stars(b.rating) + (b.review_count != null ? ' ' + esc(b.review_count) + ' reviews' : '') + '</span>' : '') + '</li>';
+        (b.rating != null || b.review_count != null ? '<span class="m">' + stars(b.rating) + (b.review_count != null ? ' ' + esc(b.review_count) + ' reviews' : '') + srcTag(b) + '</span>' : '') + '</li>';
     }).join('');
     return '<article class="aic-q">' + head + (list ? '<ol class="aic-q-list">' + list + '</ol>' : '<p class="aic-q-none">AI did not name any specific business for this one.</p>') + '</article>';
   }
@@ -273,7 +274,7 @@
       html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Competitors</p><h3>Who AI recommends instead</h3>' + (r.market_note ? '<p>' + esc(r.market_note) + '</p>' : '') + '</div>' +
         '<div class="aic-table-wrap"><table class="aic-table"><thead><tr><th>Business</th><th>Times named</th><th>Best spot</th><th>Rating</th><th>Reviews</th></tr></thead><tbody>' +
         r.competitors.map(function (c) {
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.mentions) + '</td><td>#' + esc(c.best_position) + '</td><td>' + (c.rating != null ? stars(c.rating) : '&ndash;') + '</td><td>' + (c.review_count != null ? esc(c.review_count) : '&ndash;') + '</td></tr>';
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.mentions) + '</td><td>#' + esc(c.best_position) + '</td><td>' + (c.rating != null ? stars(c.rating) + srcTag(c) : '<span class="aic-na">None found</span>') + '</td><td>' + (c.review_count != null ? esc(c.review_count) : '<span class="aic-na">None found</span>') + '</td></tr>';
         }).join('') + '</tbody></table></div></section>';
     }
 

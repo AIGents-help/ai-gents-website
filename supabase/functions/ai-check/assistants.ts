@@ -113,6 +113,12 @@ async function mapsSearch(textQuery: string, pageSize: number, usage: Usage): Pr
   })).filter((p: Pick) => p.name)
 }
 
+// One business's real Google rating and review count (Places API), for the competitor table.
+export async function lookupPlace(name: string, i: Input, usage: Usage): Promise<Pick | null> {
+  const r = await mapsSearch(`${name} ${where(i)}`, 1, usage)
+  return r[0] ?? null
+}
+
 // Google Maps: who ranks for "<category> in <town>", and the business's own real rating and review count.
 async function askMaps(i: Input, usage: Usage, isYou: (name: string) => boolean): Promise<MapsAnswer> {
   const query = `${i.category} in ${where(i)}`
