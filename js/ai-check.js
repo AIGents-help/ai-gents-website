@@ -12,6 +12,20 @@
   var hero = document.querySelector('.aic-hero');
   var scanId = null, pollTimer = null, stepTimer = null, startedAt = 0, lastInput = null;
 
+  // On doesaipromoteme.com (the grader's own domain) every link except the grader itself goes to aigents.help.
+  if (/(^|\.)doesaipromoteme\.com$/.test(location.hostname)) {
+    var toMain = function (root) {
+      Array.prototype.forEach.call((root || document).querySelectorAll('a[href]'), function (a) {
+        var h = a.getAttribute('href');
+        if (/^\/ai-check(\?|#|$)/.test(h)) { a.setAttribute('href', h.replace(/^\/ai-check/, '/')); return; }
+        if (/^\/(?!\/)/.test(h)) a.setAttribute('href', 'https://aigents.help' + h);
+        else if (/^[a-z-]+\.html/.test(h)) a.setAttribute('href', 'https://aigents.help/' + h);
+      });
+    };
+    toMain();
+    new MutationObserver(function () { toMain(document.getElementById('aic-report')); }).observe(document.getElementById('aic-report'), { childList: true });
+  }
+
   var esc = function (v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];

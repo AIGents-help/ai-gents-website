@@ -34,9 +34,11 @@ from ai_visibility_scans order by created_at desc limit 50;
 - About 8 to 11 web searches per scan at $0.01 each plus a fraction of a cent in Haiku tokens: roughly $0.08 to $0.15 a scan.
 - Uses the same `ANTHROPIC_API_KEY` secret as the Gent. If credits run out, scans fail with a friendly error.
 
-## Own domain
+## Own domain: doesaipromoteme.com
 
-The function source accepts requests from doesaipromoteme.com (live after the next function deploy) (Tony's pick, Dec 16 2026). Simplest setup: add the domain to the Vercel project as a 308 redirect to https://aigents.help/ai-check (same as aigentshelp.com), so search credit stays on aigents.help and no function change is needed. To serve the page on the domain itself instead, rewrite `/` to `/ai-check` and redeploy the function so the origin list is live.
+Tony bought doesaipromoteme.com on Namecheap (Dec 16 2026). It is on the Vercel project `ai-gents-website` (www redirects 308 to the apex). `vercel.json` rewrites `/` on that host to `/ai-check`, so the grader shows at the root of the domain. On that host `js/ai-check.js` points every other link (nav, footer, report fixes, contact CTA) to https://aigents.help, so the domain is the hook and AI Gents is the destination. The page's canonical stays https://aigents.help/ai-check, so search credit goes to the main site. Report emails link to aigents.help/ai-check (`AI_CHECK_PUBLIC_URL`). The edge function (v2) allows the doesaipromoteme.com origin.
+
+DNS at Namecheap (Advanced DNS): `A @ 76.76.21.21` and `CNAME www cname.vercel-dns.com`, with the default parking records removed.
 
 ## Schema (applied Dec 16 2026)
 
