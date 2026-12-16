@@ -20,7 +20,18 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? ''
+// Use ANTHROPIC_API_KEY if set; otherwise any existing project secret whose name mentions
+// Anthropic or Claude and whose value looks like an Anthropic key.
+function findAnthropicKey(): { key: string; name: string } {
+  const direct = Deno.env.get('ANTHROPIC_API_KEY') ?? ''
+  if (direct) return { key: direct, name: 'ANTHROPIC_API_KEY' }
+  for (const [name, value] of Object.entries(Deno.env.toObject())) {
+    if (/ANTHROPIC|CLAUDE/i.test(name) && /^sk-ant-/.test(value ?? '')) return { key: value, name }
+  }
+  return { key: '', name: '' }
+}
+const { key: ANTHROPIC_API_KEY, name: ANTHROPIC_KEY_NAME } = findAnthropicKey()
+console.log('gent-chat: Anthropic key source:', ANTHROPIC_KEY_NAME || 'none')
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
 const DAILY_BUDGET_USD = Number(Deno.env.get('GENT_DAILY_BUDGET_USD') ?? '3') || 3
 const IP_SALT = Deno.env.get('GENT_IP_SALT') ?? 'aigents-gent-v1'
@@ -228,7 +239,11 @@ async function handleChat(body: Record<string, unknown>, ip_hash: string, sessio
     }
   }
 
-  if (!anthropic) return { reply: FALLBACK, show_form: true, turns_left: turnsLeft, error: 'not-configured' }
+  if (!anthropic) {
+    const names = Object.keys(Deno.env.toObject()).filter((n) => /ANTHROPIC|CLAUDE|API_KEY/i.test(n))
+    console.error('gent-chat: no Anthropic key found. Secret names present:', names.join(', '))
+    return { reply: FALLBACK, show_form: true, turns_left: turnsLeft, error: 'not-configured' }
+  }
 
   const messages: Anthropic.MessageParam[] = history.map((m) => ({ role: m.role, content: m.content }))
   if (userTurns >= PUSH_FROM_TURN) {
