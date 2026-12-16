@@ -127,6 +127,24 @@
     return '<article class="aic-q">' + head + (list ? '<ol class="aic-q-list">' + list + '</ol>' : '<p class="aic-q-none">AI did not name any specific business for this one.</p>') + '</article>';
   }
 
+  var STATUS = {
+    live: { yes: 'Yes, it named you', partial: 'Sometimes', no: 'No, not named', unknown: 'Unclear' },
+    check: { yes: 'Listed', partial: 'Partly listed', no: 'Not listed', unknown: 'Unconfirmed' },
+    maps: { yes: 'Yes, top 3', partial: 'Ranked, not top 3', no: 'Not in the top results', unknown: 'Unclear' }
+  };
+  function assistantCard(a) {
+    var mode = a.mode === 'live' ? (a.key === 'maps' ? 'Live ranking' : 'Live answer') : 'Listing check';
+    var html = '<article class="aic-ai s-' + esc(a.status) + (a.locked ? ' locked' : '') + '"><div class="aic-ai-head"><h4>' + esc(a.name) + '</h4><span class="aic-mode m-' + esc(a.mode) + '">' + mode + '</span></div>' +
+      '<p class="aic-ai-status"><i aria-hidden="true"></i>' + esc((STATUS[a.mode === 'live' && a.key === 'maps' ? 'maps' : a.mode] || STATUS.live)[a.status] || '') + '</p><p class="aic-ai-detail">' + esc(a.detail) + '</p>';
+    if (a.locked) return html + '<p class="aic-ai-lock">Unlock to see who it picks and why</p></article>';
+    if ((a.picks || []).length) {
+      html += '<p class="aic-sub">Picks instead</p><ol class="aic-ai-picks">' + a.picks.map(function (p) {
+        return '<li><span>' + esc(p.name) + '</span>' + (p.rating != null || p.review_count != null ? '<small>' + stars(p.rating) + (p.review_count != null ? ' ' + esc(p.review_count) : '') + '</small>' : '') + '</li>';
+      }).join('') + '</ol>';
+    }
+    return html + '<p class="aic-sub">Why</p><p class="aic-ai-why">' + esc(a.why) + '</p></article>';
+  }
+
   function check(ok, label, note) {
     var cls = ok === true ? 'ok' : ok === false ? 'no' : 'unk';
     var icon = ok === true ? '&#10003;' : ok === false ? '&#10005;' : '?';
@@ -145,8 +163,14 @@
       '<p class="aic-headline">' + esc(r.headline) + '</p><p class="aic-gradeword">' + esc(GRADE_WORDS[r.grade] || '') + '</p></div>' +
       '<div class="aic-bars">' + bar('AI recommendations', sec.recommendations) + bar('Listings & reviews', sec.listings) + bar('Website AI readiness', sec.website) + '</div></div>';
 
+    // One card per assistant
+    if ((r.assistants || []).length) {
+      html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Assistant by assistant</p><h3>Is AI promoting you?</h3><p><b>Live answer</b> means we asked that assistant real customer questions during this scan. <b>Listing check</b> means it has no public way to ask it, so we checked the listing it reads.</p></div>' +
+        '<div class="aic-ais">' + r.assistants.map(assistantCard).join('') + '</div></section>';
+    }
+
     // Questions / keywords
-    html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Keywords we tested</p><h3>What customers asked AI</h3><p>Asked to an AI assistant with live web search, set to ' + esc(b.city) + '.</p></div>' +
+    html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Keywords we tested</p><h3>What customers asked AI</h3><p>Asked to Claude with live web search, set to ' + esc(b.city) + '.</p></div>' +
       '<div class="aic-qs">' + (r.queries || []).map(queryCard).join('') + '</div></section>';
 
     if (!unlocked) {
@@ -154,7 +178,7 @@
       html += '<section class="aic-gate" id="aic-gate"><div class="aic-gate-blur" aria-hidden="true"><div></div><div></div><div></div></div><div class="aic-gate-card">' +
         '<p class="eyebrow">Your full report is ready</p><h3>See who AI picks instead of you' + (r.competitor_count ? ' (' + esc(r.competitor_count) + ' businesses)' : '') + '</h3>' +
         (comps.length ? '<p class="aic-gate-tease">Including ' + comps.slice(0, 2).join(', ') + (r.competitor_count > 2 ? ' and more' : '') + '.</p>' : '') +
-        '<ul class="aic-gate-list"><li>Every answer AI gave, business by business</li><li>Your Google rating, reviews and missing listings</li><li>Whether AI can read your website</li><li>What AI says about you today</li><li>Your top ' + esc(r.fix_count || 3) + ' fixes, in order</li></ul>' +
+        '<ul class="aic-gate-list"><li>Who each assistant picks instead of you, and why</li><li>Every answer AI gave, business by business</li><li>Your Google rating, reviews and missing listings</li><li>Whether AI can read your website</li><li>What AI says about you today</li><li>Your top ' + esc(r.fix_count || 3) + ' fixes, in order</li></ul>' +
         '<form id="aic-unlock" novalidate><div class="aic-row"><label>First name<input name="first_name" maxlength="80" autocomplete="given-name"></label><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email"></label></div>' +
         '<label>Phone <span class="opt">(optional, if you want a call about it)</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>' +
         '<label class="aic-hp" aria-hidden="true">Leave this empty<input name="hp" tabindex="-1" autocomplete="off"></label>' +
@@ -186,9 +210,9 @@
     // Competitors
     if ((r.competitors || []).length) {
       html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Competitors</p><h3>Who AI recommends instead</h3>' + (r.market_note ? '<p>' + esc(r.market_note) + '</p>' : '') + '</div>' +
-        '<div class="aic-table-wrap"><table class="aic-table"><thead><tr><th>Business</th><th>Named</th><th>Best spot</th><th>Rating</th><th>Reviews</th></tr></thead><tbody>' +
+        '<div class="aic-table-wrap"><table class="aic-table"><thead><tr><th>Business</th><th>Times named</th><th>Best spot</th><th>Rating</th><th>Reviews</th></tr></thead><tbody>' +
         r.competitors.map(function (c) {
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.mentions) + ' of ' + esc((r.queries || []).length) + '</td><td>#' + esc(c.best_position) + '</td><td>' + (c.rating != null ? stars(c.rating) : '&ndash;') + '</td><td>' + (c.review_count != null ? esc(c.review_count) : '&ndash;') + '</td></tr>';
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.mentions) + '</td><td>#' + esc(c.best_position) + '</td><td>' + (c.rating != null ? stars(c.rating) : '&ndash;') + '</td><td>' + (c.review_count != null ? esc(c.review_count) : '&ndash;') + '</td></tr>';
         }).join('') + '</tbody></table></div></section>';
     }
 

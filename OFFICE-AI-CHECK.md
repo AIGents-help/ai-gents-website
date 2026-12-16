@@ -17,6 +17,21 @@ The grade, headline, section scores, the first question and three competitor nam
 - emails contact@aigents.help a lead brief,
 - posts an Office notification (category `scan`) through the `ai_scans_notify` trigger.
 
+## Assistant by assistant (report v2)
+
+The report opens with one card per assistant: is it promoting you, who it picks instead, and why (the sources that assistant reads). Code: `supabase/functions/ai-check/assistants.ts` and `buildAssistants` in `index.ts`.
+
+| Card | Mode | Needs Supabase secret |
+|---|---|---|
+| Claude | Live answer (4 questions) | `ANTHROPIC_API_KEY` (set) |
+| ChatGPT | Live answer (2 questions) | `OPENAI_API_KEY` (optional `OPENAI_MODEL`, default gpt-5-mini). Without it: Bing Places listing check |
+| Google Gemini | Live answer (2 questions, Google Search grounding) | `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default gemini-2.5-flash). Without it: card hidden |
+| Google Maps | Live ranking (Places API Text Search, top 10, plus the business's own rating and review count) | `GOOGLE_MAPS_API_KEY` with Places API (New) enabled. Without it: Google Business Profile check |
+| Perplexity | Live answer (2 questions) | `PERPLEXITY_API_KEY` (optional). Without it: card hidden |
+| Siri / Apple Maps, Alexa, Copilot | Listing check (Apple Maps, Yelp, Bing Places) | none; they have no public API, and the page labels them as checks |
+
+Each card turns on as soon as its secret is set; no redeploy needed. When Maps finds the business, its real Google rating and review count replace the web-search estimate. Estimated extra cost per scan with all keys: about $0.04 ChatGPT, $0.04 Gemini, $0.07 Maps, $0.02 Perplexity. These are estimates; check each provider's pricing page.
+
 ## Data
 
 Table `public.ai_visibility_scans` (staff-only RLS): inputs, status, score, grade, `report` jsonb, cost and search count, contact fields, UTM fields, `notes`, `contacted_at`.

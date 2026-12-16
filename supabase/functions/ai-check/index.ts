@@ -1,6 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0'
+import { askOthers, type Others, type Pick } from './assistants.ts'
 
 // AI Check: the free AI visibility grader at aigents.help/ai-check.
 //
@@ -14,6 +15,10 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.19.0'
 //                    3. recommendation test (Claude + live web search, located in the visitor's town):
 //                       4 real customer questions, which businesses the AI names, and where (or whether)
 //                       this business appears
+//                    4. other assistants (assistants.ts), each only when its key is set: ChatGPT, Gemini and
+//                       Perplexity answer the same two customer questions live; Google Maps (Places API)
+//                       gives the real local ranking. Siri, Alexa and Copilot have no public API, so the
+//                       report shows a listing check for them, labeled as a check.
 //                  Returns { id } at once; the page polls "status".
 // action "status": returns progress, the grade and a teaser; the full report only once unlocked.
 // action "unlock": saves name + email (+ consent), returns the full report, emails the visitor a link
@@ -194,10 +199,12 @@ async function runScan(id: string, input: Input) {
   const usage: Usage = { cost: 0, searches: 0 }
   try {
     await progress(id, 'Asking AI what customers in ' + input.city + ' would ask')
-    const [site, presence, recs] = await Promise.all([
+    const isYou = (name: string) => sameBusiness(name, input.business_name) || looseMatch(name, input)
+    const [site, presence, recs, others] = await Promise.all([
       input.website ? auditWebsite(input.website, input.city).catch((e) => { console.error('site audit', e); return null }) : Promise.resolve(null),
       researchPresence(input, usage).catch((e) => { console.error('presence', e); return null }),
       testRecommendations(input, usage, id).catch((e) => { console.error('recs', e); return null }),
+      askOthers(input, usage, isYou).catch((e) => { console.error('others', e); return null }),
     ])
     if (!presence && !recs) throw new Error('both AI steps failed')
 
@@ -208,7 +215,7 @@ async function runScan(id: string, input: Input) {
       if (found) siteResult = await auditWebsite(found, input.city).catch(() => null)
     }
 
-    const report = buildReport(input, siteResult, presence, recs)
+    const report = buildReport(input, siteResult, presence, recs, others)
     await supabase.from('ai_visibility_scans').update({
       status: 'done', score: report.score, grade: report.grade, report,
       cost_usd: usage.cost.toFixed(5), web_searches: usage.searches, duration_ms: Date.now() - t0,
@@ -443,7 +450,7 @@ function looseMatch(name: string, input: Input) {
 
 const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null)
 
-function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj | null) {
+function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj | null, others: Others | null) {
   // 1. Recommendations (40)
   const queries: Obj[] = (Array.isArray(recs?.queries) ? recs!.queries : []).slice(0, 5).map((q: Obj): Obj => {
     const businesses = (Array.isArray(q.businesses) ? q.businesses : []).slice(0, 5).map((b: Obj) => ({
@@ -456,13 +463,20 @@ function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj |
     if (pos !== null && (pos < 1 || pos > businesses.length)) pos = null
     return { query: clip(q.query, 120), businesses: businesses.map((b: Obj, i: number) => ({ ...b, you: i + 1 === pos })), position: pos }
   }).filter((q: Obj) => q.query)
+  const isYou = (name: string) => sameBusiness(name, input.business_name) || (presence?.official_name && sameBusiness(name, String(presence.official_name))) || looseMatch(name, input)
+  const markLive = (ans: { queries: { query: string; businesses: Pick[] }[] } | null | undefined) => (ans?.queries ?? []).map((q) => {
+    const idx = q.businesses.findIndex((b) => isYou(b.name))
+    return { query: q.query, businesses: q.businesses.map((b, i) => ({ ...b, you: i === idx })), position: idx >= 0 ? idx + 1 : null }
+  })
+  const live = { chatgpt: markLive(others?.chatgpt), gemini: markLive(others?.gemini), perplexity: markLive(others?.perplexity) }
+  const allQs = [...queries, ...live.chatgpt, ...live.gemini, ...live.perplexity]
   const posWeight = (p: number | null) => (p === null ? 0 : p === 1 ? 1 : p <= 3 ? 0.8 : 0.6)
-  const recScore = queries.length ? Math.round(40 * queries.reduce((s: number, q: Obj) => s + posWeight(q.position), 0) / queries.length) : 0
+  const recScore = allQs.length ? Math.round(40 * allQs.reduce((s: number, q: Obj) => s + posWeight(q.position), 0) / allQs.length) : 0
   const wins = queries.filter((q: Obj) => q.position !== null).length
 
   // Competitors across all answers
   const comp = new Map<string, Obj>()
-  for (const q of queries) for (const [i, b] of (q.businesses as Obj[]).entries()) {
+  for (const q of allQs) for (const [i, b] of (q.businesses as Obj[]).entries()) {
     if (b.you) continue
     const key = norm(b.name)
     const c = comp.get(key) ?? { name: b.name, mentions: 0, best_position: 99, rating: null, review_count: null }
@@ -473,7 +487,8 @@ function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj |
   const competitors = [...comp.values()].sort((a, b) => b.mentions - a.mentions || a.best_position - b.best_position).slice(0, 6)
 
   // 2. Listings and reviews (30)
-  const g = presence?.google ?? {}
+  const mapsYou = others?.maps?.target ?? null
+  const g = mapsYou ? { found: true, rating: mapsYou.rating, review_count: mapsYou.review_count } : (presence?.google ?? {})
   const rating = num(g.rating), reviews = num(g.review_count)
   const listings = presence?.listings ?? {}
   const listingKeys = ['yelp', 'facebook', 'bing', 'apple', 'bbb', 'angi', 'nextdoor']
@@ -505,28 +520,35 @@ function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj |
   const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F'
 
   const fixes = buildFixes(input, site, presence, { wins, total: queries.length, rating, reviews, foundListings, competitors })
-  const headline = queries.length === 0
-    ? `We could not complete the AI recommendation test for ${input.business_name}.`
-    : wins === 0
-      ? `AI did not recommend ${input.business_name} for any of ${queries.length} customer questions in ${input.city}.`
-      : wins === queries.length
-        ? `AI recommended ${input.business_name} for all ${queries.length} customer questions in ${input.city}.`
-        : `AI recommended ${input.business_name} for ${wins} of ${queries.length} customer questions in ${input.city}.`
+  const assistants = buildAssistants(input, { queries, live, maps: others?.maps ?? null, presence, listings, rating, reviews, isYou })
+  const asked = assistants.filter((a) => a.mode === 'live' && a.key !== 'maps')
+  const named = asked.filter((a) => a.status === 'yes' || a.status === 'partial')
+  const headline = asked.length > 1
+    ? named.length === 0
+      ? `None of the ${asked.length} AI assistants we asked recommended ${input.business_name} in ${input.city}.`
+      : `${named.length} of ${asked.length} AI assistants we asked recommended ${input.business_name} in ${input.city}.`
+    : queries.length === 0
+      ? `We could not complete the AI recommendation test for ${input.business_name}.`
+      : wins === 0
+        ? `AI did not recommend ${input.business_name} for any of ${queries.length} customer questions in ${input.city}.`
+        : wins === queries.length
+          ? `AI recommended ${input.business_name} for all ${queries.length} customer questions in ${input.city}.`
+          : `AI recommended ${input.business_name} for ${wins} of ${queries.length} customer questions in ${input.city}.`
 
   return {
-    version: 1,
+    version: 2,
     business: { name: input.business_name, city: input.city, state: input.state, category: input.category, website: site?.url ?? input.website ?? null },
     score, grade, headline,
     sections: {
-      recommendations: { score: recScore, max: 40, wins, total: queries.length },
+      recommendations: { score: recScore, max: 40, wins, total: queries.length, assistants_named: named.length, assistants_asked: asked.length },
       listings: { score: listScore, max: 30 },
       website: { score: siteScore, max: 30 },
     },
-    queries, competitors, market_note: clip(recs?.market_note, 300),
+    assistants, queries, competitors, market_note: clip(recs?.market_note, 300),
     presence: presence ? {
       found: Boolean(presence.found), official_name: clip(presence.official_name, 120) || null,
       phone: clip(presence.phone, 40) || null, address: clip(presence.address, 200) || null,
-      google: { found: Boolean(g.found), rating, review_count: reviews },
+      google: { found: Boolean(g.found), rating, review_count: reviews, source: mapsYou ? 'google_maps' : 'web_search' },
       listings: Object.fromEntries(listingKeys.map((k) => [k, listings[k] === true ? true : listings[k] === false ? false : null])),
       nap_consistent: presence.nap_consistent ?? null, hours_found: Boolean(presence.hours_found),
       review_themes: (presence.review_themes ?? []).slice(0, 3).map((s: unknown) => clip(s, 120)),
@@ -536,6 +558,83 @@ function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj |
     fixes,
     generated_at: new Date().toISOString(),
   }
+}
+
+// One card per assistant: is it promoting you, who it picks instead, and why (the sources it reads).
+// mode "live" = we asked it (or Google Maps) this scan; mode "check" = no public API, so we check the
+// listing that assistant reads. The page labels checks as checks.
+const SOURCES: Record<string, string> = {
+  claude: 'web search results, review sites and your website',
+  chatgpt: 'Bing search, Bing Places, Yelp and review sites, plus your website',
+  gemini: 'your Google Business Profile, Google reviews and Google search',
+  maps: 'your Google Business Profile: reviews, rating, categories, distance and how active the profile is',
+  perplexity: 'web search results, Yelp and review sites, plus your website',
+  siri: 'Apple Maps (Apple Business Connect) with Yelp reviews and ratings',
+  alexa: 'Yelp for local businesses, plus Bing',
+  copilot: 'Bing Places and Bing search',
+}
+
+type Card = { key: string; name: string; mode: 'live' | 'check'; status: 'yes' | 'partial' | 'no' | 'unknown'; detail: string; picks: Obj[]; why: string; sources: string }
+
+function buildAssistants(input: Input, x: { queries: Obj[]; live: Record<string, Obj[]>; maps: Obj | null; presence: Obj | null; listings: Obj; rating: number | null; reviews: number | null; isYou: (n: string) => boolean }): Card[] {
+  const you = x.reviews !== null ? `You have ${x.reviews} Google review${x.reviews === 1 ? '' : 's'}${x.rating !== null ? ` at ${x.rating}★` : ''}.` : ''
+  const stat = (p: Obj) => [p.rating !== null && p.rating !== undefined ? `${p.rating}★` : '', p.review_count ? `${p.review_count} reviews` : ''].filter(Boolean).join(', ')
+  const picksOf = (qs: Obj[]) => {
+    const seen = new Map<string, Obj>()
+    for (const q of qs) for (const b of q.businesses as Obj[]) if (!b.you && !seen.has(norm(b.name))) seen.set(norm(b.name), { name: b.name, rating: b.rating ?? null, review_count: b.review_count ?? null })
+    return [...seen.values()].slice(0, 3)
+  }
+  const liveCard = (key: string, name: string, qs: Obj[]): Card => {
+    const hits = qs.filter((q) => q.position !== null)
+    const status = hits.length === 0 ? 'no' : hits.length === qs.length ? 'yes' : 'partial'
+    const best = hits.length ? Math.min(...hits.map((q) => q.position)) : null
+    const picks = picksOf(qs)
+    const top = picks[0]
+    const detail = status === 'no' ? `Not named in ${qs.length} customer question${qs.length > 1 ? 's' : ''}`
+      : `Named you${best ? ` #${best}` : ''} in ${hits.length} of ${qs.length} question${qs.length > 1 ? 's' : ''}`
+    const why = status === 'yes'
+      ? `${name} named you. It reads ${SOURCES[key]}, so keep reviews and listings fresh to hold the spot.`
+      : `${name} reads ${SOURCES[key]}.${top ? ` It put ${top.name} first${stat(top) ? ` (${stat(top)})` : ''}.` : ''}${you ? ' ' + you : ''}`
+    return { key, name, mode: 'live', status, detail, picks, why, sources: SOURCES[key] }
+  }
+  const checkCard = (key: string, name: string, listingKey: string, listingName: string): Card => {
+    const v = x.listings?.[listingKey]
+    const status = v === true ? 'yes' : v === false ? 'no' : 'unknown'
+    const detail = status === 'yes' ? `Listed on ${listingName}` : status === 'no' ? `Not found on ${listingName}` : `Could not confirm ${listingName}`
+    const why = status === 'yes'
+      ? `${name} has no public way to ask it directly, so we checked what it reads: ${SOURCES[key]}. You are listed, which is step one. Reviews and complete details decide who it names.`
+      : `${name} has no public way to ask it directly, so we checked what it reads: ${SOURCES[key]}. ${status === 'no' ? `We could not find you on ${listingName}, so it has little to go on.` : `We could not confirm a listing on ${listingName}.`}`
+    return { key, name, mode: 'check', status, detail, picks: [], why, sources: SOURCES[key] }
+  }
+
+  const cards: Card[] = []
+  if (x.queries.length) cards.push(liveCard('claude', 'Claude', x.queries))
+  cards.push(x.live.chatgpt?.length ? liveCard('chatgpt', 'ChatGPT', x.live.chatgpt) : checkCard('chatgpt', 'ChatGPT', 'bing', 'Bing Places'))
+  if (x.live.gemini?.length) cards.push(liveCard('gemini', 'Google Gemini', x.live.gemini))
+
+  if (x.maps?.results?.length) {
+    const results = x.maps.results as Pick[]
+    const idx = results.findIndex((p) => x.isYou(p.name))
+    const top = results.find((p) => !x.isYou(p.name))
+    const status = idx === -1 ? 'no' : idx < 3 ? 'yes' : 'partial'
+    const detail = idx === -1 ? `Not in the top ${results.length} for "${x.maps.query}"` : `#${idx + 1} on Google Maps for "${x.maps.query}"`
+    const why = idx === 0
+      ? `You hold the #1 spot. Google ranks on ${SOURCES.maps}.`
+      : `Google ranks on ${SOURCES.maps}.${top ? ` #1 is ${top.name}${stat(top) ? ` (${stat(top)})` : ''}.` : ''}${you ? ' ' + you : ''}`
+    cards.push({ key: 'maps', name: 'Google Maps', mode: 'live', status, detail, picks: results.filter((p) => !x.isYou(p.name)).slice(0, 3).map((p) => ({ name: p.name, rating: p.rating, review_count: p.review_count })), why, sources: SOURCES.maps })
+  } else {
+    const found = x.presence?.google?.found
+    cards.push({
+      key: 'maps', name: 'Google Maps', mode: 'check', status: found ? 'yes' : found === false ? 'no' : 'unknown',
+      detail: found ? 'Google Business Profile found' : found === false ? 'Google Business Profile not found' : 'Could not confirm a Google Business Profile',
+      picks: [], why: `Google ranks on ${SOURCES.maps}.${you ? ' ' + you : ''}`, sources: SOURCES.maps,
+    })
+  }
+  if (x.live.perplexity?.length) cards.push(liveCard('perplexity', 'Perplexity', x.live.perplexity))
+  cards.push(checkCard('siri', 'Siri / Apple Maps', 'apple', 'Apple Maps'))
+  cards.push(checkCard('alexa', 'Alexa', 'yelp', 'Yelp'))
+  cards.push(checkCard('copilot', 'Copilot', 'bing', 'Bing Places'))
+  return cards
 }
 
 function buildFixes(input: Input, site: Site, presence: Obj | null, x: Obj) {
@@ -572,6 +671,7 @@ function teaser(report: Obj) {
   return {
     teaser: true, version: report.version, business: report.business, score: report.score, grade: report.grade, headline: report.headline,
     sections: report.sections,
+    assistants: (report.assistants ?? []).map((a: Obj) => ({ key: a.key, name: a.name, mode: a.mode, status: a.status, detail: a.detail, locked: true })),
     queries: (report.queries ?? []).map((q: Obj, i: number) => i === 0 ? q : { query: q.query, position: q.position, locked: true }),
     competitors: (report.competitors ?? []).slice(0, 3).map((c: Obj) => ({ name: c.name, mentions: c.mentions })),
     competitor_count: (report.competitors ?? []).length,

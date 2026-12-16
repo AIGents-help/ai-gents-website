@@ -59,6 +59,23 @@
 .aic-bar-track{height:8px;background:#1e2330}
 .aic-bar-track i{display:block;height:100%;background:var(--gold);transition:width 1s ease}
 
+/* One card per assistant */
+.aic-ais{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.aic-ai{border:1px solid var(--rule);background:var(--surface);padding:18px;border-top:3px solid #6d7283}
+.aic-ai.s-yes{border-top-color:#5fcf86}.aic-ai.s-partial{border-top-color:var(--gold)}.aic-ai.s-no{border-top-color:#ff7a66}
+.aic-ai-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.aic-ai-head h4{margin:0;font-size:1.08rem;color:var(--white)}
+.aic-mode{font:600 .64rem var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;white-space:nowrap}
+.aic-mode.m-live{background:#1f3b2a;color:#8fe0a9}.aic-mode.m-check{background:#2a2d38;color:#b9bdc9}
+.aic-ai-status{margin:12px 0 2px;font-weight:600;color:var(--white);display:flex;align-items:center;gap:8px}
+.aic-ai-status i{width:9px;height:9px;border-radius:50%;background:#6d7283;flex:none}
+.s-yes .aic-ai-status i{background:#5fcf86}.s-partial .aic-ai-status i{background:var(--gold)}.s-no .aic-ai-status i{background:#ff7a66}
+.aic-ai-detail{margin:0;font-size:.88rem;color:#8e95ab}
+.aic-ai-picks{margin:4px 0 0;padding-left:20px;font-size:.92rem;color:var(--muted)}
+.aic-ai-picks li{padding:2px 0}.aic-ai-picks small{margin-left:6px;color:#8e95ab}
+.aic-ai-why{margin:0;font-size:.9rem;color:var(--muted)}
+.aic-ai-lock{margin:12px 0 0;font-size:.82rem;color:var(--gold)}
+
 .aic-block{margin-top:clamp(34px,5vw,56px)}
 .aic-block-head{margin-bottom:18px}
 .aic-block-head h3{font-size:clamp(1.5rem,2.4vw,2rem);margin-bottom:6px}
@@ -141,3 +158,4 @@
   .aic-fixes li{grid-template-columns:40px 1fr}
   .aic-fix-link{grid-column:2}
 }
+.aic-ai .aic-sub{margin:14px 0 4px}
