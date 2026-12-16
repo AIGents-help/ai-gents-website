@@ -38,7 +38,7 @@ from ai_visibility_scans order by created_at desc limit 50;
 
 Tony bought doesaipromoteme.com on Namecheap (Dec 16 2026). It is on the Vercel project `ai-gents-website` (www redirects 308 to the apex). `vercel.json` rewrites `/` on that host to `/ai-check`, so the grader shows at the root of the domain. On that host `js/ai-check.js` points every other link (nav, footer, report fixes, contact CTA) to https://aigents.help, so the domain is the hook and AI Gents is the destination. The page's canonical stays https://aigents.help/ai-check, so search credit goes to the main site. Report emails link to aigents.help/ai-check (`AI_CHECK_PUBLIC_URL`). The edge function (v2) allows the doesaipromoteme.com origin.
 
-DNS at Namecheap (Advanced DNS): `A @ 76.76.21.21` and `CNAME www cname.vercel-dns.com`, with the default parking records removed.
+DNS at Namecheap (Advanced DNS): `A @ 216.150.1.1`, `A @ 216.150.16.1` and `CNAME www c903cf54d779e2e9.vercel-dns-016.com.` (Vercel's recommended values for this domain), with the Namecheap parking records removed.
 
 ## Schema (applied Dec 16 2026)
 
