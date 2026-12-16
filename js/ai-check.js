@@ -47,7 +47,11 @@
     var f = new FormData(form);
     var input = {
       business_name: String(f.get('business_name') || '').trim(),
-      category: String(f.get('category') || '').trim(),
+      // Business type plus main services, so a niche (e.g. estate planning) is compared with the right competitors.
+      category: (function () {
+        var kind = String(f.get('category') || '').trim(), svc = String(f.get('services') || '').trim();
+        return (svc ? (kind ? kind + ' (' + svc + ')' : svc) : kind).slice(0, 80);
+      })(),
       city: String(f.get('city') || '').trim(),
       state: String(f.get('state') || '').trim(),
       website: String(f.get('website') || '').trim(),
@@ -163,6 +167,15 @@
       '<p class="aic-headline">' + esc(r.headline) + '</p><p class="aic-gradeword">' + esc(GRADE_WORDS[r.grade] || '') + '</p></div>' +
       '<div class="aic-bars">' + bar('AI recommendations', sec.recommendations) + bar('Listings & reviews', sec.listings) + bar('Website AI readiness', sec.website) + '</div></div>';
 
+    // Save and share
+    var shareUrl = location.origin + location.pathname + '?r=' + encodeURIComponent(scanId || '');
+    html += '<div class="aic-share" role="group" aria-label="Save and share this report">' +
+      '<button type="button" class="aic-share-btn" data-share="pdf">Save as PDF</button>' +
+      '<button type="button" class="aic-share-btn" data-share="copy">Copy link</button>' +
+      '<button type="button" class="aic-share-btn" data-share="share">Share</button>' +
+      '<button type="button" class="aic-share-btn" data-share="email">Email</button>' +
+      '<span class="aic-share-note" aria-live="polite"></span></div>';
+
     // One card per assistant
     if ((r.assistants || []).length) {
       html += '<section class="aic-block"><div class="aic-block-head"><p class="eyebrow">Assistant by assistant</p><h3>Is AI promoting you?</h3><p><b>Live answer</b> means we asked that assistant real customer questions during this scan. <b>Listing check</b> means it has no public way to ask it, so we checked the listing it reads.</p></div>' +
@@ -217,6 +230,29 @@
     };
     var uf = document.getElementById('aic-unlock');
     if (uf) uf.addEventListener('submit', unlockSubmit);
+    wireShare(r, shareUrl);
+  }
+
+  function wireShare(r, url) {
+    var note = reportBox.querySelector('.aic-share-note');
+    var b = r.business || {};
+    var title = 'AI visibility report: ' + (b.name || 'my business') + ' scored ' + r.grade + ' (' + r.score + '/100)';
+    var say = function (t) { if (note) { note.textContent = t; setTimeout(function () { note.textContent = ''; }, 4000); } };
+    var copy = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(url).then(function () { say('Link copied.'); }, function () { window.prompt('Copy this link:', url); });
+      window.prompt('Copy this link:', url);
+    };
+    Array.prototype.forEach.call(reportBox.querySelectorAll('[data-share]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-share');
+        track('ai_check_share', { method: kind, grade: r.grade });
+        if (kind === 'pdf') { window.print(); return; }
+        if (kind === 'copy') { copy(); return; }
+        if (kind === 'email') { location.href = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(title + '\n\nSee the full report: ' + url); return; }
+        if (navigator.share) navigator.share({ title: title, text: title, url: url }).catch(function () {});
+        else copy();
+      });
+    });
   }
 
   function fullSections(r) {

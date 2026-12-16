@@ -159,3 +159,26 @@
   .aic-fix-link{grid-column:2}
 }
 .aic-ai .aic-sub{margin:14px 0 4px}
+
+/* Save and share */
+.aic-hint{margin:-6px 0 16px}
+.aic-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0 6px}
+.aic-share-btn{border:1px solid var(--gold);background:transparent;color:var(--gold);font:600 .88rem var(--sans);padding:10px 14px;min-height:44px;cursor:pointer}
+.aic-share-btn:hover{background:var(--gold);color:var(--black)}
+.aic-share-note{font-size:.85rem;color:#7fc79a}
+@media print{
+  @page{margin:14mm}
+  body{background:#fff!important;color:#111!important}
+  .site-nav,.footer,.aic-hero,.aic-run,.aic-explain,.aic-share,.aic-again,.aic-gate form,.aic-ai-lock,.aic-q-lock,.obm-bar,.obm-modal,[class*=banner],.section:not(.aic-report){display:none!important}
+  .aic-report{display:block!important;width:100%!important;max-width:none!important}
+  .aic-report *{color:#111!important;background:transparent!important;box-shadow:none!important;border-color:#bbb!important}
+  .aic-report .eyebrow{color:#7a5f2a!important}
+  .aic-report{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .aic-report .aic-bar-track{background:#e6e6e6!important}
+  .aic-report .aic-bar-track i{background:#c8a96e!important}
+  .aic-report .aic-badge.win{background:#dff3e5!important;color:#14532d!important}
+  .aic-report .aic-badge.miss{background:#fbe1dc!important;color:#7f1d1d!important}
+  .aic-block,.aic-q,.aic-ai,.aic-top{break-inside:avoid}
+  .aic-report a{text-decoration:none}
+  .aic-report::after{content:"AI Gents \00b7 aigents.help \00b7 (484) 836-5191";display:block;margin-top:24px;font-size:11px;color:#555!important}
+}
