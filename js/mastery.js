@@ -16,6 +16,7 @@
   var CONSENT = 'Email me the course plus short tips and offers from AI Gents. Unsubscribe anytime.';
   var path = location.pathname.replace(/\.html$/, '');
   var onMastery = path.indexOf('/mastery') === 0;
+  var onCheck = path.indexOf('/ai-check') === 0; // the AI Check has its own email offer: no course bar or modal there
   var ls = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -140,7 +141,7 @@
       nav.insertBefore(a, nav.firstChild);
     }
 
-    if (!onMastery && ls.get('obm_bar_x') !== '1') {
+    if (!onMastery && !onCheck && ls.get('obm_bar_x') !== '1') {
       var bar = document.createElement('div'); bar.className = 'obm-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Free course');
       bar.innerHTML = '<strong>Free:</strong> the 30-day Online Business Mastery course for local owners.<a href="/mastery">Get it free →</a><button type="button" aria-label="Hide this message">×</button>';
       bar.querySelector('button').onclick = function () { bar.remove(); ls.set('obm_bar_x', '1'); };
@@ -148,7 +149,7 @@
     }
 
     // One invite per visitor every 14 days, after real interest (scroll or time). Never on the course, contact or account pages.
-    var skipModal = onMastery || /^\/(contact|office|privacy|terms)/.test(path) || ls.get('obm_subscribed') === '1' ||
+    var skipModal = onMastery || onCheck || /^\/(contact|office|privacy|terms)/.test(path) || ls.get('obm_subscribed') === '1' ||
       Date.now() - Number(ls.get('obm_modal_at') || 0) < 14 * 864e5 || !window.HTMLDialogElement;
     if (!skipModal) {
       var shown = false;
