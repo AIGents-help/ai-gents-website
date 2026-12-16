@@ -116,6 +116,13 @@ async function startScan(body: Record<string, unknown>, ip_hash: string, req: Re
   if (!input.business_name || !input.city) {
     return [{ error: 'Please add your business name and town.' }, 400]
   }
+  // Optional email up front: the report is unlocked and emailed as soon as the scan finishes.
+  const email = clip(body.email, 200).toLowerCase()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return [{ error: 'Please enter a valid email address.' }, 400]
+  const contact: Contact | null = email ? {
+    email, first_name: clip(body.first_name, 80), phone: clip(body.phone, 40), consent: body.consent_marketing === true,
+    ip: (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown', ua: clip(req.headers.get('user-agent'), 300),
+  } : null
   if (!anthropic) return [{ error: 'The AI Check is offline right now. Email contact@aigents.help and we will run it for you.' }, 503]
 
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString()
@@ -135,6 +142,7 @@ async function startScan(body: Record<string, unknown>, ip_hash: string, req: Re
 
   const { data: row, error } = await supabase.from('ai_visibility_scans').insert({
     ...input, category: input.category || 'Finding out', website: input.website || null, state: input.state || null, ip_hash, status: 'running',
+    ...(contact ? { email: contact.email, first_name: contact.first_name || null, phone: contact.phone || null, consent_marketing: contact.consent } : {}),
     report: { progress: 'Starting the scan' },
     utm_source: clip(body.utm_source, 80) || null, utm_medium: clip(body.utm_medium, 80) || null,
     utm_campaign: clip(body.utm_campaign, 120) || null, referrer: clip(req.headers.get('referer'), 300) || null,
@@ -142,7 +150,7 @@ async function startScan(body: Record<string, unknown>, ip_hash: string, req: Re
   if (error || !row) throw error ?? new Error('insert failed')
 
   // deno-lint-ignore no-explicit-any
-  ;(globalThis as any).EdgeRuntime.waitUntil(runScan(row.id, input))
+  ;(globalThis as any).EdgeRuntime.waitUntil(runScan(row.id, input, contact))
   return [{ id: row.id }]
 }
 
@@ -181,7 +189,7 @@ async function unlock(body: Record<string, unknown>, ip: string, req: Request): 
     await supabase.from('ai_visibility_scans').update({
       email, first_name: first_name || null, phone: phone || null, consent_marketing: consent, unlocked_at: new Date().toISOString(),
     }).eq('id', id)
-    await addSubscriber({ email, first_name, consent, scan, ip, req })
+    await addSubscriber({ email, first_name, consent, scan, ip, ua: clip(req.headers.get('user-agent'), 300) })
     await sendEmails({ email, first_name, phone, consent, scan })
   }
   return [{ status: 'done', unlocked: true, report: scan.report }]
@@ -190,12 +198,13 @@ async function unlock(body: Record<string, unknown>, ip: string, req: Request): 
 // ───────────────────────────── the scan ─────────────────────────────
 
 type Usage = { cost: number; searches: number }
+type Contact = { email: string; first_name: string; phone: string; consent: boolean; ip: string; ua: string }
 
 async function progress(id: string, text: string) {
   await supabase.from('ai_visibility_scans').update({ report: { progress: text } }).eq('id', id).eq('status', 'running')
 }
 
-async function runScan(id: string, input: Input) {
+async function runScan(id: string, input: Input, contact: Contact | null = null) {
   const t0 = Date.now()
   const usage: Usage = { cost: 0, searches: 0 }
   try {
@@ -227,7 +236,16 @@ async function runScan(id: string, input: Input) {
     await supabase.from('ai_visibility_scans').update({
       status: 'done', score: report.score, grade: report.grade, report,
       cost_usd: usage.cost.toFixed(5), web_searches: usage.searches, duration_ms: Date.now() - t0,
+      ...(contact ? { unlocked_at: new Date().toISOString() } : {}),
     }).eq('id', id)
+    // Email given up front: the page shows the full report and a copy goes to their inbox.
+    if (contact) {
+      const { data: scan } = await supabase.from('ai_visibility_scans').select('*').eq('id', id).maybeSingle()
+      if (scan) {
+        await addSubscriber({ email: contact.email, first_name: contact.first_name, consent: contact.consent, scan, ip: contact.ip, ua: contact.ua })
+        await sendEmails({ email: contact.email, first_name: contact.first_name, phone: contact.phone, consent: contact.consent, scan })
+      }
+    }
   } catch (err) {
     console.error('scan failed', id, err)
     await supabase.from('ai_visibility_scans').update({
@@ -760,7 +778,7 @@ function teaser(report: Obj) {
 
 // ───────────────────────────── leads ─────────────────────────────
 
-async function addSubscriber(o: { email: string; first_name: string; consent: boolean; scan: Obj; ip: string; req: Request }) {
+async function addSubscriber(o: { email: string; first_name: string; consent: boolean; scan: Obj; ip: string; ua: string }) {
   try {
     const { data: existing } = await supabase.from('subscribers').select('id, tags, consent_marketing').eq('email', o.email).maybeSingle()
     const tags = Array.from(new Set([...(existing?.tags ?? []), 'ai-check']))
@@ -775,7 +793,7 @@ async function addSubscriber(o: { email: string; first_name: string; consent: bo
         consent_marketing: o.consent, consent_text: o.consent ? 'AI Check: send me tips on getting found by AI' : null,
         consented_at: o.consent ? new Date().toISOString() : null,
         utm_source: o.scan.utm_source, utm_medium: o.scan.utm_medium, utm_campaign: o.scan.utm_campaign,
-        referrer: o.scan.referrer, ip_address: o.ip, user_agent: clip(o.req.headers.get('user-agent'), 300) || null,
+        referrer: o.scan.referrer, ip_address: o.ip, user_agent: o.ua || null,
       })
     }
   } catch (e) { console.error('subscriber upsert failed', e) }
@@ -805,16 +823,34 @@ async function sendEmails(o: { email: string; first_name: string; phone: string;
       <p style="margin:18px 0 6px;color:#8e95ab;font-size:12px;letter-spacing:.08em;">TOP FIXES</p><ol style="margin:0;padding-left:18px;font-size:14px;">${fixes}</ol>
       <p style="margin-top:20px;"><a style="color:#C8A96E;" href="${link}">Open the full report</a></p></div>`,
   })
+  const qs = (r.queries ?? []).map((q: Obj, i: number) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#555;">${i + 1}</td><td style="padding:8px 10px;border-bottom:1px solid #eee;">&ldquo;${esc(q.query)}&rdquo;</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;font-weight:bold;color:${q.position ? '#137333' : '#b3261e'};">${q.position ? '#' + esc(q.position) : 'Not named'}</td></tr>`).join('')
+  const ks = r.keyword_stuffing
+  const topFixes = (r.fixes ?? []).slice(0, 3).map((f: Obj) => `<li style="margin:0 0 10px;"><strong>${esc(f.title)}</strong><br><span style="color:#555;">${esc(f.why)}</span></li>`).join('')
+  const ranked = (r.queries ?? []).filter((q: Obj) => q.position).length
   await resend({
     from: FROM_EMAIL, to: o.email, reply_to: NOTIFY_EMAIL,
     subject: `Your AI visibility report: ${o.scan.business_name} scored ${r.grade}`.replace(/[\r\n]+/g, ' '),
-    html: `<div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;color:#1a1a1a;">
-      <p style="font-size:17px;line-height:1.7;">${esc(o.first_name || 'Hello')},</p>
-      <p style="font-size:17px;line-height:1.7;">Here is the AI visibility report for <strong>${esc(o.scan.business_name)}</strong>. You scored <strong>${esc(r.grade)} (${esc(r.score)}/100)</strong>.</p>
-      <p style="font-size:17px;line-height:1.7;">${esc(r.headline)}</p>
-      <p style="font-size:17px;line-height:1.7;"><a href="${link}" style="color:#9a7b3f;">Open your full report</a> to see the questions we asked, who AI recommends instead, and your top fixes.</p>
-      <p style="font-size:17px;line-height:1.7;">Want us to fix it for you? Just reply to this email or call (484) 836-5191.</p>
-      <p style="font-size:17px;line-height:1.7;margin-top:36px;">&mdash; Tony Kates<br><span style="color:#888;font-size:14px;">AI Gents &nbsp;&bull;&nbsp; <a href="https://aigents.help" style="color:#C8A96E;">aigents.help</a></span></p></div>`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;font-size:15px;line-height:1.6;">
+      <div style="background:#0c0c0c;color:#f5f4f0;padding:24px 26px;">
+        <p style="margin:0;color:#C8A96E;font-size:12px;letter-spacing:.12em;">AI GENTS &middot; AI VISIBILITY REPORT</p>
+        <h1 style="margin:8px 0 4px;font-family:Georgia,serif;font-weight:normal;font-size:26px;">${esc(o.scan.business_name)}</h1>
+        <p style="margin:0;color:#c3c6cf;">${esc(o.scan.category)} &middot; ${esc([o.scan.city, o.scan.state].filter(Boolean).join(', '))}</p>
+        <p style="margin:16px 0 0;font-size:40px;font-family:Georgia,serif;color:#f1cf8c;">${esc(r.grade)} <span style="font-size:18px;color:#c3c6cf;">${esc(r.score)}/100</span></p>
+      </div>
+      <div style="padding:22px 26px;border:1px solid #e5e5e5;border-top:0;">
+        <p style="margin:0 0 16px;">${esc(o.first_name ? o.first_name + ', h' : 'H')}ere is what we found. ${esc(r.headline)}</p>
+        <h2 style="font-family:Georgia,serif;font-weight:normal;font-size:20px;margin:22px 0 6px;">The 6 searches customers use, and where you rank</h2>
+        <p style="margin:0 0 8px;color:#555;">You were named in ${ranked} of ${(r.queries ?? []).length}.</p>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;">${qs}</table>
+        <h2 style="font-family:Georgia,serif;font-weight:normal;font-size:20px;margin:24px 0 6px;">Keyword stuffing</h2>
+        <p style="margin:0;">${esc(ks?.summary ?? 'Not checked.')}</p>
+        <h2 style="font-family:Georgia,serif;font-weight:normal;font-size:20px;margin:24px 0 8px;">Your top fixes</h2>
+        <ol style="margin:0;padding-left:20px;">${topFixes}</ol>
+        <p style="margin:24px 0;"><a href="${link}" style="background:#C8A96E;color:#0c0c0c;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block;">Open your full report</a></p>
+        <p style="margin:0 0 6px;">Want us to fix it for you? Reply to this email or call (484) 836-5191.</p>
+        <p style="margin:24px 0 0;">&mdash; Tony Kates<br><span style="color:#888;font-size:13px;">AI Gents &middot; <a href="https://aigents.help" style="color:#9a7b3f;">aigents.help</a></span></p>
+        <p style="margin:20px 0 0;color:#999;font-size:12px;">AI answers change from day to day, so treat this as a snapshot from ${esc(new Date(r.generated_at || Date.now()).toDateString())}.</p>
+      </div></div>`,
   })
 }
 

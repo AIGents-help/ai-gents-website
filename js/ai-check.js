@@ -55,9 +55,12 @@
       city: String(f.get('city') || '').trim(),
       state: String(f.get('state') || '').trim(),
       website: String(f.get('website') || '').trim(),
+      email: String(f.get('email') || '').trim(),
+      consent_marketing: f.get('consent') === 'on',
       hp: String(f.get('hp') || '')
     };
     if (!input.business_name || !input.city) return showError('Please add your business name and your town.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(input.email)) return showError('Please add your email so we can send you the report.');
     showError('');
     lastInput = input;
     var btn = form.querySelector('button[type=submit]'); btn.disabled = true;
@@ -101,7 +104,12 @@
       clearInterval(stepTimer);
       if (res.status === 'done') {
         track('ai_check_done', { grade: res.report && res.report.grade });
-        return render(res.report, res.unlocked);
+        render(res.report, res.unlocked);
+        if (res.unlocked && lastInput && lastInput.email) {
+          var n = reportBox.querySelector('.aic-share-note');
+          if (n) n.textContent = 'A copy is on its way to ' + lastInput.email + '.';
+        }
+        return;
       }
       runBox.hidden = true; hero.hidden = false;
       showError(res.error || 'We could not finish this scan. Please try again.');
