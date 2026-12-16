@@ -72,3 +72,7 @@ alter table public.ai_visibility_scans enable row level security; -- staff read/
 -- trigger ai_scans_notify (before update): notifies ag_staff when unlocked_at is first set.
 -- ag_notifications_category_check now includes 'scan'.
 ```
+
+## Resending a report (staff only)
+
+Prospects cannot resend or recover their own report. That's on purpose (Tony's decision): they contact us, which is a chance to resell them. In The Office, go to **AI Checks**. It lists every scan. **Copy link** copies the report URL. **Resend email** emails the link to the stored email, or to any email you type. That runs the `ai-check-resend` edge function (verify_jwt on), which checks `ag_staff`, unlocks the report if it was still gated, and counts resends (`resend_count`, `last_resent_at`).
