@@ -301,9 +301,9 @@ Then answer with ONLY a JSON object in a \`\`\`json block, exactly these keys:
   "notable": [string],                        // up to 3 short interesting facts found (years in business, awards, specialties, recent news), [] if none
   "category": string|null,                    // the type of business in 1-3 plain words a customer would search for (e.g. "concrete contractor", "barber shop")
   "name_variants": [string],                  // every different spelling of the business name you saw across listings, [] if none
-  "keyword_stuffing": {                       // keyword stuffing on listings: extra search words, towns or slogans added to the business NAME on Google/Yelp/Facebook (e.g. "Joe's Plumbing - Best Plumber Near Me Media PA"), or service descriptions that repeat the same phrase over and over
+  "keyword_stuffing": {                       // ONLY when the owner added search words, towns or slogans to the business NAME itself (e.g. Google name "Joe's Plumbing - Best Plumber Near Me Media PA"). Page titles and labels the listing site adds ("Updated June 2026", "Request a Quote", "Trainer, Pennsylvania", "- Yelp"), taglines, descriptions and spelling differences are NOT stuffing. If unsure, found is false.
     "found": true|false|null,
-    "examples": [string]                      // up to 3 short quotes showing the stuffing, [] if none
+    "examples": [string]                      // up to 3 exact business names that are stuffed, [] if none
   }
 }`
   return await askWithSearch(system, prompt, input, 5, usage)
@@ -618,18 +618,20 @@ function buildReport(input: Input, site: Site, presence: Obj | null, recs: Obj |
 
 function keywordReport(input: Input, presence: Obj | null, site: Site) {
   const ks = presence?.keyword_stuffing ?? {}
-  const listingExamples = (Array.isArray(ks.examples) ? ks.examples : []).slice(0, 3).map((x: unknown) => clip(x, 160)).filter(Boolean)
+  // Drop page titles and labels that listing sites add themselves; they are not the owner's doing.
+  const siteLabel = /updated (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|request a quote|\byelp\b|facebook|phone number|reviews? -|photos|\d{3,5} [a-z]+ (st|street|ave|rd|road)\b/i
+  const listingExamples = ks.found === true ? (Array.isArray(ks.examples) ? ks.examples : []).map((x: unknown) => clip(x, 160)).filter((x: string) => x && !siteLabel.test(x)).slice(0, 3) : []
   const siteIssues: string[] = site?.stuffing?.issues ?? []
   const variants = (Array.isArray(presence?.name_variants) ? presence!.name_variants : []).map((x: unknown) => clip(x, 120)).filter(Boolean)
   const uniqueVariants = [...new Map(variants.map((v: string) => [v.toLowerCase().replace(/[^a-z0-9]/g, ''), v])).values()].slice(0, 6)
-  const listingFound = ks.found === true || listingExamples.length > 0
+  const listingFound = listingExamples.length > 0
   const found = listingFound || siteIssues.length > 0
   const checked = Boolean(presence) || Boolean(site?.reachable)
   const summary = !checked ? 'We could not check for keyword stuffing.'
     : found ? 'We found keyword stuffing. Google can suspend a profile for stuffed names, and AI tools trust stuffed pages less.'
       : uniqueVariants.length > 1 ? `No keyword stuffing found, but your name shows up ${uniqueVariants.length} different ways online, which splits your reputation.`
         : 'No keyword stuffing found.'
-  return { checked, found, summary, listing: { found: ks.found ?? null, examples: listingExamples }, website: { checked: Boolean(site?.reachable), issues: siteIssues }, name_variants: uniqueVariants }
+  return { checked, found, summary, listing: { found: listingFound, examples: listingExamples }, website: { checked: Boolean(site?.reachable), issues: siteIssues }, name_variants: uniqueVariants }
 }
 
 // One card per assistant: is it promoting you, who it picks instead, and why (the sources it reads).
@@ -726,7 +728,7 @@ function buildFixes(input: Input, site: Site, presence: Obj | null, x: Obj) {
   const missing = ['yelp', 'bing', 'apple', 'facebook'].filter((k) => !x.foundListings.includes(k))
   if (missing.length >= 2) f.push({ title: 'List your business where assistants look', why: `We could not find you on ${missing.map((m: string) => ({ yelp: 'Yelp (Alexa)', bing: 'Bing Places (ChatGPT, Copilot)', apple: 'Apple Maps (Siri)', facebook: 'Facebook' } as Record<string, string>)[m]).join(', ')}.`, priority: 75, ...KICK })
   const ks = presence?.keyword_stuffing
-  if (ks?.found === true) f.push({ title: 'Remove extra keywords from your business name', why: 'Your listing name has search words added to it. Google can suspend a profile for this, and it makes AI less sure who you are.', priority: 88, ...KICK })
+  if (ks?.found === true && keywordReport(input, presence, site).listing.examples.length) f.push({ title: 'Remove extra keywords from your business name', why: 'Your listing name has search words added to it. Google can suspend a profile for this, and it makes AI less sure who you are.', priority: 88, ...KICK })
   if (site?.stuffing?.found) f.push({ title: 'Rewrite stuffed text on your website', why: 'Your homepage repeats the same words more than natural writing would. Answer real customer questions instead.', priority: 62, ...WEB })
   if (presence?.nap_consistent === false) f.push({ title: 'Make your name, address and phone match everywhere', why: 'Mismatched details make AI unsure which listing is right, so it may skip you or give customers the wrong number.', priority: 72, ...KICK })
   if (!site?.reachable) f.push({ title: input.website ? 'Fix your website so AI can read it' : 'Get a simple, AI-readable website', why: input.website ? 'We could not load your site. Assistants cannot recommend what they cannot read.' : 'Assistants pull hours, services and service area from your website. Without one, they rely on whatever third-party sites say.', priority: 65, ...WEB })
