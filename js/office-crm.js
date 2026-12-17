@@ -7,8 +7,12 @@ import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js'
 import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
 import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
+import { investigatePanel, investigateWire, siteParts } from '/js/office-investigate.js';
 
-const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
+const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links', INV = 'ag_crm_investigations';
+// Customer Exploration stages (stored on ag_crm_profile_settings.explore_stage).
+const STAGES = [['new', 'New'], ['researching', 'Researching'], ['report_ready', 'Report ready'], ['pitched', 'Pitched'], ['won', 'Won, now a client'], ['not_a_fit', 'Not a fit']];
+const STAGE = Object.fromEntries(STAGES);
 
 // Record sources, in order of which record "leads" a profile.
 const SOURCES = [
@@ -164,6 +168,9 @@ function profileFrom(members, rows, settingsRows) {
  const category = settings?.category || prospects.map(x => x.category).find(Boolean) || scans.map(x => x.category).find(Boolean) || '';
  const brand = settings?.brand || (status === 'brand' ? names[0] || '' : '');
  const docs = (rows[DOCS] || []).filter(d => keys.includes(d.profile_key));
+ const runs = (rows[INV] || []).filter(r => keys.includes(r.profile_key)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+ const stage = settings?.explore_stage || null;
+ const looked = [settings?.explored_at, runs[0]?.created_at, docs.map(d => d.created_at).sort().pop()].filter(Boolean).sort().pop() || null;
  const brandLib = brandStats(rows.ag_brand_summary, keys);
  const valueItems = (rows[VALUE] || []).filter(v => keys.includes(v.profile_key)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at).localeCompare(String(b.created_at)));
  const course = subs.filter(s => /mastery|course/i.test(s.lead_magnet || '') || s.course_started_at || Number(s.progress_pct) > 0);
@@ -186,7 +193,7 @@ function profileFrom(members, rows, settingsRows) {
  if (prospects.length) pills.push(['Prospect list', 'prospect']);
  const last = latest([...members.map(m => m.row), ...projects, ...proposals, ...tasks, ...invoices, ...checklist, ...docs, settings].filter(Boolean));
  return {
-  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, brandLib, docs, valueItems,
+  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, brandLib, docs, valueItems, runs, stage, looked,
   people: uniq(members.map(m => m.person)), emails: uniq(members.map(m => m.email)), phones: uniq(members.map(m => m.phone)),
   websites: uniq([...members.map(m => m.website), settings?.website]), cities: uniq(members.map(m => m.city)),
   clients, projects, openProjects, proposals, tasks, invoices, checklist, scans, subs, course, inquiries, prospects
@@ -194,8 +201,9 @@ function profileFrom(members, rows, settingsRows) {
 }
 
 // ---------- Rendering ----------
-const state = { filter: 'everyone', pill: '', owner: '', category: '', brand: '', sort: 'recent', q: '', open: null, showMatches: false };
+const state = { mode: 'crm', xTab: 'open', xSort: 'looked', xQ: '', filter: 'everyone', pill: '', owner: '', category: '', brand: '', sort: 'recent', q: '', open: null, showMatches: false };
 export function crmSetOpen(recordKey) { state.open = recordKey || null; }
+export function crmSetMode(mode) { if (mode !== state.mode) { state.mode = mode === 'explore' ? 'explore' : 'crm'; state.open = null; } }
 
 const statusBadge = (s, h) => '<span class="crm-status crm-status-' + h(s) + '">' + h(STATUS[s] || s) + '</span>';
 const pillHtml = (p, h) => '<span class="crm-pill crm-pill-' + h(p[1]) + '">' + h(p[0]) + '</span>';
@@ -253,6 +261,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
   if (p) return profilePage(p, model, rows, h, { pretty, owner, userId });
   state.open = null;
  }
+ if (state.mode === 'explore') return explorePage(model, h);
  const count = s => model.profiles.filter(p => s === 'everyone' ? !['internal', 'brand'].includes(p.status) : s === 'all' || p.status === s).length;
  const tabs = [['everyone', 'Clients & prospects'], ['active', 'Active'], ['prospect', 'Prospects'], ['past', 'Past clients'], ['brand', 'Our brands'], ['internal', 'Team & internal'], ['all', 'All']];
  const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['brandlib', 'Brand library'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Check'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
@@ -272,6 +281,72 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
   '<label class="crm-sort">Sort<select data-crm-sort aria-label="Sort by">' + SORT_LABELS.map(([v, l]) => '<option value="' + v + '"' + (state.sort === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
   (state.pill || state.owner || state.category || state.brand || state.q ? '<button type="button" class="link" data-crm-clear>Clear filters</button>' : '') + '</div>' +
   '<section class="card crm-list-card" data-crm-list>' + listBody(model, h) + '</section></div>';
+}
+
+// ---------- Customer Exploration ----------
+// One place to start looking into a possible client: find or create their profile, then work in
+// their folder (toolkit, notes, photos and documents, brand details, Investigative Report).
+const exploring = p => !['internal', 'brand'].includes(p.status) && (p.stage || p.status === 'prospect');
+const stageOf = p => p.stage || (p.status === 'active' ? 'won' : 'new');
+const X_SORTS = {
+ looked: (a, b) => String(b.looked || '').localeCompare(String(a.looked || '')) || String(b.last || '').localeCompare(String(a.last || '')),
+ name: (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+ stage: (a, b) => STAGES.findIndex(x => x[0] === stageOf(a)) - STAGES.findIndex(x => x[0] === stageOf(b)) || a.name.localeCompare(b.name),
+ due: (a, b) => (a.settings?.next_step_due ? 0 : 1) - (b.settings?.next_step_due ? 0 : 1) || String(a.settings?.next_step_due || '').localeCompare(String(b.settings?.next_step_due || ''))
+};
+const digits = s => String(s || '').replace(/\D/g, '').slice(-10);
+// Existing profiles that might be the business being typed in.
+export function findExisting(model, v) {
+ const n = normName(v.name), dom = domainOf(v.website) || '', ph = digits(v.phone), fb = String(v.facebook || '').toLowerCase().replace(/^https?:\/\/(www\.|m\.)?/, '').replace(/\/$/, '');
+ if (n.length < 3 && !dom && ph.length < 10 && fb.length < 14) return [];
+ return model.profiles.filter(p => p.status !== 'internal' && (
+  (n.length >= 3 && p.names.some(x => { const m = normName(x); return m === n || (m.length >= 4 && (m.startsWith(n + ' ') || n.startsWith(m + ' ') || (n.length >= 5 && m.includes(n)))); })) ||
+  (dom && p.websites.some(w => domainOf(w) === dom)) ||
+  (ph.length === 10 && p.phones.some(x => digits(x) === ph)) ||
+  (fb.length >= 14 && String(p.settings?.facebook_url || '').toLowerCase().includes(fb))
+ )).slice(0, 6);
+}
+const matchList = (hits, h) => hits.length ? '<p class="eyebrow">Already in The Office</p><ul class="crm-matches">' + hits.map(p => '<li><span><strong>' + h(p.name) + '</strong><small>' + h([STATUS[p.status], p.stage ? STAGE[p.stage] : '', p.cities[0], p.websites[0], p.phones[0]].filter(Boolean).join(' · ')) + '</small></span><span class="crm-actions"><button type="button" class="btn small" data-x-open="' + h(p.key) + '">Open their folder</button></span></li>').join('') + '</ul><p class="tiny muted">Not them? Start a new folder anyway.</p>' : '';
+
+function explorePage(model, h) {
+ const all = model.profiles.filter(exploring);
+ const tabs = [['open', 'In progress', p => !['won', 'not_a_fit'].includes(stageOf(p))], ...STAGES.map(([id, l]) => [id, l, p => stageOf(p) === id]), ['all', 'All', () => true]];
+ const tab = tabs.find(t => t[0] === state.xTab) || tabs[0];
+ const q = state.xQ.trim().toLowerCase();
+ const rows = all.filter(tab[2]).filter(p => !q || [p.name, ...p.names, ...p.cities, ...p.phones, ...p.websites, p.category, p.settings?.next_step, p.settings?.notes].some(v => String(v || '').toLowerCase().includes(q))).sort(X_SORTS[state.xSort] || X_SORTS.looked);
+ const start = '<section class="card x-start"><h3>Look into a business</h3><p class="tiny muted">Type what you know. I check The Office for them first so nothing is entered twice. A website is optional: a Facebook page or just a name and town is enough.</p>' +
+  '<form data-x-start class="x-start-form">' +
+  '<label class="form-field">Business name<input name="name" required maxlength="200" placeholder="e.g. D. Pugh Concrete"></label>' +
+  '<label class="form-field">Town<input name="town" maxlength="120" placeholder="e.g. Media, PA"></label>' +
+  '<label class="form-field">What they do<input name="category" maxlength="120" placeholder="e.g. Concrete contractor"></label>' +
+  '<label class="form-field">Website (if any)<input name="website" maxlength="300" placeholder="example.com"></label>' +
+  '<label class="form-field">Facebook page (if any)<input name="facebook" maxlength="300" placeholder="facebook.com/theirpage"></label>' +
+  '<label class="form-field">Phone (if known)<input name="phone" maxlength="40"></label>' +
+  '<div class="x-start-go"><button type="submit" class="btn">Start exploring</button></div></form><div data-x-matches></div></section>';
+ const row = p => {
+  const st = stageOf(p), s = p.settings || {};
+  return '<li><button type="button" class="crm-row" data-crm-open="' + h(p.key) + '"><span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(uniq([p.category, p.cities[0], p.websites[0] ? siteParts(p.websites[0]).domain : (s.facebook_url ? 'Facebook only' : 'no website')]).join(' · ')) + '</small>' +
+   (s.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? ' <em>' + h(due(s.next_step_due)) + '</em>' : '') + '</span>' : '<span class="crm-next"><em>No next step set</em></span>') + '</span>' +
+   '<span class="crm-row-side"><span class="x-stage x-stage-' + h(st) + '">' + h(STAGE[st]) + '</span><span class="crm-pills">' + (p.runs.length ? pillHtml([p.runs.length + ' check' + (p.runs.length > 1 ? 's' : ''), 'aicheck'], h) : '') + (p.docs.length ? pillHtml([p.docs.length + ' file' + (p.docs.length > 1 ? 's' : ''), 'docs'], h) : '') + (p.brandLib.total ? pillHtml(['Brand ' + p.brandLib.onFile + '/8', 'brandlib'], h) : '') + '</span>' +
+   '<small class="muted">' + (p.looked ? 'Last looked at ' + h(day(p.looked)) : 'Not looked at yet') + (s.owner ? ' · ' + h(s.owner) : '') + '</small></span></button></li>';
+ };
+ return '<div class="crm x-explore"><div class="section-head"><div><h2>Customer Exploration</h2><p>Where you look into a possible client before you pitch them. Each business gets a folder with the toolkit, notes, photos and documents, brand details and the Investigative Report.</p></div></div>' + start +
+  '<div class="crm-tabs" role="tablist">' + tabs.map(([id, l, f]) => '<button type="button" role="tab" aria-selected="' + (tab[0] === id) + '" class="' + (tab[0] === id ? 'active' : '') + '" data-x-tab="' + id + '">' + h(l) + ' <span>' + all.filter(f).length + '</span></button>').join('') + '</div>' +
+  '<div class="crm-toolbar"><input type="search" placeholder="Search name, town, notes…" value="' + h(state.xQ) + '" data-x-search aria-label="Search explorations"><label class="crm-sort">Sort<select data-x-sort aria-label="Sort by">' + [['looked', 'Last looked at'], ['due', 'Next step due'], ['stage', 'Stage'], ['name', 'Name A–Z']].map(([v, l]) => '<option value="' + v + '"' + (state.xSort === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label></div>' +
+  '<section class="card crm-list-card">' + (rows.length ? '<ul class="crm-list">' + rows.map(row).join('') + '</ul>' : '<div class="empty">' + (all.length ? 'No one in this stage.' : 'No one being explored yet. Start with a business above.') + '</div>') + '</section></div>';
+}
+
+// The exploration panel at the top of a folder opened from Customer Exploration.
+function explorationSection(p, h) {
+ const s = p.settings || {}, st = stageOf(p);
+ const reports = p.docs.filter(d => /investigat|report/i.test(d.file_name || '') || /investigat|report/i.test(d.notes || ''));
+ const isClient = p.clients.length > 0;
+ const body = '<div class="x-panel"><label class="form-field">Stage<select data-x-stage>' + STAGES.map(([v, l]) => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
+  '<label class="form-field">Facebook page<span class="x-inline"><input data-x-fb maxlength="300" value="' + h(s.facebook_url || '') + '" placeholder="facebook.com/theirpage"><button type="button" class="btn alt small" data-x-fb-save>Save</button></span></label></div>' +
+  '<p class="eyebrow" style="margin-top:12px">AI Gents\' Investigative Report</p>' +
+  (reports.length ? '<ul class="crm-lines">' + reports.map(d => line(h(d.file_name), 'added ' + h(day(d.created_at)), '<button type="button" class="link" data-crm-doc-open="' + h(d.id) + '">Open</button>')).join('') + '</ul>' : '<p class="tiny muted">No report in this folder yet. When it is written, add it under Photos &amp; documents below with "Investigative Report" in its name or note, and it shows here.</p>') +
+  '<div class="crm-actions" style="margin-top:12px">' + (isClient ? (st !== 'won' ? '<button type="button" class="btn small" data-x-won>Mark as won</button>' : '<span class="tiny muted">Active client. Everything found stays in this folder and in their CRM profile.</span>') : '<button type="button" class="btn small" data-crm-make-client>Move to active client</button><span class="tiny muted">Keeps every check, note, file and brand detail. Nothing is sent to them.</span>') + '</div>';
+ return section('explore', 'Exploration', STAGE[st], body, { open: true }, h);
 }
 
 // A website address as a link that opens in a new tab (http and https only)
@@ -314,7 +389,9 @@ function profilePage(p, model, rows, h, ctx = {}) {
    '<button type="button" class="link" data-crm-doc-open="' + h(d.id) + '">Open</button><button type="button" class="link danger" data-crm-doc-remove="' + h(d.id) + '">Remove</button>')).join('') + '</ul>' : '<p class="tiny muted">No documents yet.</p>') +
   '<form class="crm-doc-upload" data-crm-doc-upload><label class="form-field">Add a document (up to 10 MB)<input type="file" name="file" required></label><label class="form-field">Note (optional)<input name="notes" maxlength="1000" placeholder="e.g. Signed scope, Dec 19"></label><button type="submit" class="btn small">Upload</button></form>' +
   '<p class="tiny muted">Staff only. Clients never see these files, even if they have a portal login.</p>';
- const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
+ const xmode = state.mode === 'explore';
+ const docsSection = section('documents', xmode ? 'Photos & documents' : 'Documents', p.docs.length, docsHtml, { open: xmode || p.docs.length > 0 }, h);
+ const toolkit = section('investigate', 'Investigation toolkit · staff only', p.runs.length ? p.runs.length + ' deep check' + (p.runs.length > 1 ? 's' : '') : 'not run yet', investigatePanel({ p, rows, h }), { open: xmode }, h);
  // Same layout for every client, in the order Tony and Soni use it day to day: tasks, billing,
  // contact and notes, documents, brand library. Everything else sits under "More" and only
  // shows when it has something in it.
@@ -322,17 +399,20 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // Tasks: the client checklist (check off, finished items fold away, printable sign-off).
  const taskClients = p.clients.filter(c => p.checklist.some(i => i.client_id === c.id));
  const shownClients = taskClients.length ? taskClients : p.clients.filter(c => c.status === 'active').slice(0, 1).concat(p.clients.filter(c => c.status === 'active').length ? [] : p.clients.slice(0, 1));
+ if (xmode) out.push(explorationSection(p, h), toolkit);
  if (p.clients.length) {
   const open = p.checklist.filter(i => !i.done_at).length;
   out.push(section('checklist', 'Tasks', p.checklist.length ? open + ' to do · ' + (p.checklist.length - open) + ' done' : 'none yet',
    shownClients.map(c => (shownClients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h })).join(''), { open: true }, h));
  } else {
-  out.push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
+  (xmode ? more : out).push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
  }
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
  out.push(section('contact', 'Contact, notes & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
  out.push(docsSection);
  out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
+ // Investigation toolkit: in the main column for prospects, under More for clients so their layout stays as it is.
+ if (!xmode && !p.clients.length) out.push(toolkit);
 
  more.push(valueSection(p, rows, h));
  if (p.clients.length) {
@@ -379,8 +459,9 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const attach = '<div class="crm-attach"><label class="form-field">Link another record to this profile<input type="search" data-crm-attach-search placeholder="Type a name or email"></label><ul class="crm-matches" data-crm-attach-results></ul></div>';
  (p.suggestions.length ? out : more).push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. No record is changed or deleted.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
 
+ if (!xmode && p.clients.length) more.push(toolkit);
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
-  '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
+  '<button type="button" class="link crm-back" data-crm-back>' + (state.mode === 'explore' ? '← Customer Exploration' : '← All profiles') + '</button>' + (state.mode === 'explore' ? '<button type="button" class="link crm-back" data-x-to-crm>Open in the CRM →</button>' : '') +
   '<div class="crm-profile-head card"><div><h2>' + h(p.name) + '</h2><p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
   '<div class="crm-pills">' + statusBadge(p.status, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
@@ -455,7 +536,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  const h = escape;
  const model = buildProfiles(rows, { staffEmail });
  const rerender = () => { root.dispatchEvent(new CustomEvent('crm:render')); };
- const go = key => { state.open = key; const u = new URL(location.href); u.searchParams.set('view', 'crm'); if (key) u.searchParams.set('p', key); else u.searchParams.delete('p'); history.replaceState(null, '', u); rerender(); window.scrollTo({ top: 0 }); };
+ const go = key => { state.open = key; const u = new URL(location.href); u.searchParams.set('view', state.mode === 'explore' ? 'explore' : 'crm'); if (key) u.searchParams.set('p', key); else u.searchParams.delete('p'); history.replaceState(null, '', u); rerender(); window.scrollTo({ top: 0 }); };
  const run = async (label, fn) => { const res = await fn(); if (res?.error) { notify(label + ': ' + res.error.message); return false; } return true; };
 
  root.querySelectorAll('[data-crm-open]').forEach(b => b.onclick = () => go(b.dataset.crmOpen));
@@ -484,6 +565,40 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  });
 
 
+ const saveSettings = (key, patch) => supabase.from(SETTINGS).upsert({ profile_key: key, ...patch, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' });
+ root.querySelector('[data-x-to-crm]')?.addEventListener('click', () => { const key = state.open; root.dispatchEvent(new CustomEvent('crm:view', { detail: { view: 'crm', open: key } })); });
+
+ // ----- Customer Exploration list and quick start -----
+ if (state.mode === 'explore' && !(state.open && model.profileOf.get(state.open))) {
+  root.querySelectorAll('[data-x-tab]').forEach(b => b.onclick = () => { state.xTab = b.dataset.xTab; rerender(); });
+  const xs = root.querySelector('[data-x-sort]'); if (xs) xs.onchange = () => { state.xSort = xs.value; rerender(); };
+  const xq = root.querySelector('[data-x-search]'); if (xq) xq.onchange = () => { state.xQ = xq.value; rerender(); };
+  const form = root.querySelector('[data-x-start]'), box = root.querySelector('[data-x-matches]');
+  const openExisting = async key => {
+   const p = model.profileOf.get(key); if (!p) return;
+   if (!p.stage && p.status !== 'active') await saveSettings(p.key, { explore_stage: 'researching', explored_at: new Date().toISOString() });
+   state.open = p.key; await reload();
+  };
+  const showMatches = () => { const v = Object.fromEntries(new FormData(form)); box.innerHTML = matchList(findExisting(model, v), h); box.querySelectorAll('[data-x-open]').forEach(b => b.onclick = () => openExisting(b.dataset.xOpen)); };
+  if (form) {
+   form.addEventListener('input', showMatches);
+   form.onsubmit = async e => {
+    e.preventDefault(); const btn = form.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(form));
+    const name = String(v.name || '').trim(); if (!name) return;
+    const hits = findExisting(model, v);
+    if (hits.length && !confirm(hits.length === 1 ? '"' + hits[0].name + '" is already in The Office. Start a separate folder anyway?' : hits.length + ' possible matches are already in The Office. Start a separate folder anyway?')) { showMatches(); return; }
+    btn.disabled = true;
+    const fb = String(v.facebook || '').trim(), web = String(v.website || '').trim();
+    const res = await supabase.from('ag_prospects').insert({ business_name: name.slice(0, 200), city: String(v.town || '').trim().slice(0, 120) || null, category: String(v.category || '').trim().slice(0, 120) || null, website: web.slice(0, 300) || null, phone: String(v.phone || '').trim().slice(0, 40) || null, status: 'new', source: 'Customer Exploration' }).select().single();
+    if (res.error || !res.data) { notify(res.error?.message || 'Could not start the folder.'); btn.disabled = false; return; }
+    const key = 'ag_prospects:' + res.data.id;
+    const st = await saveSettings(key, { explore_stage: 'researching', explored_at: new Date().toISOString(), facebook_url: fb.slice(0, 300) || null, category: String(v.category || '').trim().slice(0, 120) || null });
+    if (st.error) notify('Folder started, but the stage could not be saved: ' + st.error.message);
+    state.open = key; await reload();
+   };
+  }
+ }
+
  const prof = state.open && model.profileOf.get(state.open);
  if (!prof) {
   root.querySelector('[data-crm-new]')?.addEventListener('click', () => newProspectDialog({ supabase, notify, reload, h }));
@@ -501,6 +616,12 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
 
  brandWire({ root, supabase, prof, h, notify, userId });
  billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run });
+ investigateWire({ root, supabase, p: prof, rows, h, notify });
+ // Exploration panel (folder opened from Customer Exploration)
+ const xStage = root.querySelector('[data-x-stage]');
+ if (xStage) xStage.onchange = async () => { xStage.disabled = true; if (await run('Could not save the stage', () => saveSettings(prof.key, { explore_stage: xStage.value, explored_at: new Date().toISOString() }))) { notify('Stage: ' + STAGE[xStage.value] + '.'); await reload(); } else xStage.disabled = false; };
+ root.querySelector('[data-x-fb-save]')?.addEventListener('click', async e => { const v = String(root.querySelector('[data-x-fb]')?.value || '').trim(); e.currentTarget.disabled = true; if (await run('Could not save', () => saveSettings(prof.key, { facebook_url: v.slice(0, 300) || null, explored_at: new Date().toISOString() }))) { notify(v ? 'Facebook page saved.' : 'Facebook page removed.'); await reload(); } });
+ root.querySelector('[data-x-won]')?.addEventListener('click', async () => { if (await run('Could not save', () => saveSettings(prof.key, { explore_stage: 'won', explored_at: new Date().toISOString() }))) { notify(prof.name + ' marked as won.'); await reload(); } });
 
  // Documents: bytes stay in the database row and are fetched only when opened.
  const upload = root.querySelector('[data-crm-doc-upload]');
@@ -688,7 +809,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   });
  };
 
- root.querySelector('[data-crm-make-client]')?.addEventListener('click', () => {
+ root.querySelectorAll('[data-crm-make-client]').forEach(mk => mk.addEventListener('click', () => {
   const el = document.createElement('div'); el.className = 'dialog';
   el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Make ' + h(prof.name) + ' a client</h2><p class="tiny muted">This adds a client account in The Office. It does not invite anyone or send anything.</p><form>' +
    '<label class="form-field">Business name<input name="company" required maxlength="200" value="' + h(prof.names[0] || prof.name) + '"></label>' +
@@ -706,10 +827,10 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
    const newKey = 'ag_clients:' + res.data.id;
    await supabase.from(LINKS).upsert({ record_key: newKey, target_key: prof.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true });
    // Keep the profile's next step and notes with the new lead record.
-   if (prof.settings) await supabase.from(SETTINGS).upsert({ ...prof.settings, profile_key: newKey, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' });
+   if (prof.settings || state.mode === 'explore') await supabase.from(SETTINGS).upsert({ ...(prof.settings || {}), profile_key: newKey, ...(prof.settings?.explore_stage || state.mode === 'explore' ? { explore_stage: 'won', explored_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, { onConflict: 'profile_key' });
    close(); state.open = newKey; notify(prof.name + ' is now a client. The checklist is ready.'); await reload();
   };
- });
+ }));
 }
 
 function newProspectDialog({ supabase, notify, reload, h }) {
