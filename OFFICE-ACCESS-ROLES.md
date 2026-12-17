@@ -17,9 +17,16 @@
 
 **Important:** The newly created employee/contractor memberships are **not** inserted into `ag_staff`. That existing table allows broad staff access and must not be used for project-scoped people.
 
+## Client account assignment (Dec 2026)
+- The owner can assign an employee or contractor to a **whole client account** instead of one project. The grant covers every current project of that client and any project created for it later, with no extra step.
+- Stored in `ag_team_client_assignments` (user, client, Read only / Read & respond). Writes only through `ag-manage-access` (`invite_team` with `client_id`, or `set_team_client_access`).
+- `private.ag_team_can_project` now allows a project if the member has a project grant **or** an account grant for the project's client. Read & respond on either one allows writing. Every existing team RLS policy goes through that function, so no policy changed.
+- Message notifications go to project assignees and account assignees once each.
+- The Clients page shows each account's assigned team. Single-project grants still work alongside account grants.
+
 ## Owner operating workflow
 1. Under **Clients**, create or select an organization and invite its contact. The client must verify their email before membership activates.
-2. In **Team & Access**, select an existing Office project, enter an employee or contractor email, set the type and **Read only / Read & respond**, and send the invitation. This may send an actual Supabase Auth invitation email.
+2. In **Team & Access**, select a client account (all its projects) or a single project, enter an employee or contractor email, set the type and **Read only / Read & respond**, and send the invitation. This may send an actual Supabase Auth invitation email.
 3. For an existing member, add/remove another assigned project or change access separately.
 4. Use **Disable access** to immediately block all of a team member's project reads and writes. Revocation is checked in database RLS, not browser navigation alone.
 5. Under **Clients**, owner can choose Read only / Read & respond for active verified client invitations.

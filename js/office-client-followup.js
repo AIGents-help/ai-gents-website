@@ -1,16 +1,17 @@
+import {teamProjectAccess,teamProjectMembers} from '/js/office-team.js';
 // Client conversation triage using existing Office records. No claims of unread status:
  // A reply candidate means the newest project message came from another participant,
  // not necessarily that the owner or a teammate has seen it.
 export function clientFollowupPage({rows,escape,staff,userId,teamRole,projectName}) {
  const h=escape,projects=rows.ag_projects||[],messages=rows.ag_messages||[],tasks=rows.ag_tasks||[],members=rows.ag_team_members||[],assignments=rows.ag_team_assignments||[],clientUsers=rows.ag_client_users||[];
- const writable=id=>staff||assignments.some(a=>a.project_id===id&&a.user_id===userId&&a.access_level==='write');
+ const writable=id=>staff||teamProjectAccess(rows,userId,id)==='write';
  const active=projects.filter(p=>p.status!=='completed');
  const interactions=active.map(p=>{
   const thread=messages.filter(m=>m.project_id===p.id&&!m.internal_only).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const latest=thread[0],fromClient=!!latest&&clientUsers.some(u=>u.user_id===latest.sender_id&&u.client_id===p.client_id);
   const fromAnother=!!latest&&latest.sender_id!==userId;
   const pending=tasks.filter(t=>t.project_id===p.id&&!['done','completed'].includes(t.status));
-  const assigned=assignments.filter(a=>a.project_id===p.id&&members.some(m=>m.user_id===a.user_id&&m.active));
+  const assigned=teamProjectMembers(rows,p.id);
   return {p,latest,fromClient,fromAnother,pending,assigned};
  });
  const candidates=interactions.filter(x=>x.latest&&x.fromAnother).sort((a,b)=>new Date(b.latest.created_at)-new Date(a.latest.created_at));

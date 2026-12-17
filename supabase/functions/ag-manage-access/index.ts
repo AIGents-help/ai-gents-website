@@ -24,10 +24,17 @@ Deno.serve(async req=>{
  const action=String(body.action||"");
  try{
   if(action==="invite_team"){
-   const email=String(body.email||"").trim().toLowerCase(),role=String(body.role||""),project=String(body.project_id||""),access=String(body.access_level||"");
-   if(!emailFormat.test(email)||email.length>254||!["employee","contractor"].includes(role)||!uuid.test(project)||!["read","write"].includes(access))return result(400,{error:"Provide valid email, role, project and access level"},origin);
-   const {data:existingProject}=await admin.from("ag_projects").select("id").eq("id",project).maybeSingle();
-   if(!existingProject)return result(404,{error:"Project does not exist"},origin);
+   const email=String(body.email||"").trim().toLowerCase(),role=String(body.role||""),project=String(body.project_id||""),client=String(body.client_id||""),access=String(body.access_level||"");
+   // Scope is either one project or a whole client account (all its current and future projects).
+   const byClient=!project&&uuid.test(client);
+   if(!emailFormat.test(email)||email.length>254||!["employee","contractor"].includes(role)||!(byClient||uuid.test(project))||!["read","write"].includes(access))return result(400,{error:"Provide valid email, role, project or client account, and access level"},origin);
+   if(byClient){
+    const {data:existingClient}=await admin.from("ag_clients").select("id").eq("id",client).maybeSingle();
+    if(!existingClient)return result(404,{error:"Client account does not exist"},origin);
+   }else{
+    const {data:existingProject}=await admin.from("ag_projects").select("id").eq("id",project).maybeSingle();
+    if(!existingProject)return result(404,{error:"Project does not exist"},origin);
+   }
    let found:null|{id:string;email?:string;email_confirmed_at?:string}=null;
    for(let page=1;page<=10;page++){
     const {data:users,error}=await admin.auth.admin.listUsers({page,perPage:100});
@@ -47,9 +54,12 @@ Deno.serve(async req=>{
    if(privileged)return result(409,{error:"This account already has an internal staff role. Manage privileged staff separately."},origin);
    const {error:memberError}=await admin.from("ag_team_members").upsert({user_id:user.id,email,role,active:true,invited_by:identity.user.id},{onConflict:"user_id"});
    if(memberError)return result(500,{error:"Could not save team membership"},origin);
-   const {error:assignError}=await admin.from("ag_team_assignments").upsert({user_id:user.id,project_id:project,access_level:access,assigned_by:identity.user.id},{onConflict:"user_id,project_id"});
-   if(assignError)return result(500,{error:"Membership recorded but project assignment failed"},origin);
-   return result(200,{status:found?"assigned_existing":"invited",message:found?"Existing verified user assigned":"Invitation sent; project access activates on verified login"},origin);
+   const {error:assignError}=byClient?
+    await admin.from("ag_team_client_assignments").upsert({user_id:user.id,client_id:client,access_level:access,assigned_by:identity.user.id},{onConflict:"user_id,client_id"}):
+    await admin.from("ag_team_assignments").upsert({user_id:user.id,project_id:project,access_level:access,assigned_by:identity.user.id},{onConflict:"user_id,project_id"});
+   if(assignError)return result(500,{error:"Membership recorded but "+(byClient?"client account":"project")+" assignment failed"},origin);
+   const scope=byClient?"client account":"project";
+   return result(200,{status:found?"assigned_existing":"invited",message:found?"Existing verified user assigned to the "+scope:"Invitation sent; "+scope+" access activates on verified login"},origin);
   }
   if(action==="set_team_access"){
    const id=String(body.user_id||""),project=String(body.project_id||""),access=String(body.access_level||"");
@@ -59,6 +69,16 @@ Deno.serve(async req=>{
    if(!member||!pr)return result(404,{error:"Member or project not found"},origin);
    const op=access==="remove"?await admin.from("ag_team_assignments").delete().eq("user_id",id).eq("project_id",project):await admin.from("ag_team_assignments").upsert({user_id:id,project_id:project,access_level:access,assigned_by:identity.user.id},{onConflict:"user_id,project_id"});
    if(op.error)return result(500,{error:"Could not update assignment"},origin);
+   return result(200,{status:"updated"},origin);
+  }
+  if(action==="set_team_client_access"){
+   const id=String(body.user_id||""),client=String(body.client_id||""),access=String(body.access_level||"");
+   if(!uuid.test(id)||!uuid.test(client)||!["read","write","remove"].includes(access))return result(400,{error:"Invalid client account assignment"},origin);
+   const {data:member}=await admin.from("ag_team_members").select("user_id").eq("user_id",id).maybeSingle();
+   const {data:cl}=await admin.from("ag_clients").select("id").eq("id",client).maybeSingle();
+   if(!member||!cl)return result(404,{error:"Member or client account not found"},origin);
+   const op=access==="remove"?await admin.from("ag_team_client_assignments").delete().eq("user_id",id).eq("client_id",client):await admin.from("ag_team_client_assignments").upsert({user_id:id,client_id:client,access_level:access,assigned_by:identity.user.id},{onConflict:"user_id,client_id"});
+   if(op.error)return result(500,{error:"Could not update client account assignment"},origin);
    return result(200,{status:"updated"},origin);
   }
   if(action==="set_team_active"){

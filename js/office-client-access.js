@@ -3,6 +3,11 @@ export function clientAccessPage({rows,escape,pretty,owner,userId}) {
  const h=escape, clients=rows.ag_clients||[], projects=rows.ag_projects||[], invites=rows.ag_client_invitations||[], permissions=rows.ag_client_member_access||[], members=rows.ag_client_users||[], approvers=rows.ag_client_approvers||[];
  const clientName=id=>clients.find(c=>c.id===id)?.company||'Client';
  const stamp=s=>s?new Date(s).toLocaleDateString():'—';
+ const team=rows.ag_team_members||[],accounts=rows.ag_team_client_assignments||[];
+ // Employees/contractors assigned to the whole client account (managed in Team & Access).
+ const accountTeam=id=>{const assigned=accounts.filter(a=>a.client_id===id).map(a=>({a,m:team.find(m=>m.user_id===a.user_id)})).filter(x=>x.m);
+  return '<div class="office-client-team"><p class="tiny muted"><strong>Assigned team:</strong> '+(assigned.length?assigned.map(({a,m})=>h(m.email)+' ('+(a.access_level==='write'?'Read & respond':'Read only')+(m.active?'':', disabled')+')').join(', '):'No employee assigned to this account yet.')+
+  (owner?' <button type="button" class="link" data-view="team">'+(assigned.length?'Manage':'Assign an employee')+' →</button>':'')+'</p></div>';};
  return '<div class="section-head"><div><h2>Client relationships</h2><p>One organization record, one secure client workspace.</p></div><button class="btn" data-action="new-client">+ New client</button></div>'+
  '<div class="card" style="margin-bottom:20px"><div class="section-head"><div><h3>Client organizations</h3><p class="tiny">Create projects after the client has been registered.</p></div></div>'+
  (clients.length?clients.map(c=>{
@@ -11,7 +16,7 @@ export function clientAccessPage({rows,escape,pretty,owner,userId}) {
     '<div class="office-client-project-links"><p class="tiny muted">'+linked.length+' connected project'+(linked.length===1?'':'s')+'</p>'+
     (linked.length?linked.map(p=>'<button type="button" class="office-client-project-link" data-project="'+h(p.id)+'"><span><strong>'+h(p.title)+'</strong><small>'+h(pretty(p.status||'discovery'))+' · '+h(String(p.progress??0))+'% complete</small></span><span aria-hidden="true">Open project →</span></button>').join(''):
       '<p class="tiny muted">No project connected to this client yet. Create a project and select this organization.</p>')+
-    '</div><div class="office-client-approvers"><div class="section-head"><div><strong>Client decision-makers</strong><p class="tiny muted">Verified client accounts only. Read & respond permission is required to approve proposals.</p></div></div>'+
+    '</div>'+accountTeam(c.id)+'<div class="office-client-approvers"><div class="section-head"><div><strong>Client decision-makers</strong><p class="tiny muted">Verified client accounts only. Read & respond permission is required to approve proposals.</p></div></div>'+
     (members.filter(m=>m.client_id===c.id).length?members.filter(m=>m.client_id===c.id).map(m=>{
       const invitation=invites.find(i=>i.client_id===c.id&&i.accepted_by===m.user_id);
       const readonly=permissions.some(p=>p.client_id===c.id&&p.user_id===m.user_id&&p.access_level==='read');
