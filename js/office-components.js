@@ -1,4 +1,5 @@
 import {sharedImplementationWarnings} from '/js/office-scope-overlap.js';
+import {teamProjectAccess} from '/js/office-team.js';
 import {buildCommandCenterPrompt} from '/js/office-build-prompt.js';
 import {pricingFor,referenceFor,benchmarkTotals,asUsd,quoteTotals,quoteText} from '/js/office-component-pricing.js';
 // AI Gents project scope: standard component catalog + custom scope.
@@ -24,7 +25,7 @@ export const CATALOG=[
 export function componentsPage({rows,project,escape,staff,teamRole,userId}){
  const h=escape,prices=rows.ag_component_pricing||[],items=(rows.ag_project_components||[]).filter(x=>x.project_id===project.id).map(x=>({...x,...(prices.find(p=>p.component_id===x.id)||{})})),
  assignments=rows.ag_team_assignments||[],brief=(rows.ag_project_build_briefs||[]).find(x=>x.project_id===project.id)||{};
- const canUpdate=staff||!!teamRole&&assignments.some(a=>a.project_id===project.id&&a.user_id===userId&&a.access_level==='write');
+ const canUpdate=staff||!!teamRole&&teamProjectAccess(rows,userId,project.id)==='write';
  const counts={selected:items.length,done:items.filter(x=>x.status==='completed').length,blocked:items.filter(x=>x.status==='blocked').length};
  const statusLabel={planned:'Not started',in_progress:'In progress',blocked:'Blocked',completed:'Completed'};
  const totals=quoteTotals(items);
@@ -99,7 +100,7 @@ export function componentsWire({root,supabase,rows,project,staff,teamRole,userId
   await reload();
   window.scrollTo({top,left:0,behavior:'auto'});
  };
- const write=staff||!!teamRole&&(rows.ag_team_assignments||[]).some(a=>a.user_id===userId&&a.project_id===project.id&&a.access_level==='write');
+ const write=staff||!!teamRole&&teamProjectAccess(rows,userId,project.id)==='write';
  const save=async(prompt,op,element)=>{
   if(hasUnsavedOfficeQuote()){
    notify('Save or discard your unsaved estimate changes before updating another project field.');
