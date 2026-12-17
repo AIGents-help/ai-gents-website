@@ -19,7 +19,7 @@ Deno.serve(async req=>{
  if(authError||!identity.user)return result(401,{error:"Invalid session"},origin);
  const admin=createClient(url,service,{auth:{persistSession:false}});
  const {data:operator,error:operatorError}=await admin.from("ag_staff").select("role").eq("user_id",identity.user.id).maybeSingle();
- if(operatorError||operator?.role!=="owner")return result(403,{error:"Only the Office owner may manage team roles"},origin);
+ if(operatorError||!["owner","admin"].includes(String(operator?.role)))return result(403,{error:"Only a full admin may manage team roles"},origin);
  let body:Record<string,unknown>;try{body=await req.json()}catch{return result(400,{error:"Invalid request"},origin)}
  const action=String(body.action||"");
  try{
