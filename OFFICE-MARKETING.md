@@ -4,6 +4,7 @@
 
 - Campaign: **"They searched. You weren't there."** Realistic emergency moments where a customer picks whichever business has a correct listing. Direction doc lives in Claude Docs ("AI Gents marketing direction").
 - Status flow (no approval step, Tony 2026-12-12): **Ready** (in the queue, cleared to post) → **Posted** (optional live link), or Remove/Skip what he doesn't like. Legacy `approved` rows display as Ready. Nothing is published automatically.
+- Daily mix (Tony 2026-12-17): 2 Review Kick-Start posts + 1 other per day, each with `scheduled_for` (suggested time, randomized) and `slot` (review|other). Every post carries `ad_copy` jsonb (Meta primary text/headline/description/button, Google headlines/long headline/descriptions, UTM link). The tab shows "Post <day time>", a Today filter and a Copy ad copy button. Refill = scheduled task "AI Gents Daily Marketing Mix" (6:11 AM ET daily).
 - Each card shows the asset (image or video), hook, caption (Copy button), channels, Download, and a status picker. **+ Add post** adds one as Ready.
 - Overview shows a **Marketing queue** card with Ready / Approved counts against the target of 5 Ready.
 - Assets for seeded posts live in `images/marketing/`.
