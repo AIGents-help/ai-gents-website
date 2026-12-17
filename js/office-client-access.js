@@ -1,3 +1,4 @@
+import { checklistPanel } from '/js/office-client-checklist.js';
 // Client access and delivery operations. Database RLS is authoritative.
 export function clientAccessPage({rows,escape,pretty,owner,userId}) {
  const h=escape, clients=rows.ag_clients||[], projects=rows.ag_projects||[], invites=rows.ag_client_invitations||[], permissions=rows.ag_client_member_access||[], members=rows.ag_client_users||[], approvers=rows.ag_client_approvers||[];
@@ -16,7 +17,7 @@ export function clientAccessPage({rows,escape,pretty,owner,userId}) {
     '<div class="office-client-project-links"><p class="tiny muted">'+linked.length+' connected project'+(linked.length===1?'':'s')+'</p>'+
     (linked.length?linked.map(p=>'<button type="button" class="office-client-project-link" data-project="'+h(p.id)+'"><span><strong>'+h(p.title)+'</strong><small>'+h(pretty(p.status||'discovery'))+' · '+h(String(p.progress??0))+'% complete</small></span><span aria-hidden="true">Open project →</span></button>').join(''):
       '<p class="tiny muted">No project connected to this client yet. Create a project and select this organization.</p>')+
-    '</div>'+accountTeam(c.id)+'<div class="office-client-approvers"><div class="section-head"><div><strong>Client decision-makers</strong><p class="tiny muted">Verified client accounts only. Read & respond permission is required to approve proposals.</p></div></div>'+
+    '</div>'+accountTeam(c.id)+checklistPanel({rows,clientId:c.id,escape:h})+'<div class="office-client-approvers"><div class="section-head"><div><strong>Client decision-makers</strong><p class="tiny muted">Verified client accounts only. Read & respond permission is required to approve proposals.</p></div></div>'+
     (members.filter(m=>m.client_id===c.id).length?members.filter(m=>m.client_id===c.id).map(m=>{
       const invitation=invites.find(i=>i.client_id===c.id&&i.accepted_by===m.user_id);
       const readonly=permissions.some(p=>p.client_id===c.id&&p.user_id===m.user_id&&p.access_level==='read');
