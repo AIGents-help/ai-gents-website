@@ -1,0 +1,399 @@
+// The Office CRM: one profile per person or business, built from the existing tables
+// (clients, prospects, inquiries, AI Checks, subscribers) plus everything linked to them
+// (projects, proposals, tasks, invoices, checklist). Nothing here changes or deletes those
+// records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
+import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
+
+const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
+
+// Record sources, in order of which record "leads" a profile.
+const SOURCES = [
+ { table: 'ag_clients', label: 'Client account', tab: 'clients', fields: r => ({ name: r.company, email: r.contact_email, person: r.contact_name, phone: r.phone }) },
+ { table: 'ag_prospects', label: 'Prospect list', tab: 'prospects', fields: r => ({ name: r.business_name, person: r.contact_name, phone: r.phone, website: r.website, city: r.city }) },
+ { table: 'inquiries', label: 'Website inquiry', tab: null, fields: r => ({ name: r.company, email: r.email, person: [r.first_name, r.last_name].filter(Boolean).join(' ') }) },
+ { table: 'ai_visibility_scans', label: 'AI Check', tab: 'aichecks', fields: r => ({ name: r.business_name, email: r.email, person: r.first_name, phone: r.phone, website: r.website, city: [r.city, r.state].filter(Boolean).join(', ') }) },
+ { table: 'subscribers', label: 'Subscriber', tab: 'subscribers', fields: r => ({ name: r.company, email: r.email, person: [r.first_name, r.last_name].filter(Boolean).join(' '), city: r.town }) }
+];
+const SOURCE = Object.fromEntries(SOURCES.map((s, i) => [s.table, { ...s, rank: i }]));
+
+const STATUS = { active: 'Active', prospect: 'Prospect', past: 'Past client', internal: 'Internal / test' };
+const STOP = new Set(['llc', 'inc', 'co', 'corp', 'corporation', 'company', 'ltd', 'the', 'office', 'offices', 'pllc', 'pc', 'llp', 'and']);
+const GENERIC_DOMAINS = new Set(['facebook.com', 'instagram.com', 'google.com', 'goo.gl', 'g.page', 'business.site', 'sites.google.com', 'linktr.ee', 'yelp.com', 'linkedin.com', 'x.com', 'twitter.com', 'tiktok.com', 'youtube.com', 'wixsite.com', 'godaddysites.com', 'square.site']);
+const CLOSED_PROJECT = ['completed', 'cancelled', 'canceled', 'archived', 'closed'];
+
+export const normName = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w)).join(' ');
+export const domainOf = s => {
+ const raw = String(s || '').trim().toLowerCase();
+ if (!raw) return '';
+ const host = raw.replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[\/?#:]/)[0];
+ if (!host.includes('.') || GENERIC_DOMAINS.has(host) || [...GENERIC_DOMAINS].some(g => host.endsWith('.' + g))) return '';
+ return host;
+};
+const cleanEmail = s => String(s || '').trim().toLowerCase();
+const looksInternal = n => /\bai ?gents\b/.test(n) || /\btest\b/.test(n) || /\bqa\b/.test(n);
+const when = r => r ? (r.updated_at || r.last_active_at || r.created_at || null) : null;
+const latest = arr => arr.map(when).filter(Boolean).sort().pop() || null;
+const day = s => s ? new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const cash = (cents, cur = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'usd' }).format((Number(cents) || 0) / 100);
+const uniq = arr => [...new Set(arr.map(v => String(v || '').trim()).filter(Boolean))];
+const pairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+
+// ---------- Matching ----------
+// Confident matches join automatically: same business name, or same website or email
+// when only one side names a business. Anything less certain becomes a suggestion.
+export function buildProfiles(rows, { staffEmail = '' } = {}) {
+ const internalEmail = e => !e || e.endsWith('@aigents.help') || e === cleanEmail(staffEmail) || /@(test|example)\.(com|org)$/.test(e);
+ const links = rows[LINKS] || [];
+ const records = [];
+ for (const src of SOURCES) for (const r of rows[src.table] || []) {
+  const f = src.fields(r), key = src.table + ':' + r.id;
+  const email = cleanEmail(f.email);
+  records.push({ key, table: src.table, row: r, src, ...f, n: normName(f.name), domain: domainOf(f.website), email, matchEmail: internalEmail(email) ? '' : email });
+ }
+ const byKey = new Map(records.map(r => [r.key, r]));
+ const parent = new Map(records.map(r => [r.key, r.key]));
+ const find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+ const union = (a, b) => { const x = find(a), y = find(b); if (x !== y) parent.set(y, x); };
+ const blocked = new Set(), loner = new Set();
+ for (const l of links) if (l.kind === 'separate') { if (l.target_key === '*') loner.add(l.record_key); else blocked.add(pairKey(l.record_key, l.target_key)); }
+ const autoOk = (a, b) => !loner.has(a.key) && !loner.has(b.key) && !blocked.has(pairKey(a.key, b.key));
+ const hints = [];
+ const bucket = (keyFn) => { const m = new Map(); for (const r of records) { const k = keyFn(r); if (k) (m.get(k) || m.set(k, []).get(k)).push(r); } return m; };
+
+ for (const group of bucket(r => r.n.length >= 3 ? r.n : '').values()) for (let i = 1; i < group.length; i++) if (autoOk(group[0], group[i])) union(group[0].key, group[i].key);
+ const sideMatch = (keyFn, reason) => {
+  for (const group of bucket(keyFn).values()) for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+   const a = group[i], b = group[j];
+   if (!autoOk(a, b)) continue;
+   if (!a.n || !b.n || a.n === b.n) union(a.key, b.key); else hints.push({ a: a.key, b: b.key, reason });
+  }
+ };
+ sideMatch(r => r.domain, 'same website');
+ sideMatch(r => r.matchEmail, 'same email');
+ // Similar names (one is the other plus extra words), e.g. "Bartholf" and "Bartholf Law".
+ for (const group of bucket(r => r.n.split(' ')[0]).values()) for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+  const a = group[i], b = group[j];
+  if (a.n !== b.n && a.n.length >= 4 && b.n.length >= 4 && (a.n.startsWith(b.n + ' ') || b.n.startsWith(a.n + ' ')) && autoOk(a, b)) hints.push({ a: a.key, b: b.key, reason: 'similar name' });
+ }
+ for (const l of links) if (l.kind === 'merge' && byKey.has(l.record_key) && byKey.has(l.target_key)) union(l.target_key, l.record_key);
+
+ const clusters = new Map();
+ for (const r of records) { const root = find(r.key); (clusters.get(root) || clusters.set(root, []).get(root)).push(r); }
+ const settingsRows = rows[SETTINGS] || [];
+ const profiles = [...clusters.values()].map(members => profileFrom(members, rows, settingsRows));
+ const profileOf = new Map(); profiles.forEach(p => p.records.forEach(r => profileOf.set(r.key, p)));
+
+ // Suggestions between different profiles, one per pair of profiles.
+ const seen = new Map();
+ for (const h of hints) {
+  const pa = profileOf.get(h.a), pb = profileOf.get(h.b);
+  if (!pa || !pb || pa === pb || pa.status === 'internal' || pb.status === 'internal') continue;
+  const k = pairKey(pa.key, pb.key);
+  const s = seen.get(k) || seen.set(k, { a: pa, b: pb, reasons: new Set(), pairs: [] }).get(k);
+  s.reasons.add(h.reason); s.pairs.push([h.a, h.b]);
+ }
+ const suggestions = [...seen.values()].map(s => ({ ...s, reasons: [...s.reasons] }));
+ profiles.forEach(p => { p.suggestions = suggestions.filter(s => s.a === p || s.b === p); });
+ profiles.sort((a, b) => String(b.last || '').localeCompare(String(a.last || '')) || a.name.localeCompare(b.name));
+ return { profiles, suggestions, profileOf };
+}
+
+function profileFrom(members, rows, settingsRows) {
+ members.sort((a, b) => a.src.rank - b.src.rank || String(a.row.created_at || '').localeCompare(String(b.row.created_at || '')));
+ const lead = members[0], of = t => members.filter(m => m.table === t).map(m => m.row);
+ const clients = of('ag_clients'), clientIds = clients.map(c => c.id);
+ const projects = (rows.ag_projects || []).filter(p => clientIds.includes(p.client_id));
+ const projectIds = projects.map(p => p.id);
+ const proposals = (rows.ag_proposals || []).filter(p => projectIds.includes(p.project_id));
+ const tasks = (rows.ag_tasks || []).filter(t => projectIds.includes(t.project_id));
+ const invoices = (rows.ag_invoices || []).filter(i => clientIds.includes(i.client_id));
+ const checklist = (rows.ag_client_checklist_items || []).filter(i => clientIds.includes(i.client_id));
+ const scans = of('ai_visibility_scans'), subs = of('subscribers'), inquiries = of('inquiries'), prospects = of('ag_prospects');
+ const keys = members.map(m => m.key);
+ const settings = settingsRows.find(s => s.profile_key === lead.key) || settingsRows.filter(s => keys.includes(s.profile_key)).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0] || null;
+ const names = uniq(members.map(m => m.name));
+ const name = names[0] || uniq(members.map(m => m.person))[0] || uniq(members.map(m => m.email))[0] || 'Unnamed';
+ const internal = members.every(m => looksInternal(normName(m.name || m.person)) || (!m.name && !m.matchEmail && m.email));
+ const paidScan = scans.some(s => s.paid_at);
+ const openProjects = projects.filter(p => !CLOSED_PROJECT.includes(String(p.status || '').toLowerCase()));
+ let auto = 'prospect';
+ if (internal) auto = 'internal';
+ else if (clients.some(c => !c.status || c.status === 'active' || c.status === 'paused') || openProjects.length || paidScan || subs.some(s => s.status === 'customer') || prospects.some(x => x.status === 'won')) auto = 'active';
+ else if (clients.some(c => c.status === 'archived')) auto = 'past';
+ const status = settings?.status_override || auto;
+ const course = subs.filter(s => /mastery|course/i.test(s.lead_magnet || '') || s.course_started_at || Number(s.progress_pct) > 0);
+ const listSubs = subs.filter(s => !course.includes(s));
+ const doneItems = checklist.filter(i => i.done_at).length;
+ const openTasks = tasks.filter(t => t.status !== 'done');
+ const pills = [];
+ if (clients.length) pills.push(['Client', 'client']);
+ if (projects.length) pills.push([projects.length > 1 ? projects.length + ' projects' : 'Project', 'project']);
+ if (proposals.length) pills.push([proposals.length > 1 ? proposals.length + ' proposals' : 'Proposal', 'proposal']);
+ if (openTasks.length) pills.push([openTasks.length + ' open task' + (openTasks.length > 1 ? 's' : ''), 'task']);
+ if (checklist.length) pills.push(['Checklist ' + doneItems + '/' + checklist.length, 'checklist']);
+ if (invoices.length) pills.push([invoices.length > 1 ? invoices.length + ' invoices' : 'Invoice', 'invoice']);
+ if (scans.length) pills.push([paidScan ? 'AI Check · paid' : scans.length > 1 ? scans.length + ' AI Checks' : 'AI Check', 'aicheck']);
+ if (course.length) pills.push(['Course', 'course']);
+ if (listSubs.length) pills.push(['Email list', 'subscriber']);
+ if (inquiries.length) pills.push(['Inquiry', 'inquiry']);
+ if (prospects.length) pills.push(['Prospect list', 'prospect']);
+ const last = latest([...members.map(m => m.row), ...projects, ...proposals, ...tasks, ...invoices, ...checklist, settings].filter(Boolean));
+ return {
+  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last,
+  people: uniq(members.map(m => m.person)), emails: uniq(members.map(m => m.email)), phones: uniq(members.map(m => m.phone)),
+  websites: uniq(members.map(m => m.website)), cities: uniq(members.map(m => m.city)),
+  clients, projects, openProjects, proposals, tasks, invoices, checklist, scans, subs, course, inquiries, prospects
+ };
+}
+
+// ---------- Rendering ----------
+const state = { filter: 'everyone', pill: '', owner: '', q: '', open: null, showMatches: false };
+export function crmSetOpen(recordKey) { state.open = recordKey || null; }
+
+const statusBadge = (s, h) => '<span class="crm-status crm-status-' + h(s) + '">' + h(STATUS[s] || s) + '</span>';
+const pillHtml = (p, h) => '<span class="crm-pill crm-pill-' + h(p[1]) + '">' + h(p[0]) + '</span>';
+const due = (s) => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); const today = new Date(); today.setHours(0, 0, 0, 0); return (d < today ? 'Overdue · ' : '') + day(d); };
+
+function filtered(profiles) {
+ const q = state.q.trim().toLowerCase();
+ return profiles.filter(p => {
+  if (state.filter === 'everyone' ? p.status === 'internal' : p.status !== state.filter) return false;
+  if (state.pill && !p.pills.some(x => x[1] === state.pill)) return false;
+  if (state.owner && (p.settings?.owner || '') !== state.owner) return false;
+  if (!q) return true;
+  return [p.name, ...p.names, ...p.people, ...p.emails, ...p.phones, ...p.websites, ...p.cities, p.settings?.next_step, p.settings?.notes].some(v => String(v || '').toLowerCase().includes(q));
+ });
+}
+
+function rowHtml(p, h) {
+ const sub = uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
+ const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
+ return '<li><button type="button" class="crm-row" data-crm-open="' + h(p.key) + '">' +
+  '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
+  '<span class="crm-row-side">' + statusBadge(p.status, h) + '<span class="crm-pills">' + p.pills.map(x => pillHtml(x, h)).join('') + '</span>' +
+  '<small class="muted">' + (p.settings?.owner ? 'Owner: ' + h(p.settings.owner) + ' · ' : '') + (p.last ? 'Last activity ' + h(day(p.last)) : '') + '</small></span></button></li>';
+}
+
+function listBody(model, h) {
+ const rows = filtered(model.profiles);
+ return rows.length ? '<ul class="crm-list">' + rows.map(p => rowHtml(p, h)).join('') + '</ul>' : '<div class="empty">No one matches these filters.</div>';
+}
+
+function matchesPanel(model, h) {
+ if (!model.suggestions.length) return '<div class="empty">No possible duplicates right now.</div>';
+ return '<ul class="crm-matches">' + model.suggestions.map((s, i) =>
+  '<li><span><strong>' + h(s.a.name) + '</strong> and <strong>' + h(s.b.name) + '</strong><small>' + h(s.reasons.join(', ')) + ' · ' + h(s.a.records.length + s.b.records.length) + ' records</small></span>' +
+  '<span class="crm-actions"><button type="button" class="btn small" data-crm-merge="' + i + '">Same, merge</button><button type="button" class="btn alt small" data-crm-separate="' + i + '">Different, keep apart</button></span></li>').join('') + '</ul>';
+}
+
+export function crmPage({ rows, escape, staffEmail }) {
+ const h = escape, model = buildProfiles(rows, { staffEmail });
+ if (state.open) {
+  const p = model.profileOf.get(state.open);
+  if (p) return profilePage(p, model, rows, h);
+  state.open = null;
+ }
+ const count = s => model.profiles.filter(p => s === 'everyone' ? p.status !== 'internal' : p.status === s).length;
+ const tabs = [['everyone', 'Everyone'], ['active', 'Active'], ['prospect', 'Prospects'], ['past', 'Past clients'], ['internal', 'Internal / test']];
+ const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Check'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
+ const owners = uniq(model.profiles.map(p => p.settings?.owner));
+ return '<div class="crm">' +
+  '<div class="section-head"><div><h2>CRM</h2><p>Every client and prospect in one list. Open a profile to see everything about them.</p></div>' +
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
+  (state.showMatches ? '<section class="card crm-match-card"><h3>Possible duplicates</h3><p class="tiny muted">These look like the same business but I wasn\'t sure, so they stay apart until you decide. Nothing is deleted either way.</p>' + matchesPanel(model, h) + '</section>' : '') +
+  '<div class="crm-tabs" role="tablist">' + tabs.map(([id, label]) => '<button type="button" role="tab" aria-selected="' + (state.filter === id) + '" class="' + (state.filter === id ? 'active' : '') + '" data-crm-filter="' + id + '">' + h(label) + ' <span>' + count(id) + '</span></button>').join('') + '</div>' +
+  '<div class="crm-toolbar"><input type="search" placeholder="Search name, email, phone, notes…" value="' + h(state.q) + '" data-crm-search aria-label="Search the CRM">' +
+  '<select data-crm-pill aria-label="Filter by activity">' + pillKinds.map(([v, l]) => '<option value="' + v + '"' + (state.pill === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select>' +
+  (owners.length ? '<select data-crm-owner aria-label="Filter by owner"><option value="">Any owner</option>' + owners.map(o => '<option' + (state.owner === o ? ' selected' : '') + '>' + h(o) + '</option>').join('') + '</select>' : '') + '</div>' +
+  '<section class="card crm-list-card" data-crm-list>' + listBody(model, h) + '</section></div>';
+}
+
+function section(id, title, count, body, { open = false, tab = null, tabLabel = '' } = {}, h) {
+ return '<details class="crm-section" data-crm-section="' + h(id) + '"' + (open ? ' open' : '') + '><summary><span>' + h(title) + '</span>' + (count !== null ? '<span class="crm-count">' + h(count) + '</span>' : '') + '</summary><div class="crm-section-body">' + body +
+  (tab ? '<p class="crm-tab-link"><button type="button" class="link" data-view="' + h(tab) + '">Open the full ' + h(tabLabel) + ' tools →</button></p>' : '') + '</div></details>';
+}
+const line = (main, sub, side = '') => '<li><span><strong>' + main + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (side ? '<span class="crm-line-side">' + side + '</span>' : '') + '</li>';
+
+function profilePage(p, model, rows, h) {
+ const s = p.settings || {};
+ const contact = '<dl class="crm-facts">' +
+  [['Business', p.names.join(' / ')], ['People', p.people.join(', ')], ['Email', p.emails.join(', ')], ['Phone', p.phones.join(', ')], ['Website', p.websites.join(', ')], ['Area', p.cities.join(' / ')]]
+   .filter(x => x[1]).map(([k, v]) => '<div><dt>' + h(k) + '</dt><dd>' + h(v) + '</dd></div>').join('') + '</dl>';
+ const owners = uniq([...(rows.ag_team_members || []).filter(m => m.active).map(m => m.email), ...model.profiles.map(x => x.settings?.owner)]);
+ const plan = '<form class="crm-plan" data-crm-plan>' +
+  '<label class="form-field">Status<select name="status_override"><option value="">Automatic (' + h(STATUS[p.autoStatus]) + ')</option>' + Object.entries(STATUS).map(([v, l]) => '<option value="' + v + '"' + (s.status_override === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
+  '<label class="form-field">Owner (who handles them)<input name="owner" maxlength="200" list="crm-owners" value="' + h(s.owner || '') + '" placeholder="e.g. Tony or Soni"><datalist id="crm-owners">' + owners.map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
+  '<label class="form-field crm-wide">Next step<input name="next_step" maxlength="500" value="' + h(s.next_step || '') + '" placeholder="e.g. Call Thursday about the review kit"></label>' +
+  '<label class="form-field">Due<input type="date" name="next_step_due" value="' + h(s.next_step_due || '') + '"></label>' +
+  '<label class="form-field crm-wide">Notes<textarea name="notes" maxlength="5000" rows="3">' + h(s.notes || '') + '</textarea></label>' +
+  '<div class="crm-wide"><button type="submit" class="btn small">Save</button>' + (s.updated_at ? ' <span class="tiny muted">Last saved ' + h(day(s.updated_at)) + '</span>' : '') + '</div></form>';
+
+ const out = [];
+ out.push(section('contact', 'Contact & next step', null, contact + plan, { open: true }, h));
+
+ if (p.clients.length) {
+  out.push(section('checklist', 'Checklist & sign-off', p.checklist.length ? p.checklist.filter(i => i.done_at).length + '/' + p.checklist.length + ' done' : 'empty',
+   p.clients.map(c => (p.clients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h })).join(''), { open: p.status === 'active' }, h));
+ } else {
+  out.push(section('checklist', 'Checklist & sign-off', 'needs a client account', '<p class="tiny muted">The checklist and printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
+ }
+ if (p.projects.length) out.push(section('projects', 'Projects', p.projects.length, '<ul class="crm-lines">' + p.projects.map(x =>
+  '<li><span><strong>' + h(x.title) + '</strong><small>' + h(String(x.status || 'planning').replaceAll('_', ' ')) + ' · ' + h(String(x.progress ?? 0)) + '% · target ' + h(day(x.target_date) || 'not set') + '</small></span><span class="crm-line-side"><button type="button" class="link" data-project="' + h(x.id) + '">Open project →</button></span></li>').join('') + '</ul>', { open: p.openProjects.length > 0, tab: 'projects', tabLabel: 'Projects' }, h));
+ if (p.proposals.length) out.push(section('proposals', 'Proposals', p.proposals.length, '<ul class="crm-lines">' + p.proposals.map(x =>
+  line(h(x.title || 'Proposal'), h(String(x.status || 'draft').replaceAll('_', ' ')) + (x.published_at ? ' · sent ' + h(day(x.published_at)) : ' · created ' + h(day(x.created_at))), h(cash(x.amount_cents, x.currency)))).join('') + '</ul>', { tab: 'proposals', tabLabel: 'Proposals' }, h));
+ if (p.tasks.length) out.push(section('tasks', 'Tasks', p.tasks.filter(t => t.status !== 'done').length + ' open', '<ul class="crm-lines">' + p.tasks.map(t =>
+  line(h(t.title), h(String(t.status || 'todo').replaceAll('_', ' ')) + (t.due_date ? ' · due ' + h(day(t.due_date + 'T12:00:00')) : ''))).join('') + '</ul>', { tab: 'tasks', tabLabel: 'Tasks' }, h));
+ if (p.invoices.length) out.push(section('invoices', 'Invoices', p.invoices.length, '<ul class="crm-lines">' + p.invoices.map(i =>
+  line(h(i.invoice_number || i.description || 'Invoice'), h(i.status || '') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : ''), h(cash(i.amount_cents, i.currency)))).join('') + '</ul>', { tab: 'invoices', tabLabel: 'Billing' }, h));
+ if (p.scans.length) out.push(section('aichecks', 'AI Checks', p.scans.length, '<ul class="crm-lines">' + p.scans.map(x =>
+  line(h(x.business_name || 'AI Check') + (x.grade ? ' · grade ' + h(x.grade) : ''), h(day(x.created_at)) + (x.score != null ? ' · score ' + h(x.score) : '') + ' · ' + h(x.status || '') + (x.unlocked_at ? ' · report unlocked' : '') + (x.contacted_at ? ' · contacted ' + h(day(x.contacted_at)) : ''), x.paid_at ? 'Paid ' + h(cash(x.paid_amount_cents)) : '')).join('') + '</ul>', { tab: 'aichecks', tabLabel: 'AI Checks' }, h));
+ if (p.course.length) out.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
+  line(h([c.first_name, c.last_name].filter(Boolean).join(' ') || c.email), h(c.lead_magnet || 'Course') + ' · ' + h(c.progress_pct || 0) + '% done' + ((c.modules_completed || []).length ? ' · ' + h(c.modules_completed.length) + ' modules' : '') + (c.completed_at ? ' · finished ' + h(day(c.completed_at)) : '') + (c.last_active_at ? ' · last active ' + h(day(c.last_active_at)) : ''), c.certificate_id ? 'Certificate' : '')).join('') + '</ul>', { tab: 'subscribers', tabLabel: 'Subscribers' }, h));
+ const listSubs = p.subs.filter(x => !p.course.includes(x));
+ if (listSubs.length) out.push(section('subscriber', 'Email list', listSubs.length, '<ul class="crm-lines">' + listSubs.map(c =>
+  line(h(c.email), h(c.status || '') + ' · ' + h(c.lead_magnet || c.source || 'signup') + ' · joined ' + h(day(c.created_at)) + (c.consent_marketing ? ' · agreed to marketing' : ''))).join('') + '</ul>', { tab: 'subscribers', tabLabel: 'Subscribers' }, h));
+ if (p.inquiries.length) out.push(section('inquiries', 'Website inquiries', p.inquiries.length, '<ul class="crm-lines">' + p.inquiries.map(x =>
+  line(h([x.first_name, x.last_name].filter(Boolean).join(' ') || x.email) + ' · ' + h(day(x.created_at)), h(String(x.message || '').slice(0, 400)) + (x.source ? ' · from ' + h(x.source) : ''))).join('') + '</ul>', {}, h));
+ if (p.prospects.length) out.push(section('research', 'Prospect research', p.prospects.length, '<ul class="crm-lines">' + p.prospects.map(x =>
+  line(h(x.business_name) + (x.category ? ' · ' + h(x.category) : ''), [x.signal && 'Why: ' + h(x.signal), x.pitch && 'Pitch: ' + h(x.pitch), x.notes && 'Notes: ' + h(x.notes), 'List status: ' + h(x.status || 'new')].filter(Boolean).join('<br>'))).join('') + '</ul>', { tab: 'prospects', tabLabel: 'Prospects' }, h));
+
+ const recs = '<ul class="crm-lines">' + p.records.map(r => line(h(r.src.label) + ' · ' + h(r.name || r.person || r.email || 'record'), h([r.email, r.person, 'added ' + day(r.row.created_at)].filter(Boolean).join(' · ')),
+  p.records.length > 1 && r !== p.lead ? '<button type="button" class="link" data-crm-detach="' + h(r.key) + '">Not them, split off</button>' : '')).join('') + '</ul>';
+ const sugg = p.suggestions.length ? '<p class="eyebrow" style="margin-top:14px">Might also be them</p><ul class="crm-matches">' + p.suggestions.map(sg => { const other = sg.a === p ? sg.b : sg.a, i = model.suggestions.indexOf(sg);
+  return '<li><span><strong>' + h(other.name) + '</strong><small>' + h(sg.reasons.join(', ')) + ' · ' + h(other.pills.map(x => x[0]).join(', ') || other.records[0].src.label) + '</small></span><span class="crm-actions"><button type="button" class="btn small" data-crm-merge="' + i + '">Same, merge</button><button type="button" class="btn alt small" data-crm-separate="' + i + '">Different</button></span></li>'; }).join('') + '</ul>' : '';
+ const attach = '<div class="crm-attach"><label class="form-field">Link another record to this profile<input type="search" data-crm-attach-search placeholder="Type a name or email"></label><ul class="crm-matches" data-crm-attach-results></ul></div>';
+ out.push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. No record is changed or deleted.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
+
+ return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
+  '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
+  '<div class="crm-profile-head card"><div><h2>' + h(p.name) + '</h2><p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
+  '<div class="crm-pills">' + statusBadge(p.status, h) + p.pills.map(x => pillHtml(x, h)).join('') + '</div></div>' +
+  '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
+  out.join('') + '</div>';
+}
+
+// ---------- Wiring ----------
+export function crmWire({ root, supabase, rows, escape, notify, reload, userId, staffEmail }) {
+ const h = escape;
+ const model = buildProfiles(rows, { staffEmail });
+ const rerender = () => { root.dispatchEvent(new CustomEvent('crm:render')); };
+ const go = key => { state.open = key; const u = new URL(location.href); u.searchParams.set('view', 'crm'); if (key) u.searchParams.set('p', key); else u.searchParams.delete('p'); history.replaceState(null, '', u); rerender(); window.scrollTo({ top: 0 }); };
+ const run = async (label, fn) => { const res = await fn(); if (res?.error) { notify(label + ': ' + res.error.message); return false; } return true; };
+
+ root.querySelectorAll('[data-crm-open]').forEach(b => b.onclick = () => go(b.dataset.crmOpen));
+ root.querySelector('[data-crm-back]')?.addEventListener('click', () => go(null));
+ root.querySelectorAll('[data-crm-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.crmFilter; rerender(); });
+ const list = root.querySelector('[data-crm-list]');
+ const refreshList = () => { if (!list) return; list.innerHTML = listBody(model, h); list.querySelectorAll('[data-crm-open]').forEach(b => b.onclick = () => go(b.dataset.crmOpen)); };
+ const search = root.querySelector('[data-crm-search]'); if (search) search.oninput = () => { state.q = search.value; refreshList(); };
+ const pill = root.querySelector('[data-crm-pill]'); if (pill) pill.onchange = () => { state.pill = pill.value; refreshList(); };
+ const owner = root.querySelector('[data-crm-owner]'); if (owner) owner.onchange = () => { state.owner = owner.value; refreshList(); };
+ root.querySelector('[data-crm-toggle-matches]')?.addEventListener('click', () => { state.showMatches = !state.showMatches; rerender(); });
+
+ root.querySelectorAll('[data-crm-merge]').forEach(b => b.onclick = async () => {
+  const sg = model.suggestions[Number(b.dataset.crmMerge)]; if (!sg) return; b.disabled = true;
+  if (await run('Could not merge', () => supabase.from(LINKS).upsert({ record_key: sg.b.key, target_key: sg.a.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true }))) { notify('Merged ' + sg.b.name + ' into ' + sg.a.name + '.'); await reload(); }
+  else b.disabled = false;
+ });
+ root.querySelectorAll('[data-crm-separate]').forEach(b => b.onclick = async () => {
+  const sg = model.suggestions[Number(b.dataset.crmSeparate)]; if (!sg) return; b.disabled = true;
+  const payload = sg.pairs.map(([x, y]) => ({ record_key: x, target_key: y, kind: 'separate', created_by: userId }));
+  if (await run('Could not save', () => supabase.from(LINKS).upsert(payload, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true }))) { notify('Kept ' + sg.a.name + ' and ' + sg.b.name + ' apart.'); await reload(); }
+  else b.disabled = false;
+ });
+
+ const prof = state.open && model.profileOf.get(state.open);
+ if (!prof) {
+  root.querySelector('[data-crm-new]')?.addEventListener('click', () => newProspectDialog({ supabase, notify, reload, h }));
+  return;
+ }
+ // Checklist panels inside the profile use the checklist module's own wiring.
+ checklistWire({ root, supabase, rows, escape, notify, userId });
+ root.querySelectorAll('[data-crm-expand]').forEach(b => b.onclick = () => root.querySelectorAll('.crm-section').forEach(d => d.open = b.dataset.crmExpand === '1'));
+ root.querySelector('[data-crm-copylink]')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); notify('Link copied. Anyone with Office access can open this profile with it.'); } catch { notify(location.href); } });
+
+ const plan = root.querySelector('[data-crm-plan]');
+ if (plan) plan.onsubmit = async e => {
+  e.preventDefault(); const btn = plan.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(plan));
+  btn.disabled = true;
+  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+  if (await run('Could not save', () => supabase.from(SETTINGS).upsert(payload, { onConflict: 'profile_key' }))) { notify('Saved.'); await reload(); } else btn.disabled = false;
+ };
+
+ root.querySelectorAll('[data-crm-detach]').forEach(b => b.onclick = async () => {
+  const key = b.dataset.crmDetach, rec = prof.records.find(r => r.key === key); if (!rec) return;
+  if (!confirm('Split "' + (rec.name || rec.email || rec.src.label) + '" (' + rec.src.label + ') off into its own profile? The record itself is not changed.')) return;
+  b.disabled = true;
+  const merges = (rows[LINKS] || []).filter(l => l.kind === 'merge' && (l.record_key === key || l.target_key === key)).map(l => l.id);
+  if (merges.length && !(await run('Could not split', () => supabase.from(LINKS).delete().in('id', merges)))) { b.disabled = false; return; }
+  if (await run('Could not split', () => supabase.from(LINKS).upsert({ record_key: key, target_key: '*', kind: 'separate', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true }))) {
+   if (key === state.open) state.open = prof.records.find(r => r.key !== key)?.key || null;
+   notify('Split off. It now has its own profile.'); await reload();
+  } else b.disabled = false;
+ });
+
+ const as = root.querySelector('[data-crm-attach-search]'), ar = root.querySelector('[data-crm-attach-results]');
+ if (as && ar) as.oninput = () => {
+  const q = as.value.trim().toLowerCase();
+  if (q.length < 2) { ar.innerHTML = ''; return; }
+  const hits = model.profiles.filter(o => o !== prof && [o.name, ...o.names, ...o.people, ...o.emails].some(x => String(x || '').toLowerCase().includes(q))).slice(0, 8);
+  ar.innerHTML = hits.length ? hits.map(o => '<li><span><strong>' + h(o.name) + '</strong><small>' + h(STATUS[o.status]) + ' · ' + h(o.pills.map(x => x[0]).join(', ') || o.records[0].src.label) + '</small></span><span class="crm-actions"><button type="button" class="btn small" data-crm-attach="' + h(o.key) + '">Merge into this profile</button></span></li>').join('') : '<li><span class="tiny muted">No match.</span></li>';
+  ar.querySelectorAll('[data-crm-attach]').forEach(btn => btn.onclick = async () => {
+   const other = model.profiles.find(o => o.key === btn.dataset.crmAttach); if (!other) return;
+   if (!confirm('Merge "' + other.name + '" into "' + prof.name + '"? You can split it off again later.')) return;
+   btn.disabled = true;
+   // Clear any "keep apart" marks between the two so the merge holds.
+   const otherKeys = other.records.map(r => r.key), mine = prof.records.map(r => r.key);
+   const stale = (rows[LINKS] || []).filter(l => l.kind === 'separate' && ((mine.includes(l.record_key) && otherKeys.includes(l.target_key)) || (otherKeys.includes(l.record_key) && mine.includes(l.target_key)))).map(l => l.id);
+   if (stale.length) await supabase.from(LINKS).delete().in('id', stale);
+   if (await run('Could not merge', () => supabase.from(LINKS).upsert({ record_key: other.key, target_key: prof.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true }))) { notify('Merged.'); await reload(); } else btn.disabled = false;
+  });
+ };
+
+ root.querySelector('[data-crm-make-client]')?.addEventListener('click', () => {
+  const el = document.createElement('div'); el.className = 'dialog';
+  el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Make ' + h(prof.name) + ' a client</h2><p class="tiny muted">This adds a client account in The Office. It does not invite anyone or send anything.</p><form>' +
+   '<label class="form-field">Business name<input name="company" required maxlength="200" value="' + h(prof.names[0] || prof.name) + '"></label>' +
+   '<label class="form-field">Contact name<input name="contact_name" maxlength="200" value="' + h(prof.people[0] || '') + '"></label>' +
+   '<label class="form-field">Contact email<input name="contact_email" type="email" maxlength="200" value="' + h(prof.emails.find(e => !e.endsWith('@aigents.help')) || '') + '"></label>' +
+   '<label class="form-field">Phone<input name="phone" maxlength="40" value="' + h(prof.phones[0] || '') + '"></label>' +
+   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Make client</button></div></form></div>';
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('form').onsubmit = async e => {
+   e.preventDefault(); const b = e.target.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(e.target)); b.disabled = true;
+   const res = await supabase.from('ag_clients').insert({ company: String(v.company).trim(), contact_name: String(v.contact_name || '').trim() || null, contact_email: String(v.contact_email || '').trim() || null, phone: String(v.phone || '').trim() || null, status: 'active' }).select().single();
+   if (res.error || !res.data) { notify(res.error?.message || 'Could not add the client.'); b.disabled = false; return; }
+   const newKey = 'ag_clients:' + res.data.id;
+   await supabase.from(LINKS).upsert({ record_key: newKey, target_key: prof.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true });
+   // Keep the profile's next step and notes with the new lead record.
+   if (prof.settings) await supabase.from(SETTINGS).upsert({ ...prof.settings, profile_key: newKey, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' });
+   close(); state.open = newKey; notify(prof.name + ' is now a client. The checklist is ready.'); await reload();
+  };
+ });
+}
+
+function newProspectDialog({ supabase, notify, reload, h }) {
+ const el = document.createElement('div'); el.className = 'dialog';
+ el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Add a prospect</h2><form>' +
+  '<label class="form-field">Business name<input name="business_name" required maxlength="200"></label>' +
+  '<label class="form-field">Contact name<input name="contact_name" maxlength="200"></label>' +
+  '<label class="form-field">Phone<input name="phone" maxlength="40"></label>' +
+  '<label class="form-field">Website<input name="website" maxlength="300"></label>' +
+  '<label class="form-field">Town<input name="city" maxlength="120"></label>' +
+  '<label class="form-field">Notes<textarea name="notes" maxlength="2000"></textarea></label>' +
+  '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Add</button></div></form></div>';
+ document.body.appendChild(el);
+ const close = () => el.remove();
+ el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+ el.querySelector('input').focus();
+ el.querySelector('form').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(e.target)); b.disabled = true;
+  const clean = k => String(v[k] || '').trim() || null;
+  const res = await supabase.from('ag_prospects').insert({ business_name: clean('business_name'), contact_name: clean('contact_name'), phone: clean('phone'), website: clean('website'), city: clean('city'), notes: clean('notes'), status: 'new', source: 'office-crm' }).select().single();
+  if (res.error || !res.data) { notify(res.error?.message || 'Could not add the prospect.'); b.disabled = false; return; }
+  close(); state.open = 'ag_prospects:' + res.data.id; await reload();
+ };
+}
