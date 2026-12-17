@@ -537,3 +537,21 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-tab-link{margin:10px 0 0}
 .crm-attach{margin-top:14px}
 @media(max-width:700px){.crm-row{flex-direction:column;padding:14px 16px}.crm-row-side{align-items:flex-start;text-align:left;max-width:100%}.crm-pills{justify-content:flex-start}.crm-plan{grid-template-columns:1fr}.crm-section>summary{padding:13px 15px;font-size:17px}.crm-section-body{padding:0 15px 15px}}
+/* Menu: collapsible sidebar (desktop), hamburger menu (phones) */
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.side-toggle{flex:none;width:40px;height:40px;background:transparent;border:1px solid var(--line);color:var(--gold);border-radius:8px;font-size:18px;line-height:1}
+.side-toggle:hover{background:#383021}
+@media(min-width:851px){
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto}
+.layout.side-collapsed .sidebar{width:64px;padding:20px 11px}
+.layout.side-collapsed .sidebar>:not(.side-head),.layout.side-collapsed .side-head .wordmark{display:none}
+}
+@media(max-width:850px){
+.sidebar{position:sticky;top:0;z-index:25;max-height:100vh;overflow-y:auto}
+.sidebar .office-section-label,.sidebar .nav,.sidebar .side-bottom{display:none}
+.layout.side-open .sidebar .nav{display:grid;gap:4px;overflow:visible;padding-bottom:0}
+.layout.side-open .sidebar .nav button{white-space:normal;text-align:left;padding:12px 14px}
+.layout.side-open .sidebar .nav button[hidden]{display:none}
+.layout.side-open .sidebar .side-bottom{display:flex}
+.layout.side-open .side-toggle{background:#383021}
+}
