@@ -651,3 +651,62 @@ form[data-proposal-decision] .btn{white-space:normal}
 .brand-lib .link:hover{text-decoration:underline}
 .brand-lib .link:disabled{opacity:.5}
 .brand-group>header .link{padding:4px 0}
+/* CRM investigation toolkit (staff only) */
+.inv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px;margin:6px 0 10px}
+.inv-deep{margin:0 0 16px;padding:16px 18px}
+.inv-deep-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.inv-deep-head h3{margin:0 0 4px}
+.inv-deep-head .btn{width:auto}
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.inv-group{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--raised)}
+.inv-wide{grid-column:1/-1}
+.inv-tools{list-style:none;margin:0;padding:0}
+.inv-tools li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:9px 0}
+.inv-tools li:first-child{border-top:0}
+.inv-tools small{display:block;color:var(--muted);font-size:12px}
+.inv-tools .btn,.inv-ask .btn{width:auto;white-space:nowrap;text-decoration:none}
+.inv-ask p{margin:4px 0 8px;color:#e5cf9f}
+.inv-ask{margin-bottom:10px}
+.inv-tally{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.inv-tally span{border-radius:40px;padding:3px 11px;font-size:12px;border:1px solid var(--line)}
+.inv-bad,.inv-tally .inv-bad{color:#f0a3a3;border-color:#5a3434}
+.inv-warn,.inv-tally .inv-warn{color:#ecd08f;border-color:#5a4c2c}
+.inv-ok,.inv-tally .inv-ok{color:#9fe0b2;border-color:#2f5b3c}
+.inv-talk{border-left:3px solid var(--gold);padding:4px 0 4px 14px;margin:0 0 14px}
+.inv-talk ol{margin:4px 0 0;padding-left:18px}
+.inv-findings{list-style:none;margin:10px 0;padding:0}
+.inv-findings li{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}
+.inv-findings li:first-child{border-top:0}
+.inv-findings strong{color:var(--text);font-weight:600}
+.inv-findings small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.inv-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:#9fe0b2}
+.inv-warn .inv-dot{background:#ecd08f}
+.inv-bad .inv-dot{background:#f07a7a}
+.inv-speed{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:0 0 10px}
+.inv-speed .card{padding:12px 14px}
+.inv-scores{display:flex;gap:14px;margin:6px 0}
+.inv-scores div{text-align:center}
+.inv-scores small{display:block;color:var(--muted);font-size:11px}
+.inv-score{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;border:2px solid var(--line);font-weight:700}
+.inv-score.inv-ok{border-color:#2f8a4f}.inv-score.inv-warn{border-color:#b08a2f}.inv-score.inv-bad{border-color:#a33}
+.inv-history{margin-top:10px}
+.inv-history summary{cursor:pointer;color:var(--gold)}
+.inv-nosite{border:1px dashed #5a4c2c;border-radius:10px;padding:12px 14px;margin:6px 0 0}
+/* Customer Exploration */
+.x-start{margin:0 0 16px}
+.x-start h3{margin:0 0 4px}
+.x-start-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 14px;margin-top:8px}
+.x-start-go{display:flex;align-items:flex-end;padding-bottom:14px}
+.x-start-go .btn{width:auto}
+.x-stage{display:inline-block;border-radius:40px;padding:3px 10px;font-size:11.5px;font-weight:700;border:1px solid #3a4a6e;color:#aec4f2;background:#21283a;white-space:nowrap}
+.x-stage-researching{border-color:#5a4c2c;color:#ecd08f;background:#2a241a}
+.x-stage-report_ready{border-color:#335057;color:#9fd5e0;background:#1f2e33}
+.x-stage-pitched{border-color:#4b3a5e;color:#d3b9ef;background:#2c2236}
+.x-stage-won{border-color:#2f5b3c;color:#9fe0b2;background:#1d3324}
+.x-stage-not_a_fit{border-color:#3d3f45;color:#b9bdc4;background:#26272b}
+.x-panel{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:0 16px}
+.x-inline{display:flex;gap:8px}
+.x-inline input{flex:1;min-width:0}
+.x-inline .btn{width:auto}
+.crm-back+.crm-back{margin-left:16px}
+@media(max-width:700px){.x-panel{grid-template-columns:1fr}}
