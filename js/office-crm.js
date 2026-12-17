@@ -4,6 +4,7 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
+import { investigatePanel, investigateWire } from '/js/office-investigate.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -239,6 +240,8 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const edits = [...p.clients.map(c => '<button type="button" class="btn alt small" data-crm-edit-client="' + h(c.id) + '">Edit client details' + (p.clients.length > 1 ? ' (' + h(c.company) + ')' : '') + '</button>'),
   ...p.prospects.map(x => '<button type="button" class="btn alt small" data-crm-edit-prospect="' + h(x.id) + '">Edit prospect details' + (p.prospects.length > 1 ? ' (' + h(x.business_name) + ')' : '') + '</button>')].join('');
  out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
+ const invRuns = (rows.ag_crm_investigations || []).filter(x => p.records.some(r => r.key === x.profile_key)).length;
+ out.push(section('investigate', 'Investigation toolkit · staff only', invRuns ? invRuns + ' deep check' + (invRuns > 1 ? 's' : '') : 'not run yet', investigatePanel({ p, rows, h }), {}, h));
 
  if (p.clients.length) {
   out.push(section('checklist', 'Checklist & sign-off', p.checklist.length ? p.checklist.filter(i => i.done_at).length + '/' + p.checklist.length + ' done' : 'empty',
@@ -354,6 +357,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (prof.clients.length) clientAccessWire({ root, supabase, rows, userId, escape, reload, notify, owner, focusClientId: null });
  // Checklist panels inside the profile use the checklist module's own wiring.
  checklistWire({ root, supabase, rows, escape, notify, userId });
+ investigateWire({ root, supabase, p: prof, rows, h, notify });
 
  const save = async (table, id, patch, label) => { const res = await supabase.from(table).update(patch).eq('id', id); if (res.error) { notify(label + ': ' + res.error.message); return false; } return true; };
  root.querySelectorAll('[data-crm-edit-client]').forEach(b => b.onclick = () => {
