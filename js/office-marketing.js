@@ -7,18 +7,28 @@ const norm=s=>s==='approved'?'ready':s;
 const LABEL={idea:'Idea',ready:'Ready to post',posted:'Posted',skipped:'Skipped'};
 const CHANNELS={gbp:'Google Business',facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',linkedin:'LinkedIn',youtube:'YouTube Shorts'};
 const SIDES={enterprise:'Enterprise',industrial:'Industrial',both:'Both'};
-const posts=rows=>(rows.ag_marketing_posts||[]).map(p=>({...p,status:norm(p.status)})).sort((a,b)=>STATUSES.indexOf(a.status)-STATUSES.indexOf(b.status)||new Date(b.created_at)-new Date(a.created_at));
+const when=p=>p.scheduled_for?new Date(p.scheduled_for).getTime():Infinity;
+const posts=rows=>(rows.ag_marketing_posts||[]).map(p=>({...p,status:norm(p.status)})).sort((a,b)=>STATUSES.indexOf(a.status)-STATUSES.indexOf(b.status)||(a.status==='ready'?when(a)-when(b):0)||new Date(b.created_at)-new Date(a.created_at));
+const dayKey=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+const slotLabel=p=>p.scheduled_for?new Date(p.scheduled_for).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const SLOT={review:'Review Kick-Start',other:'Other'};
+function adCopy(p,h){
+ const a=p.ad_copy;if(!a)return '';
+ const m=a.meta||{},g=a.google||{};
+ const text=['META','Primary text: '+(m.primary_text||''),'Headline: '+(m.headline||''),'Description: '+(m.description||''),'Button: '+(m.cta_button||''),'','GOOGLE','Headlines: '+(g.headlines||[]).join(' | '),'Long headline: '+(g.long_headline||''),'Descriptions: '+(g.descriptions||[]).join(' | '),'','Link: '+(a.url||'')].join('\n');
+ return '<details><summary>Ad copy (Meta + Google)</summary><pre class="mk-adcopy">'+h(text)+'</pre><button class="btn alt small" type="button" data-mk-copyad="'+h(p.id)+'">Copy ad copy</button></details>';
+}
 
 function postCard(p,h){
  const isVideo=/\.(mp4|webm|mov)(\?|$)/i.test(p.asset_url||'');
  const media=p.asset_url?(isVideo?'<video src="'+h(p.asset_url)+'" controls playsinline preload="metadata"></video>':'<img src="'+h(p.asset_url)+'" alt="'+h(p.title)+'" loading="lazy">'):'<div class="mk-noasset">No asset yet</div>';
  const next=p.status==='idea'?['ready','Move to Ready']:p.status==='ready'?['posted','Mark posted']:null;
- return '<article class="card mk-card" data-mk-row data-status="'+h(p.status)+'" data-side="'+h(p.side)+'">'+
+ return '<article class="card mk-card" data-mk-row data-status="'+h(p.status)+'" data-day="'+h(p.scheduled_for?dayKey(p.scheduled_for):'')+'" data-side="'+h(p.side)+'">'+
   '<div class="mk-media">'+media+'</div><div class="mk-body">'+
   '<div class="eyebrow"><span class="pill mk-status mk-'+h(p.status)+'">'+h(LABEL[p.status]||p.status)+'</span> <span class="pill">'+h(p.format)+'</span> <span class="pill event-side event-side-'+h(p.side)+'">'+h(SIDES[p.side]||p.side)+'</span>'+(p.episode?' <span class="tiny muted">'+h(p.episode)+'</span>':'')+'</div>'+
-  '<h3>'+h(p.title)+'</h3>'+(p.hook?'<p class="mk-hook">“'+h(p.hook)+'”</p>':'')+
+  (p.status==='ready'&&p.scheduled_for?'<div class="mk-when">Post '+h(slotLabel(p))+(p.slot?' · '+h(SLOT[p.slot]||p.slot):'')+'</div>':'')+'<h3>'+h(p.title)+'</h3>'+(p.hook?'<p class="mk-hook">“'+h(p.hook)+'”</p>':'')+
   (p.caption?'<details><summary>Caption</summary><p class="mk-caption">'+h(p.caption).replace(/\n/g,'<br>')+'</p><button class="btn alt small" type="button" data-mk-copy="'+h(p.id)+'">Copy caption</button></details>':'')+
-  '<small class="muted">Channels: '+(p.channels||[]).map(c=>h(CHANNELS[c]||c)).join(', ')+'</small>'+
+  adCopy(p,h)+'<small class="muted">Channels: '+(p.channels||[]).map(c=>h(CHANNELS[c]||c)).join(', ')+'</small>'+
   (p.posted_url?'<small><a href="'+h(p.posted_url)+'" target="_blank" rel="noopener">View live post ↗</a></small>':'')+
   (p.notes?'<small class="muted">Note: '+h(p.notes)+'</small>':'')+
   '<div class="action-area">'+(next?'<button class="btn small" type="button" data-mk-advance="'+h(p.id)+'" data-to="'+next[0]+'">'+next[1]+'</button>':'')+
@@ -29,15 +39,15 @@ function postCard(p,h){
 
 export function marketingOverviewCard({rows,escape}){
  const all=posts(rows),ready=all.filter(p=>p.status==='ready').length,posted=all.filter(p=>p.status==='posted').length;
- return '<section class="card" style="margin-top:20px"><div class="section-head"><div><h2>Marketing queue</h2><p>'+ready+' ready to post · '+posted+' posted · target '+TARGET+' ready.</p></div><button class="btn alt small" type="button" data-view="marketing">Open queue →</button></div></section>';
+ return '<section class="card" style="margin-top:20px"><div class="section-head"><div><h2>Marketing queue</h2><p>'+ready+' ready to post · '+posted+' posted · daily mix 2 Review + 1 other.</p></div><button class="btn alt small" type="button" data-view="marketing">Open queue →</button></div></section>';
 }
 
 export function marketingPage({rows,escape}){
  const h=escape,all=posts(rows),count=s=>all.filter(p=>p.status===s).length;
- const filters=[['ready','Ready to post'],['posted','Posted'],['all','All']];
- return '<div class="section-head"><div><h2>Marketing queue</h2><p>Campaign: <strong>They searched. You weren’t there.</strong> Real-feeling moments where a customer needs a business fast and picks the one whose listing is right.</p></div><button class="btn" type="button" data-mk-new>+ Add post</button></div>'+
- '<div class="grid" style="margin-bottom:18px">'+[['Ready to post',count('ready')+' / '+TARGET],['Posted',count('posted')],['Skipped',count('skipped')],['Ideas',count('idea')]].map(([n,v])=>'<div class="card"><p class="eyebrow">'+n+'</p><div class="stat">'+v+'</div></div>').join('')+'</div>'+
- '<p class="tiny muted">Everything here is ready to post. No approval step: post what you like, Remove what you don\'t, then tap Mark posted. A refill agent keeps '+TARGET+' posts ready and each new one shows up in Notifications. Nothing is published automatically.</p>'+
+ const filters=[['ready','Ready to post'],['today','Today'],['posted','Posted'],['all','All']];
+ return '<div class="section-head"><div><h2>Marketing queue</h2><p>Daily mix: <strong>2 Review Kick-Start posts + 1 other</strong>, each with a suggested time and ad-ready copy for Meta and Google.</p></div><button class="btn" type="button" data-mk-new>+ Add post</button></div>'+
+ '<div class="grid" style="margin-bottom:18px">'+[['Today',all.filter(p=>p.status==='ready'&&p.scheduled_for&&dayKey(p.scheduled_for)===dayKey(Date.now())).length],['Ready to post',count('ready')],['Posted',count('posted')],['Skipped',count('skipped')],['Ideas',count('idea')]].map(([n,v])=>'<div class="card"><p class="eyebrow">'+n+'</p><div class="stat">'+v+'</div></div>').join('')+'</div>'+
+ '<p class="tiny muted">Everything here is ready to post. No approval step: post what you like, Remove what you don\'t, then tap Mark posted. A refill agent adds each day\'s 3 posts at 6:11 AM and each new one shows up in Notifications. Nothing is published automatically.</p>'+
  '<div class="action-area" style="margin:14px 0">'+filters.map(([id,n],i)=>'<button class="btn alt small" type="button" data-mk-filter="'+id+'" aria-pressed="'+(i===0)+'">'+n+'</button>').join('')+'</div>'+
  '<div class="mk-grid">'+(all.length?all.map(p=>postCard(p,h)).join(''):'<div class="empty">The queue is empty. Add a post or wait for the refill agent.</div>')+'</div>'+
  '<dialog class="event-dialog" id="mk-dialog"><form method="dialog" id="mk-form" class="dialog-card"><h3>Add a post</h3>'+
@@ -51,7 +61,7 @@ export function marketingPage({rows,escape}){
 
 export function marketingWire({root,supabase,rows,reload,notify}){
  const all=rows.ag_marketing_posts||[];
- const applyFilter=f=>root.querySelectorAll('[data-mk-row]').forEach(r=>{const s=r.dataset.status;r.hidden=f==='all'?false:f==='ready'?!['ready','idea'].includes(s):s!==f;});
+ const applyFilter=f=>root.querySelectorAll('[data-mk-row]').forEach(r=>{const s=r.dataset.status;r.hidden=f==='all'?false:f==='today'?!(s==='ready'&&r.dataset.day===dayKey(Date.now())):f==='ready'?!['ready','idea'].includes(s):s!==f;});
  applyFilter('ready');
  root.querySelectorAll('[data-mk-filter]').forEach(btn=>btn.onclick=()=>{root.querySelectorAll('[data-mk-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));applyFilter(btn.dataset.mkFilter);});
  const setStatus=async(id,status,el)=>{
@@ -62,6 +72,7 @@ export function marketingWire({root,supabase,rows,reload,notify}){
  };
  root.querySelectorAll('[data-mk-advance]').forEach(b=>b.onclick=()=>setStatus(b.dataset.mkAdvance,b.dataset.to,b));
  root.querySelectorAll('[data-mk-status]').forEach(sel=>sel.onchange=async()=>{const before=norm(all.find(p=>p.id===sel.dataset.mkStatus)?.status);if(!(await setStatus(sel.dataset.mkStatus,sel.value,sel))&&before)sel.value=before;});
+ root.querySelectorAll('[data-mk-copyad]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.previousElementSibling?.textContent||'');b.textContent='Copied';}catch{notify('Copy failed. Select the text instead.');}});
  root.querySelectorAll('[data-mk-copy]').forEach(b=>b.onclick=async()=>{const p=all.find(x=>x.id===b.dataset.mkCopy);try{await navigator.clipboard.writeText(p?.caption||'');b.textContent='Copied';}catch{notify('Copy failed. Select the caption text instead.');}});
  root.querySelectorAll('[data-mk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this post from the queue?'))return;b.disabled=true;const {error}=await supabase.from('ag_marketing_posts').delete().eq('id',b.dataset.mkDelete);if(error){notify(error.message);b.disabled=false;}else await reload();});
  const dlg=root.querySelector('#mk-dialog'),form=root.querySelector('#mk-form');
