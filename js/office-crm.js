@@ -1,6 +1,7 @@
 // The Office CRM: one profile per person or business, built from the existing tables
 // (clients, prospects, inquiries, AI Checks, subscribers) plus everything linked to them
-// (projects, proposals, tasks, invoices, checklist). Nothing here changes or deletes those
+// (projects, proposals, tasks, invoices, checklist). Records change only through the edit and
+// (owner-only) delete actions in a profile; merging and splitting never change
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
@@ -237,7 +238,9 @@ function profilePage(p, model, rows, h, ctx = {}) {
 
  const out = [];
  const edits = [...p.clients.map(c => '<button type="button" class="btn alt small" data-crm-edit-client="' + h(c.id) + '">Edit client details' + (p.clients.length > 1 ? ' (' + h(c.company) + ')' : '') + '</button>'),
-  ...p.prospects.map(x => '<button type="button" class="btn alt small" data-crm-edit-prospect="' + h(x.id) + '">Edit prospect details' + (p.prospects.length > 1 ? ' (' + h(x.business_name) + ')' : '') + '</button>')].join('');
+  ...p.prospects.map(x => '<button type="button" class="btn alt small" data-crm-edit-prospect="' + h(x.id) + '">Edit prospect details' + (p.prospects.length > 1 ? ' (' + h(x.business_name) + ')' : '') + '</button>'),
+  ...p.subs.map(x => '<button type="button" class="btn alt small" data-crm-edit-sub="' + h(x.id) + '">Edit subscriber' + (p.subs.length > 1 ? ' (' + h(x.email) + ')' : '') + '</button>'),
+  ...p.inquiries.map(x => '<button type="button" class="btn alt small" data-crm-edit-inquiry="' + h(x.id) + '">Edit inquiry' + (p.inquiries.length > 1 ? ' (' + h(x.email || '') + ')' : '') + '</button>')].join('');
  out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
 
  if (p.clients.length) {
@@ -260,8 +263,11 @@ function profilePage(p, model, rows, h, ctx = {}) {
  if (p.projects.length) out.push(section('tasks', 'Tasks', p.tasks.filter(t => t.status !== 'done').length + ' open', (p.tasks.length ? '<ul class="crm-lines">' + p.tasks.map(t =>
   line(h(t.title), h(p.projects.find(x => x.id === t.project_id)?.title || '') + (t.due_date ? ' · due ' + h(day(t.due_date + 'T12:00:00')) : ''), select('data-crm-task-status', t.id, TASK_STATUSES, t.status || 'todo', 'Task status', h))).join('') + '</ul>' : '<p class="tiny muted">No tasks yet.</p>') +
   '<div class="crm-actions"><button type="button" class="btn small" data-crm-new-task>+ New task</button></div>', {}, h));
- if (p.invoices.length) out.push(section('invoices', 'Invoices', p.invoices.length, '<ul class="crm-lines">' + p.invoices.map(i =>
-  line(h(i.invoice_number || i.description || 'Invoice'), h(i.status || '') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : ''), h(cash(i.amount_cents, i.currency)))).join('') + '</ul>', { tab: 'invoices', tabLabel: 'Billing' }, h));
+ { const ids = p.clients.map(c => c.id), plans = (rows.ag_billing_plans || []).filter(x => ids.includes(x.client_id));
+  if (plans.length || p.invoices.length) out.push(section('invoices', 'Billing', (plans.length ? plans.length + ' plan' + (plans.length > 1 ? 's' : '') : 'no plan') + ' · ' + p.invoices.length + ' invoice' + (p.invoices.length === 1 ? '' : 's'), '<ul class="crm-lines">' +
+   plans.map(x => line(h('Plan · ' + x.name), h(String(x.kind).replace('_', '-') + ' · ' + x.status + (x.next_bill_date ? ' · next bill ' + day(x.next_bill_date + 'T12:00:00') : '')), h(cash(x.amount_cents, x.currency)))).join('') +
+   p.invoices.map(i => line(h(i.invoice_number || i.description || 'Invoice'), h(i.status || '') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : '') + (i.paid_at ? ' · paid ' + h(day(i.paid_at + 'T12:00:00')) : ''), h(cash(i.amount_cents, i.currency)))).join('') + '</ul>', { tab: 'invoices', tabLabel: 'Billing' }, h));
+  else if (p.clients.length) out.push(section('invoices', 'Billing', 'no plan yet', '<p class="tiny muted">No billing plan or invoices yet.</p>', { tab: 'invoices', tabLabel: 'Billing' }, h)); }
  if (p.scans.length) out.push(section('aichecks', 'AI Checks', p.scans.length, '<ul class="crm-lines">' + p.scans.map(x =>
   line(h(x.business_name || 'AI Check') + (x.grade ? ' · grade ' + h(x.grade) : ''), h(day(x.created_at)) + (x.score != null ? ' · score ' + h(x.score) : '') + ' · ' + h(x.status || '') + (x.unlocked_at ? ' · report unlocked' : '') + (x.contacted_at ? ' · contacted ' + h(day(x.contacted_at)) : ''), (x.paid_at ? 'Paid ' + h(cash(x.paid_amount_cents)) + ' ' : '') + (x.status === 'done' ? '<button type="button" class="link" data-crm-aic-copy="' + h(x.id) + '">Copy link</button><button type="button" class="link" data-crm-aic-resend="' + h(x.id) + '" data-email="' + h(x.email || '') + '">Email report</button>' : ''))).join('') + '</ul>', {}, h));
  if (p.course.length) out.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
@@ -275,11 +281,12 @@ function profilePage(p, model, rows, h, ctx = {}) {
   line(h(x.business_name) + (x.category ? ' · ' + h(x.category) : ''), [x.signal && 'Why: ' + h(x.signal), x.pitch && 'Pitch: ' + h(x.pitch), x.notes && 'Notes: ' + h(x.notes)].filter(Boolean).join('<br>'), select('data-crm-prospect-status', x.id, PROSPECT_STATUSES, x.status || 'new', 'Prospect status', h))).join('') + '</ul>', {}, h));
 
  const recs = '<ul class="crm-lines">' + p.records.map(r => line(h(r.src.label) + ' · ' + h(r.name || r.person || r.email || 'record'), h([r.email, r.person, 'added ' + day(r.row.created_at)].filter(Boolean).join(' · ')),
-  p.records.length > 1 && r !== p.lead ? '<button type="button" class="link" data-crm-detach="' + h(r.key) + '">Not them, split off</button>' : '')).join('') + '</ul>';
+  (p.records.length > 1 && r !== p.lead ? '<button type="button" class="link" data-crm-detach="' + h(r.key) + '">Not them, split off</button>' : '') + (ctx.owner ? '<button type="button" class="link" data-crm-delete-record="' + h(r.key) + '">Delete</button>' : ''))).join('') + '</ul>' +
+  (ctx.owner ? '<div class="crm-actions" style="margin-top:10px"><button type="button" class="btn alt small" data-crm-delete-profile>Delete this whole profile</button></div>' : '');
  const sugg = p.suggestions.length ? '<p class="eyebrow" style="margin-top:14px">Might also be them</p><ul class="crm-matches">' + p.suggestions.map(sg => { const other = sg.a === p ? sg.b : sg.a, i = model.suggestions.indexOf(sg);
   return '<li><span><strong>' + h(other.name) + '</strong><small>' + h(sg.reasons.join(', ')) + ' · ' + h(other.pills.map(x => x[0]).join(', ') || other.records[0].src.label) + '</small></span><span class="crm-actions"><button type="button" class="btn small" data-crm-merge="' + i + '">Same, merge</button><button type="button" class="btn alt small" data-crm-separate="' + i + '">Different</button></span></li>'; }).join('') + '</ul>' : '';
  const attach = '<div class="crm-attach"><label class="form-field">Link another record to this profile<input type="search" data-crm-attach-search placeholder="Type a name or email"></label><ul class="crm-matches" data-crm-attach-results></ul></div>';
- out.push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. No record is changed or deleted.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
+ out.push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. Delete removes the record for good.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
 
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
@@ -365,6 +372,52 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   const x = prof.prospects.find(r => r.id === b.dataset.crmEditProspect); if (!x) return;
   formDialog({ title: 'Edit prospect details', h, fields: [['business_name', 'Business name', { required: true, value: x.business_name }], ['contact_name', 'Contact name', { value: x.contact_name }], ['contact_role', 'Contact role', { value: x.contact_role }], ['phone', 'Phone', { max: 40, value: x.phone }], ['website', 'Website', { max: 300, value: x.website }], ['city', 'Town', { max: 120, value: x.city }], ['category', 'Category', { max: 120, value: x.category }], ['status', 'Status', { options: PROSPECT_STATUSES, value: x.status || 'new' }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
    onSubmit: async v => { if (!v.business_name) return false; if (!(await save('ag_prospects', x.id, { ...v, status: v.status || 'new', updated_at: new Date().toISOString() }, 'Could not save'))) return false; notify('Prospect details saved.'); await reload(); return true; } });
+ });
+ root.querySelectorAll('[data-crm-edit-sub]').forEach(b => b.onclick = () => {
+  const x = prof.subs.find(r => r.id === b.dataset.crmEditSub); if (!x) return;
+  formDialog({ title: 'Edit subscriber', h, fields: [['first_name', 'First name', { value: x.first_name }], ['last_name', 'Last name', { value: x.last_name }], ['company', 'Business', { value: x.company }], ['email', 'Email', { type: 'email', required: true, max: 320, value: x.email }], ['town', 'Town', { max: 120, value: x.town }], ['trade', 'Trade', { value: x.trade }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
+   onSubmit: async v => { if (!(await save('subscribers', x.id, { ...v, updated_at: new Date().toISOString() }, 'Could not save'))) return false; notify('Subscriber saved.'); await reload(); return true; } });
+ });
+ root.querySelectorAll('[data-crm-edit-inquiry]').forEach(b => b.onclick = () => {
+  const x = prof.inquiries.find(r => r.id === b.dataset.crmEditInquiry); if (!x) return;
+  formDialog({ title: 'Edit inquiry', h, fields: [['first_name', 'First name', { value: x.first_name }], ['last_name', 'Last name', { value: x.last_name }], ['company', 'Business', { value: x.company }], ['email', 'Email', { type: 'email', max: 320, value: x.email }], ['role', 'Role', { value: x.role }], ['internal_notes', 'Internal notes', { type: 'textarea', value: x.internal_notes }]],
+   onSubmit: async v => { if (!(await save('inquiries', x.id, v, 'Could not save'))) return false; notify('Inquiry saved.'); await reload(); return true; } });
+ });
+
+ // Delete (owner only). A client account takes its projects, billing plans and manual
+ // invoices with it; Stripe-linked invoices block the delete so billing history is never lost.
+ const DELETABLE = { ag_clients: 'client account', ag_prospects: 'prospect', inquiries: 'website inquiry', ai_visibility_scans: 'AI Check', subscribers: 'subscriber' };
+ const deleteRecords = async recs => {
+  for (const r of recs) {
+   if (r.table === 'ag_clients') {
+    const inv = (rows.ag_invoices || []).filter(i => i.client_id === r.row.id);
+    if (inv.some(i => i.external_stripe_invoice_id)) { notify(r.name + ' has Stripe-linked invoices, so it cannot be deleted. Set the client to Archived instead.'); return false; }
+    if (inv.length && !(await run('Could not delete invoices', () => supabase.from('ag_invoices').delete().in('id', inv.map(i => i.id))))) return false;
+    if (!(await run('Could not delete projects', () => supabase.from('ag_projects').delete().eq('client_id', r.row.id)))) return false;
+   }
+   if (!(await run('Could not delete', () => supabase.from(r.table).delete().eq('id', r.row.id)))) return false;
+   await supabase.from(SETTINGS).delete().eq('profile_key', r.key);
+   const links = (rows[LINKS] || []).filter(l => l.record_key === r.key || l.target_key === r.key).map(l => l.id);
+   if (links.length) await supabase.from(LINKS).delete().in('id', links);
+  }
+  return true;
+ };
+ const impact = recs => { const ids = recs.filter(r => r.table === 'ag_clients').map(r => r.row.id); if (!ids.length) return '';
+  const n = k => (rows[k] || []).filter(x => ids.includes(x.client_id)).length, pr = n('ag_projects'), inv = n('ag_invoices'), pl = n('ag_billing_plans');
+  return (pr || inv || pl) ? '\n\nThis also deletes ' + [pr && pr + ' project(s) with their files, reviews and tasks', pl && pl + ' billing plan(s)', inv && inv + ' invoice(s)'].filter(Boolean).join(', ') + '.' : ''; };
+ root.querySelectorAll('[data-crm-delete-record]').forEach(b => b.onclick = async () => {
+  if (!owner) return; const rec = prof.records.find(r => r.key === b.dataset.crmDeleteRecord); if (!rec || !DELETABLE[rec.table]) return;
+  if (!confirm('Delete the ' + DELETABLE[rec.table] + ' "' + (rec.name || rec.email || '') + '" for good?' + impact([rec]) + '\n\nThis cannot be undone.')) return;
+  b.disabled = true;
+  if (await deleteRecords([rec])) { if (rec.key === state.open) state.open = prof.records.find(r => r.key !== rec.key)?.key || null; notify('Deleted.'); await reload(); } else { b.disabled = false; await reload(); }
+ });
+ root.querySelector('[data-crm-delete-profile]')?.addEventListener('click', async e => {
+  if (!owner) return; const recs = prof.records.filter(r => DELETABLE[r.table]);
+  const typed = prompt('Delete "' + prof.name + '" and all ' + recs.length + ' linked record(s) for good?' + impact(recs) + '\n\nType DELETE to confirm.');
+  if (typed !== 'DELETE') return;
+  e.currentTarget.disabled = true;
+  if (await deleteRecords(recs)) { notify(prof.name + ' deleted.'); go(null); } 
+  await reload();
  });
  root.querySelector('[data-crm-new-project]')?.addEventListener('click', () => {
   const clientField = prof.clients.length > 1 ? [['client_id', 'Client account', { options: prof.clients.map(c => [c.id, c.company]) }]] : [];
