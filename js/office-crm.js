@@ -5,6 +5,7 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
+import { avatarHtml, snapshotUrl, siteUrl, uploadAvatar, pickImage } from '/js/office-avatars.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -176,7 +177,7 @@ function filtered(profiles) {
 function rowHtml(p, h) {
  const sub = uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
  const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
- return '<li><button type="button" class="crm-row" data-crm-open="' + h(p.key) + '">' +
+ return '<li><button type="button" class="crm-row" data-crm-open="' + h(p.key) + '">' + avatarHtml({ name: p.name, image: p.clients.find(c => c.logo_url)?.logo_url, website: p.websites[0], size: 40, h }) +
   '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
   '<span class="crm-row-side">' + statusBadge(p.status, h) + '<span class="crm-pills">' + p.pills.map(x => pillHtml(x, h)).join('') + '</span>' +
   '<small class="muted">' + (p.settings?.owner ? 'Owner: ' + h(p.settings.owner) + ' · ' : '') + (p.last ? 'Last activity ' + h(day(p.last)) : '') + '</small></span></button></li>';
@@ -290,7 +291,9 @@ function profilePage(p, model, rows, h, ctx = {}) {
 
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
-  '<div class="crm-profile-head card"><div><h2>' + h(p.name) + '</h2><p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
+  '<div class="crm-profile-head card"><div><div class="crm-id">' + avatarHtml({ name: p.name, image: p.clients.find(c => c.logo_url)?.logo_url, website: p.websites[0], size: 64, h }) + '<h2>' + h(p.name) + '</h2></div>' +
+  (p.clients.length ? '<div class="crm-actions" style="margin:4px 0 10px"><button type="button" class="btn alt small" data-crm-logo="' + h(p.clients[0].id) + '">' + (p.clients[0].logo_url ? 'Change logo' : 'Upload logo') + '</button>' + (p.clients[0].logo_url ? '<button type="button" class="btn alt small" data-crm-logo-clear="' + h(p.clients[0].id) + '">Use website icon</button>' : '') + '</div>' : '') +
+  (p.websites[0] ? '<a class="crm-snapshot" href="' + h(siteUrl(p.websites[0])) + '" target="_blank" rel="noopener noreferrer" title="Open their current website"><img src="' + h(snapshotUrl(p.websites[0])) + '" alt="Snapshot of ' + h(p.websites[0]) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>' : '') + '<p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
   '<div class="crm-pills">' + statusBadge(p.status, h) + p.pills.map(x => pillHtml(x, h)).join('') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
@@ -373,6 +376,13 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   formDialog({ title: 'Edit prospect details', h, fields: [['business_name', 'Business name', { required: true, value: x.business_name }], ['contact_name', 'Contact name', { value: x.contact_name }], ['contact_role', 'Contact role', { value: x.contact_role }], ['phone', 'Phone', { max: 40, value: x.phone }], ['website', 'Website', { max: 300, value: x.website }], ['city', 'Town', { max: 120, value: x.city }], ['category', 'Category', { max: 120, value: x.category }], ['status', 'Status', { options: PROSPECT_STATUSES, value: x.status || 'new' }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
    onSubmit: async v => { if (!v.business_name) return false; if (!(await save('ag_prospects', x.id, { ...v, status: v.status || 'new', updated_at: new Date().toISOString() }, 'Could not save'))) return false; notify('Prospect details saved.'); await reload(); return true; } });
  });
+ root.querySelectorAll('[data-crm-logo]').forEach(b => b.onclick = async () => {
+  const file = await pickImage(); if (!file) return; b.disabled = true;
+  try { const url = await uploadAvatar(supabase, 'clients', b.dataset.crmLogo, file); if (await save('ag_clients', b.dataset.crmLogo, { logo_url: url }, 'Could not save the logo')) { notify('Logo saved.'); await reload(); } }
+  catch (e) { notify('Upload failed: ' + (e.message || e)); }
+  b.disabled = false;
+ });
+ root.querySelectorAll('[data-crm-logo-clear]').forEach(b => b.onclick = async () => { if (await save('ag_clients', b.dataset.crmLogoClear, { logo_url: null }, 'Could not update')) { notify('Now using their website icon.'); await reload(); } });
  root.querySelectorAll('[data-crm-edit-sub]').forEach(b => b.onclick = () => {
   const x = prof.subs.find(r => r.id === b.dataset.crmEditSub); if (!x) return;
   formDialog({ title: 'Edit subscriber', h, fields: [['first_name', 'First name', { value: x.first_name }], ['last_name', 'Last name', { value: x.last_name }], ['company', 'Business', { value: x.company }], ['email', 'Email', { type: 'email', required: true, max: 320, value: x.email }], ['town', 'Town', { max: 120, value: x.town }], ['trade', 'Trade', { value: x.trade }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
