@@ -60,3 +60,10 @@ create policy "Office staff update inquiries" on public.inquiries for update to 
  using ((select private.ag_is_staff())) with check ((select private.ag_is_staff()));
 create policy "Office staff delete inquiries" on public.inquiries for delete to authenticated
  using ((select private.ag_is_staff()));
+
+-- Client's current website (most clients arrive with an existing site). Also used by the CRM
+-- to match a client account with AI Checks and prospects for the same site.
+alter table public.ag_clients add column if not exists website text;
+do $$ begin
+ alter table public.ag_clients add constraint ag_clients_website_check check (website is null or char_length(website) <= 300);
+exception when duplicate_object then null; end $$;

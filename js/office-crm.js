@@ -10,7 +10,7 @@ const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
 // Record sources, in order of which record "leads" a profile.
 const SOURCES = [
- { table: 'ag_clients', label: 'Client account', tab: 'clients', fields: r => ({ name: r.company, email: r.contact_email, person: r.contact_name, phone: r.phone }) },
+ { table: 'ag_clients', label: 'Client account', tab: 'clients', fields: r => ({ name: r.company, email: r.contact_email, person: r.contact_name, phone: r.phone, website: r.website }) },
  { table: 'ag_prospects', label: 'Prospect list', tab: 'prospects', fields: r => ({ name: r.business_name, person: r.contact_name, phone: r.phone, website: r.website, city: r.city }) },
  { table: 'inquiries', label: 'Website inquiry', tab: null, fields: r => ({ name: r.company, email: r.email, person: [r.first_name, r.last_name].filter(Boolean).join(' ') }) },
  { table: 'ai_visibility_scans', label: 'AI Check', tab: 'aichecks', fields: r => ({ name: r.business_name, email: r.email, person: r.first_name, phone: r.phone, website: r.website, city: [r.city, r.state].filter(Boolean).join(', ') }) },
@@ -226,7 +226,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const s = p.settings || {};
  const contact = '<dl class="crm-facts">' +
   [['Business', p.names.join(' / ')], ['People', p.people.join(', ')], ['Email', p.emails.join(', ')], ['Phone', p.phones.join(', ')], ['Website', p.websites.join(', ')], ['Area', p.cities.join(' / ')]]
-   .filter(x => x[1]).map(([k, v]) => '<div><dt>' + h(k) + '</dt><dd>' + h(v) + '</dd></div>').join('') + '</dl>';
+   .filter(x => x[1]).map(([k, v]) => '<div><dt>' + h(k) + '</dt><dd>' + (k === 'Website' ? p.websites.map(w => '<a href="' + h(/^https?:\/\//i.test(w) ? w : 'https://' + w) + '" target="_blank" rel="noopener noreferrer">' + h(w) + '</a>').join(', ') : h(v)) + '</dd></div>').join('') + '</dl>';
  const owners = uniq([...(rows.ag_team_members || []).filter(m => m.active).map(m => m.email), ...model.profiles.map(x => x.settings?.owner)]);
  const plan = '<form class="crm-plan" data-crm-plan>' +
   '<label class="form-field">Status<select name="status_override"><option value="">Automatic (' + h(STATUS[p.autoStatus]) + ')</option>' + Object.entries(STATUS).map(([v, l]) => '<option value="' + v + '"' + (s.status_override === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
@@ -351,7 +351,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (!prof) {
   root.querySelector('[data-crm-new]')?.addEventListener('click', () => newProspectDialog({ supabase, notify, reload, h }));
   root.querySelector('[data-crm-new-client]')?.addEventListener('click', () => formDialog({ title: 'Add a client', note: 'This adds a client account in The Office. It does not invite anyone or send anything.', submit: 'Add client', h,
-   fields: [['company', 'Business name', { required: true }], ['contact_name', 'Contact name'], ['contact_email', 'Contact email', { type: 'email' }], ['phone', 'Phone', { max: 40 }], ['status', 'Status', { options: CLIENT_STATUSES, value: 'active' }]],
+   fields: [['company', 'Business name', { required: true }], ['contact_name', 'Contact name'], ['contact_email', 'Contact email', { type: 'email' }], ['phone', 'Phone', { max: 40 }], ['website', 'Current website', { max: 300 }], ['status', 'Status', { options: CLIENT_STATUSES, value: 'active' }]],
    onSubmit: async v => { const res = await supabase.from('ag_clients').insert(v).select().single(); if (res.error || !res.data) { notify(res.error?.message || 'Could not add the client.'); return false; } state.open = 'ag_clients:' + res.data.id; await reload(); return true; } }));
   return;
  }
@@ -365,7 +365,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  const save = async (table, id, patch, label) => { const res = await supabase.from(table).update(patch).eq('id', id); if (res.error) { notify(label + ': ' + res.error.message); return false; } return true; };
  root.querySelectorAll('[data-crm-edit-client]').forEach(b => b.onclick = () => {
   const c = prof.clients.find(x => x.id === b.dataset.crmEditClient); if (!c) return;
-  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
+  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['website', 'Current website', { max: 300, value: c.website }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
    onSubmit: async v => { if (!(await save('ag_clients', c.id, v, 'Could not save'))) return false; notify('Client details saved.'); await reload(); return true; } });
  });
  root.querySelectorAll('[data-crm-edit-prospect]').forEach(b => b.onclick = () => {
@@ -503,7 +503,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
   el.querySelector('form').onsubmit = async e => {
    e.preventDefault(); const b = e.target.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(e.target)); b.disabled = true;
-   const res = await supabase.from('ag_clients').insert({ company: String(v.company).trim(), contact_name: String(v.contact_name || '').trim() || null, contact_email: String(v.contact_email || '').trim() || null, phone: String(v.phone || '').trim() || null, status: 'active' }).select().single();
+   const res = await supabase.from('ag_clients').insert({ company: String(v.company).trim(), contact_name: String(v.contact_name || '').trim() || null, contact_email: String(v.contact_email || '').trim() || null, phone: String(v.phone || '').trim() || null, website: prof.websites[0] || null, status: 'active' }).select().single();
    if (res.error || !res.data) { notify(res.error?.message || 'Could not add the client.'); b.disabled = false; return; }
    const newKey = 'ag_clients:' + res.data.id;
    await supabase.from(LINKS).upsert({ record_key: newKey, target_key: prof.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true });
