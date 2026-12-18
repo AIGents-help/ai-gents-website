@@ -1,3 +1,4 @@
+import { avatarHtml, uploadAvatar, pickImage } from '/js/office-avatars.js';
 // Owner-controlled, scoped team access. Service endpoint authorizes all mutations.
 // Effective access of a team member to a project: a direct project grant or a grant on the project's client account.
 // Mirrors private.ag_team_can_project; database RLS stays authoritative.
@@ -12,7 +13,7 @@ export function teamProjectMembers(rows,projectId){
  const ids=new Set((rows.ag_team_members||[]).filter(m=>m.active).map(m=>m.user_id));
  return [...new Set([...(rows.ag_team_assignments||[]).map(a=>a.user_id),...(rows.ag_team_client_assignments||[]).map(a=>a.user_id)])].filter(id=>ids.has(id)&&teamProjectAccess(rows,id,projectId));
 }
-export function teamPage({rows,escape,owner}){
+export function teamPage({rows,escape,owner,me=null}){
  const h=escape,people=rows.ag_team_members||[],assignments=rows.ag_team_assignments||[],projects=rows.ag_projects||[],clients=rows.ag_clients||[],accounts=rows.ag_team_client_assignments||[];
  const clientName=id=>clients.find(c=>c.id===id)?.company||'Client account';
  if(!owner)return '<section class="card"><h2>Access restricted</h2><p>Only the Office owner can grant or revoke roles.</p></section>';
@@ -20,11 +21,11 @@ export function teamPage({rows,escape,owner}){
  return '<div class="section-head"><div><h2>Team & Access</h2><p>Delegate client work without granting access to every business or project.</p></div></div>'+
  '<section class="card" style="margin-bottom:18px"><h3>Invite an employee or contractor</h3><p class="tiny muted">An email invitation is sent only when you submit this form. Assign a whole client account to cover every project for that client, including ones you create later, or limit access to one project.</p>'+
  '<form id="team-invite-form"><div class="two"><label class="form-field">Email<input type="email" name="email" autocomplete="off" maxlength="254" required placeholder="person@company.com"></label><label class="form-field">Role<select name="role"><option value="employee">Employee</option><option value="contractor">Contractor</option></select></label><label class="form-field">Assign to<select name="scope" required><option value="">Choose client account or project</option>'+opts+'</select></label><label class="form-field">Access<select name="access_level"><option value="read">Read only</option><option value="write">Read & respond</option></select></label></div><button class="btn" type="submit">Send invitation / assign access</button></form></section>'+
- '<section class="card"><div class="section-head"><div><h3>Team members</h3><p class="tiny muted">Client account assignments cover every project for that client. Disabling a member immediately blocks all their access.</p></div></div>'+
+ '<section class="card" style="margin-bottom:18px"><div class="team-id">'+avatarHtml({name:me?.email||'You',image:(rows.ag_people_photos||[]).find(x=>x.user_id===me?.id)?.photo_url,size:56,h,photo:true})+'<div><h3 style="margin:0">Your photo</h3><p class="tiny muted" style="margin:0">Shown next to your name around The Office. <button type="button" class="link" data-team-photo="'+h(me?.id||'')+'">Upload photo</button></p></div></div></section>'+'<section class="card"><div class="section-head"><div><h3>Team members</h3><p class="tiny muted">Client account assignments cover every project for that client. Disabling a member immediately blocks all their access.</p></div></div>'+
  (people.length?people.map(m=>{
  const granted=assignments.filter(a=>a.user_id===m.user_id),owned=accounts.filter(a=>a.user_id===m.user_id);
  const level=(a,attr)=>'<select aria-label="Access level" '+attr+'><option value="read" '+(a.access_level==='read'?'selected':'')+'>Read only</option><option value="write" '+(a.access_level==='write'?'selected':'')+'>Read & respond</option><option value="remove">Remove assignment</option></select>';
- return '<article class="team-member"><div class="section-head"><div><strong>'+h(m.email)+'</strong><p class="tiny">'+h(m.role)+' · '+(m.active?'Active':'Disabled')+'</p></div><button class="btn alt small" type="button" data-team-toggle="'+h(m.user_id)+'" data-active="'+String(!!m.active)+'">'+(m.active?'Disable access':'Restore access')+'</button></div>'+
+ const photo=(rows.ag_people_photos||[]).find(x=>x.user_id===m.user_id)?.photo_url;return '<article class="team-member"><div class="section-head"><div class="team-id">'+avatarHtml({name:m.email,image:photo,size:48,h,photo:true})+'<div><strong>'+h(m.email)+'</strong><p class="tiny">'+h(m.role)+' · '+(m.active?'Active':'Disabled')+' · <button type="button" class="link" data-team-photo="'+h(m.user_id)+'">'+(photo?'Change photo':'Add photo')+'</button></p></div></div><button class="btn alt small" type="button" data-team-toggle="'+h(m.user_id)+'" data-active="'+String(!!m.active)+'">'+(m.active?'Disable access':'Restore access')+'</button></div>'+
  '<p class="eyebrow" style="margin-top:10px">Client accounts</p>'+
  (owned.length?owned.map(a=>{const n=projects.filter(p=>p.client_id===a.client_id).length;return '<div class="item"><div><strong>'+h(clientName(a.client_id))+'</strong><small>Whole account · '+n+' project'+(n===1?'':'s')+' today, new ones included</small></div>'+level(a,'data-team-client="'+h(a.client_id)+'" data-team-user="'+h(m.user_id)+'"')+'</div>';}).join(''):'<p class="tiny muted">No client accounts assigned.</p>')+
  '<form class="team-add-project" data-team-add-client="'+h(m.user_id)+'"><label class="form-field">Assign a client account<select name="client_id" required><option value="">Select client account</option>'+clients.filter(c=>!owned.some(a=>a.client_id===c.id)).map(c=>'<option value="'+h(c.id)+'">'+h(c.company)+'</option>').join('')+'</select></label><label class="form-field">Access<select name="access_level"><option value="read">Read only</option><option value="write">Read & respond</option></select></label><button class="btn alt small" type="submit">Assign account</button></form>'+
@@ -36,6 +37,7 @@ export function teamPage({rows,escape,owner}){
 }
 export function teamWire({root,supabase,reload,notify,owner}){
  if(!owner)return;
+ root.querySelectorAll('[data-team-photo]').forEach(b=>b.onclick=async()=>{const id=b.dataset.teamPhoto;if(!id)return;const file=await pickImage();if(!file)return;b.disabled=true;try{const url=await uploadAvatar(supabase,'team',id,file);const {error}=await supabase.from('ag_people_photos').upsert({user_id:id,photo_url:url,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;notify('Photo saved.');await reload();}catch(e){notify('Upload failed: '+(e.message||e));}b.disabled=false;});
  const endpoint=async data=>{
   const {data:result,error}=await supabase.functions.invoke('ag-manage-access',{body:data});
   if(error||result?.error)throw new Error(result?.error||'Account-management request failed');
