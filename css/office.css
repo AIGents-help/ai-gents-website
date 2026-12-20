@@ -585,3 +585,13 @@ form[data-proposal-decision] .btn{white-space:normal}
 /* CRM value & billing sheet and price list */
 .crm-value-amounts{display:inline-block;text-align:right;font-size:.85em;line-height:1.35;vertical-align:middle;margin-right:6px}
 .crm-prices-card{max-height:85vh;overflow:auto;max-width:720px}
+/* Service menu and the Services & billing checklist */
+.svc-group h3{margin:0 0 8px}
+.svc-row.svc-off{opacity:.6}
+.svc-price{white-space:nowrap;margin-right:6px}
+.svc-switch{display:inline-flex;gap:6px;align-items:center;font-size:.9em;cursor:pointer}
+.svc-check-group{margin:8px 0;border:1px solid rgba(127,127,127,.25);border-radius:8px;padding:6px 10px}
+.svc-check-group>summary{cursor:pointer;font-weight:600}
+.svc-check{display:block}
+.svc-check label{cursor:pointer}
+.svc-line{font-size:.88em;margin:4px 0 2px 26px;opacity:.9}

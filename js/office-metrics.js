@@ -1,6 +1,6 @@
 // AI Gents business metrics for staff (owners, admins and managers). Every figure is counted
 // from records already in The Office; nothing is estimated. Sections with no records say so.
-import { buildProfiles } from '/js/office-crm.js';
+import { buildProfiles, valueTotals } from '/js/office-crm.js';
 
 const DAY = 86400000;
 const cash = (cents, cur = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'usd', maximumFractionDigits: 0 }).format((Number(cents) || 0) / 100);
@@ -23,6 +23,21 @@ export function businessMetrics(rows, staffEmail) {
  const internal = new Set(model.profiles.filter(p => ['internal', 'brand'].includes(p.status)).flatMap(p => p.records.map(r => r.key)));
  const real = (table, list) => (list || []).filter(r => !internal.has(table + ':' + r.id));
  return { model, internal, real };
+}
+
+// Service value across client sheets (Services & billing on each profile): full value of what
+// clients have, what is charged, and what is given away on trials. Planning amounts, not money in.
+function serviceValueBlock(model, rows, h) {
+ const menuById = new Map((rows.ag_billable_items || []).map(s => [s.id, s]));
+ const per = model.profiles.filter(p => !['internal', 'brand'].includes(p.status) && (p.valueItems || []).length)
+  .map(p => ({ p, t: valueTotals(p.valueItems, menuById) })).sort((a, b) => b.t.firstYearValue - a.t.firstYearValue);
+ if (!per.length) return block('service-value', 'Service value', 'no sheets yet', '<p class="tiny muted">No client has services ticked on their Services & billing sheet yet.</p>', h);
+ const tot = per.reduce((a, { t }) => { for (const k of ['valueOnce', 'valueMonthly', 'chargedOnce', 'chargedMonthly', 'giftOnce', 'giftMonthly', 'firstYearValue', 'firstYearCharged', 'firstYearGift']) a[k] = (a[k] || 0) + t[k]; return a; }, {});
+ const both = (o, m) => [o || !m ? cash(o) : '', m ? cash(m) + '/mo' : ''].filter(Boolean).join(' + ');
+ const body = tiles([['Full value', both(tot.valueOnce, tot.valueMonthly)], ['Charging', both(tot.chargedOnce, tot.chargedMonthly)], ['Giving away', both(tot.giftOnce, tot.giftMonthly)], ['First-year value', cash(tot.firstYearValue)], ['First-year charged', cash(tot.firstYearCharged)], ['First-year given away', cash(tot.firstYearGift)]], h) +
+  table(['Client', 'First-year value', 'Charged', 'Given away'], per.map(({ p, t }) => [p.name, cash(t.firstYearValue), cash(t.firstYearCharged), cash(t.firstYearGift)]), h) +
+  '<p class="tiny muted">From each client\u2019s Services & billing sheet. These are planned amounts, not money collected.</p>';
+ return block('service-value', 'Service value', cash(tot.firstYearGift) + ' given away (first year)', body, h);
 }
 
 export function metricsPage({ rows, escape, staffEmail }) {
@@ -80,6 +95,7 @@ export function metricsPage({ rows, escape, staffEmail }) {
 
  return '<div class="metrics">' + '<div class="section-head"><div><h2>Business metrics</h2><p>AI Gents totals counted from the records in The Office. Open a section for the details.</p></div></div>' +
   block('glance', 'At a glance', 'totals', glance, h, true) +
+  serviceValueBlock(model, rows, h) +
   block('revenue', 'Revenue & billing', cash(sum(paid) + scanRevenue, cur) + ' collected', revenue, h) +
   block('pipeline', 'Sales pipeline', (byStatus.prospect || 0) + ' prospects', pipeline, h) +
   block('leads', 'Lead generation', scans.length + subs.length + inquiries.length + ' leads', leads, h) +

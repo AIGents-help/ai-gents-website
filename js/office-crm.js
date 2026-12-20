@@ -4,8 +4,7 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
-import { CATALOG } from '/js/office-components.js';
-import { BASE_PRICING } from '/js/office-component-pricing.js';
+import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -21,32 +20,34 @@ const SOURCE = Object.fromEntries(SOURCES.map((s, i) => [s.table, { ...s, rank: 
 
 const STATUS = { active: 'Active', prospect: 'Prospect', past: 'Past client', brand: 'Our brand', internal: 'Team & internal' };
 const DOCS = 'ag_crm_documents', VALUE = 'ag_crm_value_items';
-const PRICES = 'ag_billable_items';
-const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
-// What a value sheet can draw from: your own price list (services and products, editable in
-// The Office) first, then the Office component catalog with AI Gents' internal starting prices.
-// A null price means none is set yet.
-export function priceList(rows = {}) {
- const mine = (rows[PRICES] || []).filter(i => i.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name)));
- const own = kind => mine.filter(i => i.kind === kind).map(i => ({ key: 'item:' + i.id, id: i.id, label: i.name, once: i.billing === 'monthly' ? null : i.price_cents ?? null, monthly: i.billing === 'monthly' ? i.price_cents ?? null : null, monthlyOnly: i.billing === 'monthly', cost: i.cost_cents ?? null, note: [i.fulfilled_by !== 'ai_gents' && 'via ' + (FULFIL.find(f => f[0] === i.fulfilled_by)?.[1] || i.fulfilled_by) + (i.supplier ? ' (' + i.supplier + ')' : '')].filter(Boolean).join('') }));
- const out = [{ group: 'Your services', items: own('service') }, { group: 'Products & outside items', items: own('product') }].filter(g => g.items.length);
- for (const g of CATALOG) out.push({ group: 'Build components, Office starting estimates · ' + g.group, items: g.items.map(([key, label]) => { const p = BASE_PRICING[key]; return { key, label, once: p ? p[0] * 100 : null, monthly: p && p[1] ? p[1] * 100 : null, cost: null, note: '' }; }) });
- return out;
+// Each value-sheet line either follows a service on the AI Gents service menu (billable_item_id,
+// with the menu's price unless value_override is set for this client) or stands alone (custom or
+// an older build component, priced by value_cents). charged_cents null = charging the full value.
+export function lineValue(i, menuById) {
+ if (i.billable_item_id && !i.value_override) {
+  const s = menuById.get(i.billable_item_id);
+  if (!s) return i.value_cents ?? null;
+  const v = i.billing === 'monthly' ? s.monthly_cents : s.price_cents;
+  return v === undefined ? null : v;
+ }
+ return i.value_cents ?? null;
 }
-// Totals for a list of value-sheet rows. Prices are per unit; quantity multiplies both.
-export function valueTotals(items) {
+export const lineCharged = (i, menuById) => i.charged_cents === null || i.charged_cents === undefined ? lineValue(i, menuById) : Number(i.charged_cents);
+export function valueTotals(items, menuById = new Map()) {
  const t = { valueOnce: 0, valueMonthly: 0, chargedOnce: 0, chargedMonthly: 0, costOnce: 0, costMonthly: 0, unpriced: 0 };
  for (const i of items) {
-  const q = Number(i.quantity) || 1, m = i.billing === 'monthly';
-  if (i.value_cents === null || i.value_cents === undefined) t.unpriced++;
-  else t[m ? 'valueMonthly' : 'valueOnce'] += Number(i.value_cents) * q;
-  t[m ? 'chargedMonthly' : 'chargedOnce'] += (Number(i.charged_cents) || 0) * q;
+  const q = Number(i.quantity) || 1, m = i.billing === 'monthly', v = lineValue(i, menuById), c = lineCharged(i, menuById);
+  if (v === null || v === undefined) t.unpriced++;
+  else t[m ? 'valueMonthly' : 'valueOnce'] += Number(v) * q;
+  if (c !== null && c !== undefined) t[m ? 'chargedMonthly' : 'chargedOnce'] += Number(c) * q;
   if (i.cost_cents !== null && i.cost_cents !== undefined) t[m ? 'costMonthly' : 'costOnce'] += Number(i.cost_cents) * q;
  }
  t.giftOnce = Math.max(0, t.valueOnce - t.chargedOnce); t.giftMonthly = Math.max(0, t.valueMonthly - t.chargedMonthly);
  t.firstYearValue = t.valueOnce + 12 * t.valueMonthly; t.firstYearGift = t.giftOnce + 12 * t.giftMonthly;
+ t.firstYearCharged = t.chargedOnce + 12 * t.chargedMonthly;
  return t;
 }
+
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const STOP = new Set(['llc', 'inc', 'co', 'corp', 'corporation', 'company', 'ltd', 'the', 'office', 'offices', 'pllc', 'pc', 'llp', 'and']);
 const GENERIC_DOMAINS = new Set(['facebook.com', 'instagram.com', 'google.com', 'goo.gl', 'g.page', 'business.site', 'sites.google.com', 'linktr.ee', 'yelp.com', 'linkedin.com', 'x.com', 'twitter.com', 'tiktok.com', 'youtube.com', 'wixsite.com', 'godaddysites.com', 'square.site']);
@@ -255,7 +256,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
  const pick = (attr, label, any, list, cur) => '<select ' + attr + ' aria-label="' + label + '"><option value="">' + any + '</option>' + list.map(o => '<option' + (cur === o ? ' selected' : '') + '>' + h(o) + '</option>').join('') + '</select>';
  return '<div class="crm">' +
   '<div class="section-head"><div><h2>CRM</h2><p>Every client and prospect in one list. Open a profile to see everything about them.</p></div>' +
-  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn alt small" data-crm-prices>Price list</button><button type="button" class="btn alt small" data-crm-new-client>+ Add client</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn alt small" data-view="services">Service menu</button><button type="button" class="btn alt small" data-crm-new-client>+ Add client</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
   (state.showMatches ? '<section class="card crm-match-card"><h3>Possible duplicates</h3><p class="tiny muted">These look like the same business but I wasn\'t sure, so they stay apart until you decide. Nothing is deleted either way.</p>' + matchesPanel(model, h) + '</section>' : '') +
   '<div class="crm-tabs" role="tablist">' + tabs.map(([id, label]) => '<button type="button" role="tab" aria-selected="' + (state.filter === id) + '" class="' + (state.filter === id ? 'active' : '') + '" data-crm-filter="' + id + '">' + h(label) + ' <span>' + count(id) + '</span></button>').join('') + '</div>' +
   '<div class="crm-toolbar"><input type="search" placeholder="Search name, email, phone, notes…" value="' + h(state.q) + '" data-crm-search aria-label="Search the CRM">' +
@@ -311,7 +312,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
  out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
  out.push(docsSection);
- out.push(valueSection(p, h));
+ out.push(valueSection(p, rows, h));
 
  if (p.clients.length) {
   out.push(section('checklist', 'Checklist & sign-off', p.checklist.length ? p.checklist.filter(i => i.done_at).length + '/' + p.checklist.length + ' done' : 'empty',
@@ -373,60 +374,47 @@ function profilePage(p, model, rows, h, ctx = {}) {
   out.join('') + '</div>';
 }
 
-// The value & billing sheet: every service with its full price and what is charged, so a
-// free or trial client shows what is being given away and can be switched to paying.
-function valueSection(p, h) {
- const items = p.valueItems || [], t = valueTotals(items);
+// Services & billing: the AI Gents service menu as a checklist on this profile. Ticking a service
+// adds it at the menu price (overridable for this client); the totals show full value, what is
+// charged and what is given away. Amounts only: nothing here sends, charges or invoices anyone.
+function valueSection(p, rows, h) {
+ const menu = menuItems(rows), menuById = new Map(menu.map(s => [s.id, s]));
+ const items = p.valueItems || [], t = valueTotals(items, menuById);
  const money = c => cash(c), per = (once, mo) => [once || !mo ? money(once) : '', mo ? money(mo) + '/mo' : ''].filter(Boolean).join(' + ');
  const figures = '<div class="crm-figures">' + [
   ['Full value', per(t.valueOnce, t.valueMonthly)], ['Charging', per(t.chargedOnce, t.chargedMonthly)],
-  ['Giving away', per(t.giftOnce, t.giftMonthly)], ['First-year value', money(t.firstYearValue)], ['First-year given away', money(t.firstYearGift)],
+  ['Giving away', per(t.giftOnce, t.giftMonthly)], ['First-year value', money(t.firstYearValue)], ['First-year charged', money(t.firstYearCharged)],
   ...(t.costOnce || t.costMonthly ? [['Our cost (vendors, materials)', per(t.costOnce, t.costMonthly)]] : [])
  ].map(([k, v]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong></div>').join('') + '</div>';
- const lines = items.length ? '<ul class="crm-lines">' + items.map(i => {
-  const q = Number(i.quantity) || 1, m = i.billing === 'monthly', unit = m ? '/mo' : '';
-  const val = i.value_cents === null || i.value_cents === undefined ? 'No price set' : money(i.value_cents * q) + unit;
-  const chg = money((Number(i.charged_cents) || 0) * q) + unit;
-  const est = i.catalog_key && !i.billable_item_id && i.value_cents !== null && i.value_cents !== undefined;
-  return line(h(i.label) + (q > 1 ? ' × ' + h(q) : ''), (m ? 'Monthly' : 'One-time') + (est ? ' · <em>estimate from the Office starting prices, not a price you set</em>' : '') + (i.notes ? ' · ' + h(i.notes) : ''),
-   '<span class="crm-value-amounts">Value ' + h(val) + '<br>Charging ' + h(chg) + (i.cost_cents !== null && i.cost_cents !== undefined ? '<br>Our cost ' + h(money(i.cost_cents * q) + unit) : '') + '</span> <button type="button" class="link" data-crm-value-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-crm-value-remove="' + h(i.id) + '">Remove</button>');
- }).join('') + '</ul>' : '<p class="tiny muted">Nothing listed yet. Add each service you provide, with its full price, even when you charge nothing for it.</p>';
- const count = items.length ? money(t.firstYearValue) + ' first-year value' + (t.unpriced ? ' · ' + t.unpriced + ' unpriced' : '') : 'empty';
- return section('value', 'Value & billing sheet', count, figures + lines +
-  (t.unpriced ? '<p class="tiny muted">' + h(t.unpriced) + ' item' + (t.unpriced > 1 ? 's have' : ' has') + ' no price set yet and ' + (t.unpriced > 1 ? 'are' : 'is') + ' left out of the totals.</p>' : '') +
-  '<div class="crm-actions"><button type="button" class="btn small" data-crm-value-add>+ Add from price list</button><button type="button" class="btn alt small" data-crm-value-custom>+ Add custom item</button><button type="button" class="btn alt small" data-crm-prices>Edit price list</button>' +
-  (items.some(i => i.value_cents !== null && i.value_cents !== undefined && Number(i.charged_cents) !== Number(i.value_cents)) ? '<button type="button" class="btn alt small" data-crm-value-full>Charge full price on everything</button>' : '') +
-  (items.some(i => Number(i.charged_cents) > 0) ? '<button type="button" class="btn alt small" data-crm-value-zero>Set all charges to $0</button>' : '') + '</div>' +
-  (items.some(i => i.catalog_key && !i.billable_item_id) ? '<p class="tiny muted">Lines marked estimate use the Office build-component starting prices. Edit any of them to your own price.</p>' : '') +
-  '<p class="tiny muted">Staff only. This sheet is for planning: it never sends, charges or invoices anyone. Invoices are still made from a project.</p>',
+ const lineHtml = i => {
+  const q = Number(i.quantity) || 1, m = i.billing === 'monthly', unit = m ? '/mo' : '', v = lineValue(i, menuById), c = lineCharged(i, menuById);
+  const custom = i.billable_item_id && i.value_override, est = !i.billable_item_id && i.catalog_key && v !== null && v !== undefined;
+  const charge = i.charged_cents === null || i.charged_cents === undefined ? 'full price' : Number(i.charged_cents) === 0 ? 'free' : money(c * q) + unit;
+  return '<div class="svc-line"><span>' + (m ? 'Monthly' : 'One-time') + (q > 1 ? ' × ' + h(q) : '') + ' · value ' + h(v === null || v === undefined ? 'no price set' : money(v * q) + unit) + (custom ? ' <em>(price for this client)</em>' : est ? ' <em>(estimate)</em>' : '') + ' · charging ' + h(charge) +
+   (i.cost_cents !== null && i.cost_cents !== undefined ? ' · our cost ' + h(money(i.cost_cents * q) + unit) : '') + (i.notes ? ' · ' + h(i.notes) : '') + '</span> <button type="button" class="link" data-crm-value-edit="' + h(i.id) + '">Edit</button></div>';
+ };
+ const byItem = new Map(); for (const i of items) if (i.billable_item_id) (byItem.get(i.billable_item_id) || byItem.set(i.billable_item_id, []).get(i.billable_item_id)).push(i);
+ const shownMenu = menu.filter(s => s.active !== false || byItem.has(s.id));
+ const groups = menuGroups(shownMenu).map(([g, list]) => {
+  const ticked = list.filter(s => byItem.has(s.id)).length;
+  return '<details class="svc-check-group"' + (ticked ? ' open' : '') + '><summary>' + h(g) + ' <span class="crm-count">' + (ticked ? ticked + ' of ' : '') + list.length + '</span></summary><ul class="crm-lines">' + list.map(s =>
+   '<li class="svc-check' + (byItem.has(s.id) ? ' on' : '') + '"><label><input type="checkbox" data-crm-svc="' + h(s.id) + '"' + (byItem.has(s.id) ? ' checked' : '') + '> <strong>' + h(s.name) + '</strong></label> <small class="muted">' + h(priceText(s)) + (s.active === false ? ' · off in the service menu' : '') + '</small>' +
+   (byItem.has(s.id) ? byItem.get(s.id).map(lineHtml).join('') : '') + '</li>').join('') + '</ul></details>';
+ }).join('');
+ const others = items.filter(i => !i.billable_item_id || !menuById.has(i.billable_item_id));
+ const otherHtml = others.length ? '<p class="eyebrow" style="margin-top:14px">Other items</p><ul class="crm-lines">' + others.map(i => '<li class="svc-check on"><strong>' + h(i.label) + '</strong>' + lineHtml(i) + '</li>').join('') + '</ul>' : '';
+ const count = items.length ? money(t.firstYearValue) + ' first-year value · ' + money(t.firstYearCharged) + ' charged' : 'nothing ticked yet';
+ return section('value', 'Services & billing', count, figures +
+  (t.unpriced ? '<p class="tiny muted">' + h(t.unpriced) + ' line' + (t.unpriced > 1 ? 's have' : ' has') + ' no price yet and ' + (t.unpriced > 1 ? 'are' : 'is') + ' left out of the totals.</p>' : '') +
+  (menu.length ? groups : '<p class="tiny muted">The service menu is empty. Add services there first.</p>') + otherHtml +
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-value-custom>+ Add custom item</button>' +
+  (items.some(i => i.charged_cents !== null && i.charged_cents !== undefined) ? '<button type="button" class="btn alt small" data-crm-value-full>Charge full price on everything</button>' : '') +
+  (items.some(i => i.charged_cents === null || i.charged_cents === undefined || Number(i.charged_cents) > 0) ? '<button type="button" class="btn alt small" data-crm-value-zero>Make everything free (trial)</button>' : '') +
+  '<button type="button" class="btn alt small" data-view="services">Edit service menu</button></div>' +
+  '<p class="tiny muted">Staff only. Tick a service to add it at the menu price, then use Edit to change the price, quantity or charge for this client. This sheet is for planning: it never sends, charges or invoices anyone.</p>',
   { open: items.length > 0 }, h);
 }
-const toCents = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return String(v ?? '').trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100); };
-const dollars = c => c === null || c === undefined ? '' : (Number(c) / 100).toFixed(2).replace(/\.00$/, '');
 
-// The price list editor. Removing an item only hides it, so sheets that used it keep their lines.
-function priceListDialog({ rows, supabase, notify, reload, h, run }) {
- const items = (rows[PRICES] || []).filter(i => i.active !== false).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.name).localeCompare(String(b.name)));
- const amt = (c, mo) => c === null || c === undefined ? 'not set' : cash(c) + (mo ? '/mo' : '');
- const el = document.createElement('div'); el.className = 'dialog';
- el.innerHTML = '<div class="dialog-card crm-prices-card" role="dialog" aria-modal="true"><h2>Price list</h2><p class="tiny muted">Your services and products, including outside items like QR codes or yard signs. Value sheets draw from this list. Staff only.</p>' +
-  (items.length ? '<ul class="crm-lines">' + items.map(i => line(h(i.name), h(i.kind === 'product' ? 'Product' : 'Service') + ' · ' + (i.billing === 'monthly' ? 'monthly' : 'one-time') + ' · by ' + h(FULFIL.find(f => f[0] === i.fulfilled_by)?.[1] || i.fulfilled_by) + (i.supplier ? ' (' + h(i.supplier) + ')' : '') + (i.notes ? ' · ' + h(i.notes) : ''),
-   '<span class="crm-value-amounts">Price ' + h(amt(i.price_cents, i.billing === 'monthly')) + '<br>Our cost ' + h(amt(i.cost_cents, i.billing === 'monthly')) + '</span> <button type="button" class="link" data-price-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-price-hide="' + h(i.id) + '">Remove</button>')).join('') + '</ul>' : '<p class="tiny muted">Nothing on the list yet.</p>') +
-  '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Close</button><button type="button" class="btn" data-price-add>+ Add item</button></div></div>';
- document.body.appendChild(el);
- const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
- const fields = (i = {}) => [['name', 'Name', { required: true, value: i.name }], ['kind', 'Type', { options: [['service', 'Service'], ['product', 'Product (physical or outside item)']], value: i.kind || 'service' }],
-  ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: i.billing || 'one_time' }],
-  ['price', 'Price each, in dollars (blank if not set yet)', { value: dollars(i.price_cents) }], ['cost', 'Our cost each, in dollars (blank if not known)', { value: dollars(i.cost_cents) }],
-  ['fulfilled_by', 'Who provides it', { options: FULFIL, value: i.fulfilled_by || 'ai_gents' }], ['supplier', 'Vendor or supplier (optional)', { value: i.supplier }], ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: i.notes }]];
- const row = v => ({ name: String(v.name || '').slice(0, 200), kind: v.kind === 'product' ? 'product' : 'service', billing: v.billing === 'monthly' ? 'monthly' : 'one_time', price_cents: toCents(v.price), cost_cents: toCents(v.cost), fulfilled_by: FULFIL.some(f => f[0] === v.fulfilled_by) ? v.fulfilled_by : 'ai_gents', supplier: v.supplier ? String(v.supplier).slice(0, 200) : null, notes: v.notes ? String(v.notes).slice(0, 1000) : null, updated_at: new Date().toISOString() });
- el.querySelector('[data-price-add]').onclick = () => { close(); formDialog({ title: 'Add to the price list', submit: 'Add', h, fields: fields(),
-  onSubmit: async v => { if (!v.name) return false; if (!(await run('Could not add', () => supabase.from(PRICES).insert(row(v))))) return false; notify(v.name + ' added to the price list.'); await reload(); return true; } }); };
- el.querySelectorAll('[data-price-edit]').forEach(b => b.onclick = () => { const i = items.find(x => x.id === b.dataset.priceEdit); if (!i) return; close();
-  formDialog({ title: 'Edit ' + i.name, h, fields: fields(i), onSubmit: async v => { if (!v.name) return false; if (!(await run('Could not save', () => supabase.from(PRICES).update(row(v)).eq('id', i.id)))) return false; notify('Saved.'); await reload(); return true; } }); });
- el.querySelectorAll('[data-price-hide]').forEach(b => b.onclick = async () => { const i = items.find(x => x.id === b.dataset.priceHide); if (!i || !confirm('Remove "' + i.name + '" from the price list? Sheets that already use it keep their lines.')) return;
-  b.disabled = true; if (await run('Could not remove', () => supabase.from(PRICES).update({ active: false, updated_at: new Date().toISOString() }).eq('id', i.id))) { close(); notify('Removed from the price list.'); await reload(); } else b.disabled = false; });
-}
 
 // ---------- Wiring ----------
 // One small form dialog for every add/edit in a profile. fields: [name, label, {type, value, options, required, max}]
@@ -481,8 +469,6 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   else b.disabled = false;
  });
 
- // Your price list: services and products (QR codes, yard signs...) that value sheets draw from.
- root.querySelectorAll('[data-crm-prices]').forEach(b => b.onclick = () => priceListDialog({ rows, supabase, notify, reload, h, run }));
 
  const prof = state.open && model.profileOf.get(state.open);
  if (!prof) {
@@ -532,49 +518,67 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   if (await run('Could not remove', () => supabase.from(DOCS).delete().eq('id', d.id))) { notify('Removed ' + d.file_name + '.'); await reload(); } else b.disabled = false;
  });
 
- // Value & billing sheet
- const valueFields = (i = {}) => [['label', 'Service', { required: true, value: i.label }], ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: i.billing || 'one_time' }],
-  ['quantity', 'Quantity', { type: 'number', value: String(i.quantity || 1) }], ['value', 'Full price each, in dollars (leave blank if no price yet)', { value: dollars(i.value_cents) }],
-  ['charged', 'Charging each, in dollars', { value: dollars(i.charged_cents ?? 0) }], ['cost', 'Our cost each, in dollars (optional)', { value: dollars(i.cost_cents) }], ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: i.notes }]];
- const valueRow = v => ({ label: String(v.label || '').slice(0, 200), billing: v.billing === 'monthly' ? 'monthly' : 'one_time', quantity: Math.min(999, Math.max(1, parseInt(v.quantity, 10) || 1)), value_cents: toCents(v.value), charged_cents: toCents(v.charged) ?? 0, cost_cents: toCents(v.cost), notes: v.notes ? String(v.notes).slice(0, 1000) : null, updated_at: new Date().toISOString() });
- const nextSort = () => Math.max(0, ...(prof.valueItems || []).map(i => i.sort_order || 0)) + 1;
- root.querySelector('[data-crm-value-custom]')?.addEventListener('click', () => formDialog({ title: 'Add to ' + prof.name + '\u2019s value sheet', submit: 'Add', h, fields: valueFields(),
-  onSubmit: async v => { if (!v.label) return false; if (!(await run('Could not add', () => supabase.from(VALUE).insert({ ...valueRow(v), profile_key: prof.key, sort_order: nextSort() })))) return false; notify('Added.'); await reload(); return true; } }));
- root.querySelector('[data-crm-value-add]')?.addEventListener('click', () => {
-  const list = priceList(rows), flat = list.flatMap(g => g.items);
-  const label = it => it.label + ' \u2014 ' + (it.once === null && it.monthly === null ? 'no price set' : [it.once !== null ? cash(it.once) : '', it.monthly ? cash(it.monthly) + '/mo' : ''].filter(Boolean).join(' + '));
-  const el = document.createElement('div'); el.className = 'dialog';
-  el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Add from the price list</h2><p class="tiny muted">The full price goes in as its value and the charge starts at $0. You can change either afterwards.</p><form>' +
-   '<label class="form-field">Service<select name="key" required>' + list.map(g => '<optgroup label="' + h(g.group) + '">' + g.items.map(it => '<option value="' + h(it.key) + '">' + h(label(it)) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
-   '<label class="form-field">Quantity<input name="quantity" type="number" min="1" max="999" value="1"></label>' +
-   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Add</button></div></form></div>';
-  document.body.appendChild(el);
-  const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
-  el.querySelector('form').onsubmit = async e => {
-   e.preventDefault(); const f = new FormData(e.target), it = flat.find(x => x.key === f.get('key')); if (!it) return;
-   const q = Math.min(999, Math.max(1, parseInt(f.get('quantity'), 10) || 1)), base = { profile_key: prof.key, catalog_key: it.id ? null : it.key, billable_item_id: it.id || null, quantity: q, charged_cents: 0, cost_cents: it.cost, notes: it.note || null };
-   const rowsOut = [];
-   if (!it.monthlyOnly && (it.once !== null || it.monthly === null)) rowsOut.push({ ...base, label: it.label, billing: 'one_time', value_cents: it.once, sort_order: nextSort() });
-   if (it.monthlyOnly || it.monthly) rowsOut.push({ ...base, label: it.monthlyOnly ? it.label : it.label + ' (monthly)', billing: 'monthly', value_cents: it.monthly, sort_order: nextSort() + 1 });
-   e.target.querySelector('[type=submit]').disabled = true;
-   if (await run('Could not add', () => supabase.from(VALUE).insert(rowsOut))) { close(); notify(it.label + ' added.'); await reload(); } else e.target.querySelector('[type=submit]').disabled = false;
-  };
+ // Services & billing: tick a service from the menu, edit a line's price or charge for this client.
+ const menu = menuItems(rows), menuById = new Map(menu.map(x => [x.id, x]));
+ const lines = prof.valueItems || [];
+ const nextSort = () => Math.max(0, ...lines.map(i => i.sort_order || 0)) + 1;
+ root.querySelectorAll('[data-crm-svc]').forEach(c => c.onchange = async () => {
+  const svc = menuById.get(c.dataset.crmSvc); if (!svc) return;
+  const mine = lines.filter(i => i.billable_item_id === svc.id);
+  c.disabled = true;
+  if (c.checked) {
+   const base = { profile_key: prof.key, billable_item_id: svc.id, label: svc.name, quantity: Math.max(1, Number(svc.min_quantity) || 1), value_override: false, charged_cents: null, cost_cents: svc.cost_cents ?? null, notes: null };
+   const add = [];
+   if (svc.price_cents !== null && svc.price_cents !== undefined || svc.monthly_cents === null || svc.monthly_cents === undefined) add.push({ ...base, billing: 'one_time', sort_order: nextSort() });
+   if (svc.monthly_cents !== null && svc.monthly_cents !== undefined) add.push({ ...base, billing: 'monthly', sort_order: nextSort() + 1 });
+   if (await run('Could not add ' + svc.name, () => supabase.from(VALUE).insert(add))) { notify(svc.name + ' added.'); await reload(); } else { c.checked = false; c.disabled = false; }
+  } else {
+   if (!confirm('Take ' + svc.name + ' off ' + prof.name + '\u2019s sheet?' + (mine.some(i => i.value_override || i.charged_cents !== null) ? ' The price or charge you set for this client goes with it.' : ''))) { c.checked = true; c.disabled = false; return; }
+   if (await run('Could not remove ' + svc.name, () => supabase.from(VALUE).delete().in('id', mine.map(i => i.id)))) { notify(svc.name + ' removed.'); await reload(); } else { c.checked = true; c.disabled = false; }
+  }
  });
- root.querySelectorAll('[data-crm-value-edit]').forEach(b => b.onclick = () => {
-  const i = (prof.valueItems || []).find(x => x.id === b.dataset.crmValueEdit); if (!i) return;
-  formDialog({ title: 'Edit ' + i.label, h, fields: valueFields(i), onSubmit: async v => { if (!v.label) return false; if (!(await run('Could not save', () => supabase.from(VALUE).update(valueRow(v)).eq('id', i.id)))) return false; notify('Saved.'); await reload(); return true; } });
- });
- root.querySelectorAll('[data-crm-value-remove]').forEach(b => b.onclick = async () => {
-  const i = (prof.valueItems || []).find(x => x.id === b.dataset.crmValueRemove); if (!i || !confirm('Remove "' + i.label + '" from the value sheet?')) return;
-  b.disabled = true; if (await run('Could not remove', () => supabase.from(VALUE).delete().eq('id', i.id))) { notify('Removed.'); await reload(); } else b.disabled = false;
- });
+ const editLine = i => {
+  const svc = i.billable_item_id ? menuById.get(i.billable_item_id) : null, m = i.billing === 'monthly';
+  const menuPrice = svc ? (m ? svc.monthly_cents : svc.price_cents) : null;
+  const fields = [
+   ...(svc ? [] : [['label', 'Item', { required: true, value: i.label }], ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: i.billing || 'one_time' }]]),
+   ['quantity', 'Quantity', { type: 'number', value: String(i.quantity || 1) }],
+   ['value', svc ? 'Price each for this client, in dollars (blank = menu price, ' + (menuPrice === null || menuPrice === undefined ? 'not set' : cash(menuPrice)) + ')' : 'Full price each, in dollars (blank if no price yet)', { value: svc ? (i.value_override ? dollars(i.value_cents) : '') : dollars(i.value_cents) }],
+   ['charged', 'Charging each, in dollars (blank = full price, 0 = free)', { value: i.charged_cents === null || i.charged_cents === undefined ? '' : dollars(i.charged_cents) }],
+   ['cost', 'Our cost each, in dollars (optional)', { value: dollars(i.cost_cents) }], ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: i.notes }]];
+  formDialog({ title: (svc ? svc.name : i.label) + (svc && svc.price_cents !== null && svc.monthly_cents !== null ? (m ? ' (monthly)' : ' (one-time)') : ''), h, fields, note: 'Changes this client only. The service menu stays as it is.',
+   onSubmit: async v => {
+    for (const k of ['value', 'charged', 'cost']) if (v[k] && toCents(v[k]) === null) { notify('Please enter amounts as numbers, like 149 or 149.50.'); return false; }
+    const patch = { quantity: Math.min(999, Math.max(1, parseInt(v.quantity, 10) || 1)), charged_cents: v.charged ? toCents(v.charged) : null, cost_cents: v.cost ? toCents(v.cost) : null, notes: v.notes ? String(v.notes).slice(0, 1000) : null, updated_at: new Date().toISOString() };
+    if (svc) Object.assign(patch, { value_override: !!v.value, value_cents: v.value ? toCents(v.value) : null });
+    else Object.assign(patch, { label: String(v.label || i.label).slice(0, 200), billing: v.billing === 'monthly' ? 'monthly' : 'one_time', value_cents: v.value ? toCents(v.value) : null });
+    if (!(await run('Could not save', () => supabase.from(VALUE).update(patch).eq('id', i.id)))) return false;
+    notify('Saved.'); await reload(); return true;
+   } });
+  if (!svc) {
+   const card = document.querySelector('.dialog:last-child .dialog-buttons');
+   const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn alt danger'; rm.textContent = 'Remove';
+   rm.onclick = async () => { if (!confirm('Remove "' + i.label + '" from this sheet?')) return; if (await run('Could not remove', () => supabase.from(VALUE).delete().eq('id', i.id))) { document.querySelector('.dialog:last-child')?.remove(); notify('Removed.'); await reload(); } };
+   card?.prepend(rm);
+  }
+ };
+ root.querySelectorAll('[data-crm-value-edit]').forEach(b => b.onclick = () => { const i = lines.find(x => x.id === b.dataset.crmValueEdit); if (i) editLine(i); });
+ root.querySelector('[data-crm-value-custom]')?.addEventListener('click', () => formDialog({ title: 'Add a custom item for ' + prof.name, submit: 'Add', h, note: 'For something not on the service menu. To offer it to every client, add it to the service menu instead.',
+  fields: [['label', 'Item', { required: true }], ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: 'one_time' }], ['quantity', 'Quantity', { type: 'number', value: '1' }],
+   ['value', 'Full price each, in dollars (blank if no price yet)', {}], ['charged', 'Charging each, in dollars (blank = full price, 0 = free)', {}], ['notes', 'Note (optional)', { type: 'textarea', max: 1000 }]],
+  onSubmit: async v => {
+   if (!v.label) return false;
+   for (const k of ['value', 'charged']) if (v[k] && toCents(v[k]) === null) { notify('Please enter amounts as numbers, like 149 or 149.50.'); return false; }
+   const row = { profile_key: prof.key, label: String(v.label).slice(0, 200), billing: v.billing === 'monthly' ? 'monthly' : 'one_time', quantity: Math.min(999, Math.max(1, parseInt(v.quantity, 10) || 1)), value_cents: v.value ? toCents(v.value) : null, charged_cents: v.charged ? toCents(v.charged) : null, notes: v.notes ? String(v.notes).slice(0, 1000) : null, sort_order: nextSort() };
+   if (!(await run('Could not add', () => supabase.from(VALUE).insert(row)))) return false; notify('Added.'); await reload(); return true;
+  } }));
  const setAll = async (toFull, b) => {
-  const items = (prof.valueItems || []).filter(i => toFull ? i.value_cents !== null && i.value_cents !== undefined : Number(i.charged_cents) > 0);
-  if (!items.length) return;
-  if (!confirm(toFull ? 'Set every priced item to charge its full price? This only changes the sheet. Nothing is sent or charged.' : 'Set every charge on this sheet to $0? The full prices stay.')) return;
+  const todo = lines.filter(i => toFull ? i.charged_cents !== null && i.charged_cents !== undefined : !(Number(i.charged_cents) === 0 && i.charged_cents !== null));
+  if (!todo.length) return;
+  if (!confirm(toFull ? 'Charge the full price on every line for ' + prof.name + '? This only changes the sheet. Nothing is sent or charged.' : 'Make every line free for ' + prof.name + '? The full values stay, so you still see what you are giving away.')) return;
   b.disabled = true; const now = new Date().toISOString();
-  for (const i of items) if (!(await run('Could not update', () => supabase.from(VALUE).update({ charged_cents: toFull ? i.value_cents : 0, updated_at: now }).eq('id', i.id)))) { b.disabled = false; await reload(); return; }
-  notify(toFull ? 'Every priced item now charges its full price.' : 'All charges set to $0.'); await reload();
+  if (await run('Could not update', () => supabase.from(VALUE).update({ charged_cents: toFull ? null : 0, updated_at: now }).in('id', todo.map(i => i.id)))) notify(toFull ? 'Every line now charges full price.' : 'Every line is now free.');
+  await reload();
  };
  root.querySelector('[data-crm-value-full]')?.addEventListener('click', e => setAll(true, e.currentTarget));
  root.querySelector('[data-crm-value-zero]')?.addEventListener('click', e => setAll(false, e.currentTarget));

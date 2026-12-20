@@ -1,0 +1,110 @@
+// The AI Gents service menu: one master list of every service and product, with its price,
+// description and an on/off switch. Each client's checklist in the CRM pulls from this list,
+// and a client's price can be overridden on their own profile. Staff only. Amounts only:
+// nothing here sends, charges or invoices anyone.
+export const MENU = 'ag_billable_items';
+export const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
+export const UNITS = [['flat', 'Flat price'], ['each', 'Per item'], ['hour', 'Per hour'], ['article', 'Per article']];
+const UNIT_WORD = { each: ' each', hour: '/hr', article: ' per article', flat: '' };
+
+export const cash = c => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'usd', maximumFractionDigits: Number(c) % 100 ? 2 : 0 }).format((Number(c) || 0) / 100);
+export const toCents = v => { const t = String(v ?? '').replace(/[$,\s]/g, ''); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
+export const dollars = c => c === null || c === undefined ? '' : (Number(c) / 100).toFixed(2).replace(/\.00$/, '');
+
+// "$750 + $99/mo", "$29 each", "$149/mo", "Free"
+export function priceText(s) {
+ const once = s.price_cents, mo = s.monthly_cents, unit = UNIT_WORD[s.unit] || '';
+ const parts = [];
+ if (once !== null && once !== undefined) parts.push(cash(once) + unit);
+ if (mo !== null && mo !== undefined) parts.push(cash(mo) + '/mo');
+ if (!parts.length) return 'No price set';
+ if (parts.length === 1 && Number(once) === 0 && (mo === null || mo === undefined)) return 'Free';
+ return parts.join(' + ') + (Number(s.min_quantity) > 1 ? ' (min ' + s.min_quantity + ')' : '');
+}
+
+export function menuItems(rows, { includeOff = true } = {}) {
+ return (rows[MENU] || []).filter(s => includeOff || s.active !== false)
+  .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name)));
+}
+export function menuGroups(items) {
+ const out = new Map();
+ for (const s of items) { const g = s.group_name || 'Other services'; (out.get(g) || out.set(g, []).get(g)).push(s); }
+ return [...out.entries()];
+}
+
+// ---------- The Service menu page ----------
+const ui = { showOff: true, q: '' };
+export function servicesPage({ rows, escape: h }) {
+ const all = menuItems(rows), on = all.filter(s => s.active !== false);
+ const used = new Map(); for (const v of rows.ag_crm_value_items || []) if (v.billable_item_id) used.set(v.billable_item_id, (used.get(v.billable_item_id) || new Set()).add(v.profile_key));
+ const shown = all;
+ const row = s => '<li class="svc-row' + (s.active === false ? ' svc-off' : '') + '"><span><strong>' + h(s.name) + '</strong>' + (s.active === false ? ' <span class="crm-pill">Off</span>' : '') +
+  '<small>' + h(s.description || '') + (s.notes ? ' · ' + h(s.notes) : '') + (s.fulfilled_by && s.fulfilled_by !== 'ai_gents' ? ' · by ' + h(FULFIL.find(f => f[0] === s.fulfilled_by)?.[1] || s.fulfilled_by) + (s.supplier ? ' (' + h(s.supplier) + ')' : '') : '') +
+  (s.cost_cents !== null && s.cost_cents !== undefined ? ' · our cost ' + h(cash(s.cost_cents)) : '') + (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
+  '<span class="crm-line-side"><strong class="svc-price">' + h(priceText(s)) + '</strong> <label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
+ const groups = menuGroups(shown);
+ return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p></div>' +
+  '<div class="crm-actions"><button type="button" class="btn small" data-svc-add>+ Add service</button></div></div>' +
+  '<div class="crm-toolbar"><input type="search" placeholder="Search services" value="' + h(ui.q) + '" data-svc-search aria-label="Search services"><label class="svc-switch"><input type="checkbox" data-svc-showoff' + (ui.showOff ? ' checked' : '') + '> Show services that are off</label></div>' +
+  (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3><ul class="crm-lines">' + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
+}
+
+export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [] }) {
+ const s = item || { active: true, unit: 'flat', min_quantity: 1, fulfilled_by: 'ai_gents', kind: 'service' };
+ const el = document.createElement('div'); el.className = 'dialog';
+ const opt = (list, v) => list.map(([k, l]) => '<option value="' + h(k) + '"' + (k === v ? ' selected' : '') + '>' + h(l) + '</option>').join('');
+ el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>' + (item ? 'Edit ' + h(s.name) : 'Add a service') + '</h2><form>' +
+  '<label class="form-field">Name<input name="name" maxlength="200" required value="' + h(s.name || '') + '"></label>' +
+  '<label class="form-field">Group<input name="group_name" maxlength="120" list="svc-groups" value="' + h(s.group_name || '') + '"><datalist id="svc-groups">' + groups.map(g => '<option value="' + h(g) + '">').join('') + '</datalist></label>' +
+  '<label class="form-field">What the client gets<textarea name="description" maxlength="600" rows="3">' + h(s.description || '') + '</textarea></label>' +
+  '<label class="form-field">One-time price in dollars (blank if none)<input name="price" inputmode="decimal" value="' + h(dollars(s.price_cents)) + '"></label>' +
+  '<label class="form-field">Monthly price in dollars (blank if none)<input name="monthly" inputmode="decimal" value="' + h(dollars(s.monthly_cents)) + '"></label>' +
+  '<label class="form-field">Priced<select name="unit">' + opt(UNITS, s.unit || 'flat') + '</select></label>' +
+  '<label class="form-field">Minimum quantity<input name="min_quantity" type="number" min="1" max="9999" value="' + h(s.min_quantity || 1) + '"></label>' +
+  '<label class="form-field">Our cost each, in dollars (optional)<input name="cost" inputmode="decimal" value="' + h(dollars(s.cost_cents)) + '"></label>' +
+  '<label class="form-field">Who provides it<select name="fulfilled_by">' + opt(FULFIL, s.fulfilled_by || 'ai_gents') + '</select></label>' +
+  '<label class="form-field">Vendor or supplier (optional)<input name="supplier" maxlength="200" value="' + h(s.supplier || '') + '"></label>' +
+  '<label class="form-field">Note (optional)<input name="notes" maxlength="1000" value="' + h(s.notes || '') + '"></label>' +
+  '<label class="svc-switch"><input type="checkbox" name="active"' + (s.active !== false ? ' checked' : '') + '> On: show it on client checklists</label>' +
+  '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">' + (item ? 'Save' : 'Add service') + '</button></div></form></div>';
+ document.body.appendChild(el);
+ const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+ el.querySelector('[name=name]').focus();
+ el.querySelector('form').onsubmit = async e => {
+  e.preventDefault(); const f = new FormData(e.target), b = e.target.querySelector('[type=submit]');
+  const name = String(f.get('name') || '').trim().slice(0, 200); if (!name) return;
+  for (const k of ['price', 'monthly', 'cost']) if (String(f.get(k) || '').trim() && toCents(f.get(k)) === null) { notify('Please enter prices as numbers, like 149 or 149.50.'); return; }
+  const row = { name, group_name: String(f.get('group_name') || '').trim().slice(0, 120) || null, description: String(f.get('description') || '').trim().slice(0, 600) || null,
+   price_cents: toCents(f.get('price')), monthly_cents: toCents(f.get('monthly')), unit: UNITS.some(u => u[0] === f.get('unit')) ? f.get('unit') : 'flat',
+   min_quantity: Math.min(9999, Math.max(1, parseInt(f.get('min_quantity'), 10) || 1)), cost_cents: toCents(f.get('cost')),
+   fulfilled_by: FULFIL.some(x => x[0] === f.get('fulfilled_by')) ? f.get('fulfilled_by') : 'ai_gents', supplier: String(f.get('supplier') || '').trim().slice(0, 200) || null,
+   notes: String(f.get('notes') || '').trim().slice(0, 1000) || null, active: f.get('active') === 'on', updated_at: new Date().toISOString() };
+  row.billing = row.price_cents === null && row.monthly_cents !== null ? 'monthly' : 'one_time';
+  row.kind = /physical|product/i.test(row.group_name || '') ? 'product' : (s.kind || 'service');
+  b.disabled = true;
+  const res = item ? await supabase.from(MENU).update(row).eq('id', item.id) : await supabase.from(MENU).insert({ ...row, sort_order: 9999 });
+  if (res?.error) { notify('Could not save: ' + res.error.message); b.disabled = false; return; }
+  close(); notify(item ? 'Saved ' + name + '.' : name + ' added to the service menu.'); await reload();
+ };
+}
+
+export function servicesWire({ root, supabase, rows, escape: h, notify, reload }) {
+ const all = menuItems(rows), groups = [...new Set(all.map(s => s.group_name).filter(Boolean))];
+ root.querySelector('[data-svc-add]')?.addEventListener('click', () => serviceDialog({ supabase, notify, reload, h, groups }));
+ root.querySelectorAll('[data-svc-edit]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcEdit); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups }); });
+ root.querySelectorAll('[data-svc-toggle]').forEach(c => c.onchange = async () => {
+  const s = all.find(x => x.id === c.dataset.svcToggle); if (!s) return; c.disabled = true;
+  const res = await supabase.from(MENU).update({ active: c.checked, updated_at: new Date().toISOString() }).eq('id', s.id);
+  if (res?.error) { notify('Could not change ' + s.name + ': ' + res.error.message); c.checked = !c.checked; c.disabled = false; return; }
+  notify(s.name + (c.checked ? ' is on.' : ' is off. Clients who already have it keep it on their sheet.')); await reload();
+ });
+ // Search and the off switch filter in place, so typing never loses focus.
+ const apply = () => {
+  const term = ui.q.trim().toLowerCase();
+  root.querySelectorAll('.svc-row').forEach(li => { li.hidden = (!ui.showOff && li.classList.contains('svc-off')) || (!!term && !li.textContent.toLowerCase().includes(term)); });
+  root.querySelectorAll('.svc-group').forEach(g => { g.hidden = ![...g.querySelectorAll('.svc-row')].some(li => !li.hidden); });
+ };
+ const q = root.querySelector('[data-svc-search]'); if (q) q.oninput = () => { ui.q = q.value; apply(); };
+ const off = root.querySelector('[data-svc-showoff]'); if (off) off.onchange = () => { ui.showOff = off.checked; apply(); };
+ apply();
+}
