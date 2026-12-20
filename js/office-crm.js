@@ -239,6 +239,16 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
   '<section class="card crm-list-card" data-crm-list>' + listBody(model, h) + '</section></div>';
 }
 
+// A website address as a link that opens in a new tab (http and https only)
+function siteLink(raw, h) {
+ const text = String(raw || '').trim();
+ if (!text) return '';
+ let url;
+ try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : 'https://' + text); } catch { return h(text); }
+ if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) return h(text);
+ return '<a href="' + h(url.href) + '" target="_blank" rel="noopener noreferrer">' + h(text.replace(/^https?:\/\//i, '').replace(/\/$/, '')) + ' ↗</a>';
+}
+
 function section(id, title, count, body, { open = false, tab = null, tabLabel = '' } = {}, h) {
  return '<details class="crm-section" data-crm-section="' + h(id) + '"' + (open ? ' open' : '') + '><summary><span>' + h(title) + '</span>' + (count !== null ? '<span class="crm-count">' + h(count) + '</span>' : '') + '</summary><div class="crm-section-body">' + body +
   (tab ? '<p class="crm-tab-link"><button type="button" class="link" data-view="' + h(tab) + '">Open the full ' + h(tabLabel) + ' tools →</button></p>' : '') + '</div></details>';
@@ -248,8 +258,8 @@ const line = (main, sub, side = '') => '<li><span><strong>' + main + '</strong>'
 function profilePage(p, model, rows, h, ctx = {}) {
  const s = p.settings || {};
  const contact = '<dl class="crm-facts">' +
-  [['Business', p.names.join(' / ')], ['People', p.people.join(', ')], ['Email', p.emails.join(', ')], ['Phone', p.phones.join(', ')], ['Website', p.websites.join(', ')], ['Area', p.cities.join(' / ')]]
-   .filter(x => x[1]).map(([k, v]) => '<div><dt>' + h(k) + '</dt><dd>' + h(v) + '</dd></div>').join('') + '</dl>';
+  [['Business', p.names.join(' / ')], ['People', p.people.join(', ')], ['Email', p.emails.join(', ')], ['Phone', p.phones.join(', ')], ['Website', p.websites.join(', '), p.websites.map(w => siteLink(w, h)).join(', ')], ['Area', p.cities.join(' / ')]]
+   .filter(x => x[1]).map(([k, v, html]) => '<div><dt>' + h(k) + '</dt><dd>' + (html || h(v)) + '</dd></div>').join('') + '</dl>';
  const owners = uniq([...(rows.ag_team_members || []).filter(m => m.active).map(m => m.email), ...model.profiles.map(x => x.settings?.owner)]);
  const plan = '<form class="crm-plan" data-crm-plan>' +
   '<label class="form-field">Status<select name="status_override"><option value="">Automatic (' + h(STATUS[p.autoStatus]) + ')</option>' + Object.entries(STATUS).map(([v, l]) => '<option value="' + v + '"' + (s.status_override === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
