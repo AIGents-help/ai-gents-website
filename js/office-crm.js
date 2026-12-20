@@ -296,7 +296,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
   '<label class="form-field">Owner (who handles them)<input name="owner" maxlength="200" list="crm-owners" value="' + h(s.owner || '') + '" placeholder="e.g. Tony or Soni"><datalist id="crm-owners">' + owners.map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Category<input name="category" maxlength="120" list="crm-cats" value="' + h(s.category || p.category || '') + '" placeholder="e.g. Law firm, Towing, Restaurant"><datalist id="crm-cats">' + uniq(model.profiles.map(x => x.category)).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Our brand<input name="brand" maxlength="120" list="crm-brands" value="' + h(s.brand || '') + '" placeholder="e.g. AI Gents, Survivor Packet"><datalist id="crm-brands">' + uniq([...model.profiles.filter(x => x.status === 'brand').map(x => x.name), ...model.profiles.map(x => x.brand)]).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
-  '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label>' +
+  (!p.clients.length && !p.prospects.length ? '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label>' : '') +
   '<label class="form-field crm-wide">Next step<input name="next_step" maxlength="500" value="' + h(s.next_step || '') + '" placeholder="e.g. Call Thursday about the review kit"></label>' +
   '<label class="form-field">Due<input type="date" name="next_step_due" value="' + h(s.next_step_due || '') + '"></label>' +
   '<label class="form-field crm-wide">Notes<textarea name="notes" maxlength="5000" rows="3">' + h(s.notes || '') + '</textarea></label>' +
@@ -586,8 +586,14 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  const save = async (table, id, patch, label) => { const res = await supabase.from(table).update(patch).eq('id', id); if (res.error) { notify(label + ': ' + res.error.message); return false; } return true; };
  root.querySelectorAll('[data-crm-edit-client]').forEach(b => b.onclick = () => {
   const c = prof.clients.find(x => x.id === b.dataset.crmEditClient); if (!c) return;
-  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
-   onSubmit: async v => { if (!(await save('ag_clients', c.id, v, 'Could not save'))) return false; notify('Client details saved.'); await reload(); return true; } });
+  const site = prof.settings?.website || '';
+  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['website', 'Website', { max: 300, value: site }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
+   onSubmit: async v => {
+    const { website, ...client } = v;
+    if (!(await save('ag_clients', c.id, client, 'Could not save'))) return false;
+    if ((website || '') !== site && !(await run('Could not save the website', () => supabase.from(SETTINGS).upsert({ profile_key: prof.key, website: website ? String(website).slice(0, 300) : null, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' })))) return false;
+    notify('Client details saved.'); await reload(); return true;
+   } });
  });
  root.querySelectorAll('[data-crm-edit-prospect]').forEach(b => b.onclick = () => {
   const x = prof.prospects.find(r => r.id === b.dataset.crmEditProspect); if (!x) return;
@@ -631,7 +637,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (plan) plan.onsubmit = async e => {
   e.preventDefault(); const btn = plan.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(plan));
   btn.disabled = true;
-  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, website: String(v.website || '').trim().slice(0, 300) || null, notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, ...('website' in v ? { website: String(v.website || '').trim().slice(0, 300) || null } : {}), notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
   if (await run('Could not save', () => supabase.from(SETTINGS).upsert(payload, { onConflict: 'profile_key' }))) { notify('Saved.'); await reload(); } else btn.disabled = false;
  };
 
