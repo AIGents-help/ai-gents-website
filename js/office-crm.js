@@ -4,6 +4,8 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
+import { CATALOG } from '/js/office-components.js';
+import { BASE_PRICING } from '/js/office-component-pricing.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -18,7 +20,33 @@ const SOURCES = [
 const SOURCE = Object.fromEntries(SOURCES.map((s, i) => [s.table, { ...s, rank: i }]));
 
 const STATUS = { active: 'Active', prospect: 'Prospect', past: 'Past client', brand: 'Our brand', internal: 'Team & internal' };
-const DOCS = 'ag_crm_documents';
+const DOCS = 'ag_crm_documents', VALUE = 'ag_crm_value_items';
+const PRICES = 'ag_billable_items';
+const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
+// What a value sheet can draw from: your own price list (services and products, editable in
+// The Office) first, then the Office component catalog with AI Gents' internal starting prices.
+// A null price means none is set yet.
+export function priceList(rows = {}) {
+ const mine = (rows[PRICES] || []).filter(i => i.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+ const own = kind => mine.filter(i => i.kind === kind).map(i => ({ key: 'item:' + i.id, id: i.id, label: i.name, once: i.billing === 'monthly' ? null : i.price_cents ?? null, monthly: i.billing === 'monthly' ? i.price_cents ?? null : null, monthlyOnly: i.billing === 'monthly', cost: i.cost_cents ?? null, note: [i.fulfilled_by !== 'ai_gents' && 'via ' + (FULFIL.find(f => f[0] === i.fulfilled_by)?.[1] || i.fulfilled_by) + (i.supplier ? ' (' + i.supplier + ')' : '')].filter(Boolean).join('') }));
+ const out = [{ group: 'Your services', items: own('service') }, { group: 'Products & outside items', items: own('product') }].filter(g => g.items.length);
+ for (const g of CATALOG) out.push({ group: 'Build components · ' + g.group, items: g.items.map(([key, label]) => { const p = BASE_PRICING[key]; return { key, label, once: p ? p[0] * 100 : null, monthly: p && p[1] ? p[1] * 100 : null, cost: null, note: '' }; }) });
+ return out;
+}
+// Totals for a list of value-sheet rows. Prices are per unit; quantity multiplies both.
+export function valueTotals(items) {
+ const t = { valueOnce: 0, valueMonthly: 0, chargedOnce: 0, chargedMonthly: 0, costOnce: 0, costMonthly: 0, unpriced: 0 };
+ for (const i of items) {
+  const q = Number(i.quantity) || 1, m = i.billing === 'monthly';
+  if (i.value_cents === null || i.value_cents === undefined) t.unpriced++;
+  else t[m ? 'valueMonthly' : 'valueOnce'] += Number(i.value_cents) * q;
+  t[m ? 'chargedMonthly' : 'chargedOnce'] += (Number(i.charged_cents) || 0) * q;
+  if (i.cost_cents !== null && i.cost_cents !== undefined) t[m ? 'costMonthly' : 'costOnce'] += Number(i.cost_cents) * q;
+ }
+ t.giftOnce = Math.max(0, t.valueOnce - t.chargedOnce); t.giftMonthly = Math.max(0, t.valueMonthly - t.chargedMonthly);
+ t.firstYearValue = t.valueOnce + 12 * t.valueMonthly; t.firstYearGift = t.giftOnce + 12 * t.giftMonthly;
+ return t;
+}
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const STOP = new Set(['llc', 'inc', 'co', 'corp', 'corporation', 'company', 'ltd', 'the', 'office', 'offices', 'pllc', 'pc', 'llp', 'and']);
 const GENERIC_DOMAINS = new Set(['facebook.com', 'instagram.com', 'google.com', 'goo.gl', 'g.page', 'business.site', 'sites.google.com', 'linktr.ee', 'yelp.com', 'linkedin.com', 'x.com', 'twitter.com', 'tiktok.com', 'youtube.com', 'wixsite.com', 'godaddysites.com', 'square.site']);
@@ -133,6 +161,7 @@ function profileFrom(members, rows, settingsRows) {
  const category = settings?.category || prospects.map(x => x.category).find(Boolean) || scans.map(x => x.category).find(Boolean) || '';
  const brand = settings?.brand || (status === 'brand' ? names[0] || '' : '');
  const docs = (rows[DOCS] || []).filter(d => keys.includes(d.profile_key));
+ const valueItems = (rows[VALUE] || []).filter(v => keys.includes(v.profile_key)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at).localeCompare(String(b.created_at)));
  const course = subs.filter(s => /mastery|course/i.test(s.lead_magnet || '') || s.course_started_at || Number(s.progress_pct) > 0);
  const listSubs = subs.filter(s => !course.includes(s));
  const doneItems = checklist.filter(i => i.done_at).length;
@@ -152,9 +181,9 @@ function profileFrom(members, rows, settingsRows) {
  if (prospects.length) pills.push(['Prospect list', 'prospect']);
  const last = latest([...members.map(m => m.row), ...projects, ...proposals, ...tasks, ...invoices, ...checklist, ...docs, settings].filter(Boolean));
  return {
-  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, docs,
+  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, docs, valueItems,
   people: uniq(members.map(m => m.person)), emails: uniq(members.map(m => m.email)), phones: uniq(members.map(m => m.phone)),
-  websites: uniq(members.map(m => m.website)), cities: uniq(members.map(m => m.city)),
+  websites: uniq([...members.map(m => m.website), settings?.website]), cities: uniq(members.map(m => m.city)),
   clients, projects, openProjects, proposals, tasks, invoices, checklist, scans, subs, course, inquiries, prospects
  };
 }
@@ -226,7 +255,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
  const pick = (attr, label, any, list, cur) => '<select ' + attr + ' aria-label="' + label + '"><option value="">' + any + '</option>' + list.map(o => '<option' + (cur === o ? ' selected' : '') + '>' + h(o) + '</option>').join('') + '</select>';
  return '<div class="crm">' +
   '<div class="section-head"><div><h2>CRM</h2><p>Every client and prospect in one list. Open a profile to see everything about them.</p></div>' +
-  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn alt small" data-crm-new-client>+ Add client</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn alt small" data-crm-prices>Price list</button><button type="button" class="btn alt small" data-crm-new-client>+ Add client</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
   (state.showMatches ? '<section class="card crm-match-card"><h3>Possible duplicates</h3><p class="tiny muted">These look like the same business but I wasn\'t sure, so they stay apart until you decide. Nothing is deleted either way.</p>' + matchesPanel(model, h) + '</section>' : '') +
   '<div class="crm-tabs" role="tablist">' + tabs.map(([id, label]) => '<button type="button" role="tab" aria-selected="' + (state.filter === id) + '" class="' + (state.filter === id ? 'active' : '') + '" data-crm-filter="' + id + '">' + h(label) + ' <span>' + count(id) + '</span></button>').join('') + '</div>' +
   '<div class="crm-toolbar"><input type="search" placeholder="Search name, email, phone, notes…" value="' + h(state.q) + '" data-crm-search aria-label="Search the CRM">' +
@@ -266,6 +295,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
   '<label class="form-field">Owner (who handles them)<input name="owner" maxlength="200" list="crm-owners" value="' + h(s.owner || '') + '" placeholder="e.g. Tony or Soni"><datalist id="crm-owners">' + owners.map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Category<input name="category" maxlength="120" list="crm-cats" value="' + h(s.category || p.category || '') + '" placeholder="e.g. Law firm, Towing, Restaurant"><datalist id="crm-cats">' + uniq(model.profiles.map(x => x.category)).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Our brand<input name="brand" maxlength="120" list="crm-brands" value="' + h(s.brand || '') + '" placeholder="e.g. AI Gents, Survivor Packet"><datalist id="crm-brands">' + uniq([...model.profiles.filter(x => x.status === 'brand').map(x => x.name), ...model.profiles.map(x => x.brand)]).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
+  '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label>' +
   '<label class="form-field crm-wide">Next step<input name="next_step" maxlength="500" value="' + h(s.next_step || '') + '" placeholder="e.g. Call Thursday about the review kit"></label>' +
   '<label class="form-field">Due<input type="date" name="next_step_due" value="' + h(s.next_step_due || '') + '"></label>' +
   '<label class="form-field crm-wide">Notes<textarea name="notes" maxlength="5000" rows="3">' + h(s.notes || '') + '</textarea></label>' +
@@ -281,6 +311,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
  out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
  out.push(docsSection);
+ out.push(valueSection(p, h));
 
  if (p.clients.length) {
   out.push(section('checklist', 'Checklist & sign-off', p.checklist.length ? p.checklist.filter(i => i.done_at).length + '/' + p.checklist.length + ' done' : 'empty',
@@ -342,6 +373,59 @@ function profilePage(p, model, rows, h, ctx = {}) {
   out.join('') + '</div>';
 }
 
+// The value & billing sheet: every service with its full price and what is charged, so a
+// free or trial client shows what is being given away and can be switched to paying.
+function valueSection(p, h) {
+ const items = p.valueItems || [], t = valueTotals(items);
+ const money = c => cash(c), per = (once, mo) => [once || !mo ? money(once) : '', mo ? money(mo) + '/mo' : ''].filter(Boolean).join(' + ');
+ const figures = '<div class="crm-figures">' + [
+  ['Full value', per(t.valueOnce, t.valueMonthly)], ['Charging', per(t.chargedOnce, t.chargedMonthly)],
+  ['Giving away', per(t.giftOnce, t.giftMonthly)], ['First-year value', money(t.firstYearValue)], ['First-year given away', money(t.firstYearGift)],
+  ...(t.costOnce || t.costMonthly ? [['Our cost (vendors, materials)', per(t.costOnce, t.costMonthly)]] : [])
+ ].map(([k, v]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong></div>').join('') + '</div>';
+ const lines = items.length ? '<ul class="crm-lines">' + items.map(i => {
+  const q = Number(i.quantity) || 1, m = i.billing === 'monthly', unit = m ? '/mo' : '';
+  const val = i.value_cents === null || i.value_cents === undefined ? 'No price set' : money(i.value_cents * q) + unit;
+  const chg = money((Number(i.charged_cents) || 0) * q) + unit;
+  return line(h(i.label) + (q > 1 ? ' × ' + h(q) : ''), (m ? 'Monthly' : 'One-time') + (i.notes ? ' · ' + h(i.notes) : ''),
+   '<span class="crm-value-amounts">Value ' + h(val) + '<br>Charging ' + h(chg) + (i.cost_cents !== null && i.cost_cents !== undefined ? '<br>Our cost ' + h(money(i.cost_cents * q) + unit) : '') + '</span> <button type="button" class="link" data-crm-value-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-crm-value-remove="' + h(i.id) + '">Remove</button>');
+ }).join('') + '</ul>' : '<p class="tiny muted">Nothing listed yet. Add each service you provide, with its full price, even when you charge nothing for it.</p>';
+ const count = items.length ? money(t.firstYearValue) + ' first-year value' + (t.unpriced ? ' · ' + t.unpriced + ' unpriced' : '') : 'empty';
+ return section('value', 'Value & billing sheet', count, figures + lines +
+  (t.unpriced ? '<p class="tiny muted">' + h(t.unpriced) + ' item' + (t.unpriced > 1 ? 's have' : ' has') + ' no price set yet and ' + (t.unpriced > 1 ? 'are' : 'is') + ' left out of the totals.</p>' : '') +
+  '<div class="crm-actions"><button type="button" class="btn small" data-crm-value-add>+ Add from price list</button><button type="button" class="btn alt small" data-crm-value-custom>+ Add custom item</button><button type="button" class="btn alt small" data-crm-prices>Edit price list</button>' +
+  (items.some(i => i.value_cents !== null && i.value_cents !== undefined && Number(i.charged_cents) !== Number(i.value_cents)) ? '<button type="button" class="btn alt small" data-crm-value-full>Charge full price on everything</button>' : '') +
+  (items.some(i => Number(i.charged_cents) > 0) ? '<button type="button" class="btn alt small" data-crm-value-zero>Set all charges to $0</button>' : '') + '</div>' +
+  '<p class="tiny muted">Staff only. Prices are AI Gents starting prices from the Office price list or ones you enter. This sheet is for planning: it never sends, charges or invoices anyone. Invoices are still made from a project.</p>',
+  { open: items.length > 0 }, h);
+}
+const toCents = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return String(v ?? '').trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100); };
+const dollars = c => c === null || c === undefined ? '' : (Number(c) / 100).toFixed(2).replace(/\.00$/, '');
+
+// The price list editor. Removing an item only hides it, so sheets that used it keep their lines.
+function priceListDialog({ rows, supabase, notify, reload, h, run }) {
+ const items = (rows[PRICES] || []).filter(i => i.active !== false).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.name).localeCompare(String(b.name)));
+ const amt = (c, mo) => c === null || c === undefined ? 'not set' : cash(c) + (mo ? '/mo' : '');
+ const el = document.createElement('div'); el.className = 'dialog';
+ el.innerHTML = '<div class="dialog-card crm-prices-card" role="dialog" aria-modal="true"><h2>Price list</h2><p class="tiny muted">Your services and products, including outside items like QR codes or yard signs. Value sheets draw from this list. Staff only.</p>' +
+  (items.length ? '<ul class="crm-lines">' + items.map(i => line(h(i.name), h(i.kind === 'product' ? 'Product' : 'Service') + ' · ' + (i.billing === 'monthly' ? 'monthly' : 'one-time') + ' · by ' + h(FULFIL.find(f => f[0] === i.fulfilled_by)?.[1] || i.fulfilled_by) + (i.supplier ? ' (' + h(i.supplier) + ')' : '') + (i.notes ? ' · ' + h(i.notes) : ''),
+   '<span class="crm-value-amounts">Price ' + h(amt(i.price_cents, i.billing === 'monthly')) + '<br>Our cost ' + h(amt(i.cost_cents, i.billing === 'monthly')) + '</span> <button type="button" class="link" data-price-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-price-hide="' + h(i.id) + '">Remove</button>')).join('') + '</ul>' : '<p class="tiny muted">Nothing on the list yet.</p>') +
+  '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Close</button><button type="button" class="btn" data-price-add>+ Add item</button></div></div>';
+ document.body.appendChild(el);
+ const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+ const fields = (i = {}) => [['name', 'Name', { required: true, value: i.name }], ['kind', 'Type', { options: [['service', 'Service'], ['product', 'Product (physical or outside item)']], value: i.kind || 'service' }],
+  ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: i.billing || 'one_time' }],
+  ['price', 'Price each, in dollars (blank if not set yet)', { value: dollars(i.price_cents) }], ['cost', 'Our cost each, in dollars (blank if not known)', { value: dollars(i.cost_cents) }],
+  ['fulfilled_by', 'Who provides it', { options: FULFIL, value: i.fulfilled_by || 'ai_gents' }], ['supplier', 'Vendor or supplier (optional)', { value: i.supplier }], ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: i.notes }]];
+ const row = v => ({ name: String(v.name || '').slice(0, 200), kind: v.kind === 'product' ? 'product' : 'service', billing: v.billing === 'monthly' ? 'monthly' : 'one_time', price_cents: toCents(v.price), cost_cents: toCents(v.cost), fulfilled_by: FULFIL.some(f => f[0] === v.fulfilled_by) ? v.fulfilled_by : 'ai_gents', supplier: v.supplier ? String(v.supplier).slice(0, 200) : null, notes: v.notes ? String(v.notes).slice(0, 1000) : null, updated_at: new Date().toISOString() });
+ el.querySelector('[data-price-add]').onclick = () => { close(); formDialog({ title: 'Add to the price list', submit: 'Add', h, fields: fields(),
+  onSubmit: async v => { if (!v.name) return false; if (!(await run('Could not add', () => supabase.from(PRICES).insert(row(v))))) return false; notify(v.name + ' added to the price list.'); await reload(); return true; } }); };
+ el.querySelectorAll('[data-price-edit]').forEach(b => b.onclick = () => { const i = items.find(x => x.id === b.dataset.priceEdit); if (!i) return; close();
+  formDialog({ title: 'Edit ' + i.name, h, fields: fields(i), onSubmit: async v => { if (!v.name) return false; if (!(await run('Could not save', () => supabase.from(PRICES).update(row(v)).eq('id', i.id)))) return false; notify('Saved.'); await reload(); return true; } }); });
+ el.querySelectorAll('[data-price-hide]').forEach(b => b.onclick = async () => { const i = items.find(x => x.id === b.dataset.priceHide); if (!i || !confirm('Remove "' + i.name + '" from the price list? Sheets that already use it keep their lines.')) return;
+  b.disabled = true; if (await run('Could not remove', () => supabase.from(PRICES).update({ active: false, updated_at: new Date().toISOString() }).eq('id', i.id))) { close(); notify('Removed from the price list.'); await reload(); } else b.disabled = false; });
+}
+
 // ---------- Wiring ----------
 // One small form dialog for every add/edit in a profile. fields: [name, label, {type, value, options, required, max}]
 function formDialog({ title, note = '', fields, submit = 'Save', h, onSubmit }) {
@@ -395,6 +479,9 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   else b.disabled = false;
  });
 
+ // Your price list: services and products (QR codes, yard signs...) that value sheets draw from.
+ root.querySelectorAll('[data-crm-prices]').forEach(b => b.onclick = () => priceListDialog({ rows, supabase, notify, reload, h, run }));
+
  const prof = state.open && model.profileOf.get(state.open);
  if (!prof) {
   root.querySelector('[data-crm-new]')?.addEventListener('click', () => newProspectDialog({ supabase, notify, reload, h }));
@@ -442,6 +529,53 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   b.disabled = true;
   if (await run('Could not remove', () => supabase.from(DOCS).delete().eq('id', d.id))) { notify('Removed ' + d.file_name + '.'); await reload(); } else b.disabled = false;
  });
+
+ // Value & billing sheet
+ const valueFields = (i = {}) => [['label', 'Service', { required: true, value: i.label }], ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: i.billing || 'one_time' }],
+  ['quantity', 'Quantity', { type: 'number', value: String(i.quantity || 1) }], ['value', 'Full price each, in dollars (leave blank if no price yet)', { value: dollars(i.value_cents) }],
+  ['charged', 'Charging each, in dollars', { value: dollars(i.charged_cents ?? 0) }], ['cost', 'Our cost each, in dollars (optional)', { value: dollars(i.cost_cents) }], ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: i.notes }]];
+ const valueRow = v => ({ label: String(v.label || '').slice(0, 200), billing: v.billing === 'monthly' ? 'monthly' : 'one_time', quantity: Math.min(999, Math.max(1, parseInt(v.quantity, 10) || 1)), value_cents: toCents(v.value), charged_cents: toCents(v.charged) ?? 0, cost_cents: toCents(v.cost), notes: v.notes ? String(v.notes).slice(0, 1000) : null, updated_at: new Date().toISOString() });
+ const nextSort = () => Math.max(0, ...(prof.valueItems || []).map(i => i.sort_order || 0)) + 1;
+ root.querySelector('[data-crm-value-custom]')?.addEventListener('click', () => formDialog({ title: 'Add to ' + prof.name + '\u2019s value sheet', submit: 'Add', h, fields: valueFields(),
+  onSubmit: async v => { if (!v.label) return false; if (!(await run('Could not add', () => supabase.from(VALUE).insert({ ...valueRow(v), profile_key: prof.key, sort_order: nextSort() })))) return false; notify('Added.'); await reload(); return true; } }));
+ root.querySelector('[data-crm-value-add]')?.addEventListener('click', () => {
+  const list = priceList(rows), flat = list.flatMap(g => g.items);
+  const label = it => it.label + ' \u2014 ' + (it.once === null && it.monthly === null ? 'no price set' : [it.once !== null ? cash(it.once) : '', it.monthly ? cash(it.monthly) + '/mo' : ''].filter(Boolean).join(' + '));
+  const el = document.createElement('div'); el.className = 'dialog';
+  el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Add from the price list</h2><p class="tiny muted">The full price goes in as its value and the charge starts at $0. You can change either afterwards.</p><form>' +
+   '<label class="form-field">Service<select name="key" required>' + list.map(g => '<optgroup label="' + h(g.group) + '">' + g.items.map(it => '<option value="' + h(it.key) + '">' + h(label(it)) + '</option>').join('') + '</optgroup>').join('') + '</select></label>' +
+   '<label class="form-field">Quantity<input name="quantity" type="number" min="1" max="999" value="1"></label>' +
+   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Add</button></div></form></div>';
+  document.body.appendChild(el);
+  const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('form').onsubmit = async e => {
+   e.preventDefault(); const f = new FormData(e.target), it = flat.find(x => x.key === f.get('key')); if (!it) return;
+   const q = Math.min(999, Math.max(1, parseInt(f.get('quantity'), 10) || 1)), base = { profile_key: prof.key, catalog_key: it.id ? null : it.key, billable_item_id: it.id || null, quantity: q, charged_cents: 0, cost_cents: it.cost, notes: it.note || null };
+   const rowsOut = [];
+   if (!it.monthlyOnly && (it.once !== null || it.monthly === null)) rowsOut.push({ ...base, label: it.label, billing: 'one_time', value_cents: it.once, sort_order: nextSort() });
+   if (it.monthlyOnly || it.monthly) rowsOut.push({ ...base, label: it.monthlyOnly ? it.label : it.label + ' (monthly)', billing: 'monthly', value_cents: it.monthly, sort_order: nextSort() + 1 });
+   e.target.querySelector('[type=submit]').disabled = true;
+   if (await run('Could not add', () => supabase.from(VALUE).insert(rowsOut))) { close(); notify(it.label + ' added.'); await reload(); } else e.target.querySelector('[type=submit]').disabled = false;
+  };
+ });
+ root.querySelectorAll('[data-crm-value-edit]').forEach(b => b.onclick = () => {
+  const i = (prof.valueItems || []).find(x => x.id === b.dataset.crmValueEdit); if (!i) return;
+  formDialog({ title: 'Edit ' + i.label, h, fields: valueFields(i), onSubmit: async v => { if (!v.label) return false; if (!(await run('Could not save', () => supabase.from(VALUE).update(valueRow(v)).eq('id', i.id)))) return false; notify('Saved.'); await reload(); return true; } });
+ });
+ root.querySelectorAll('[data-crm-value-remove]').forEach(b => b.onclick = async () => {
+  const i = (prof.valueItems || []).find(x => x.id === b.dataset.crmValueRemove); if (!i || !confirm('Remove "' + i.label + '" from the value sheet?')) return;
+  b.disabled = true; if (await run('Could not remove', () => supabase.from(VALUE).delete().eq('id', i.id))) { notify('Removed.'); await reload(); } else b.disabled = false;
+ });
+ const setAll = async (toFull, b) => {
+  const items = (prof.valueItems || []).filter(i => toFull ? i.value_cents !== null && i.value_cents !== undefined : Number(i.charged_cents) > 0);
+  if (!items.length) return;
+  if (!confirm(toFull ? 'Set every priced item to charge its full price? This only changes the sheet. Nothing is sent or charged.' : 'Set every charge on this sheet to $0? The full prices stay.')) return;
+  b.disabled = true; const now = new Date().toISOString();
+  for (const i of items) if (!(await run('Could not update', () => supabase.from(VALUE).update({ charged_cents: toFull ? i.value_cents : 0, updated_at: now }).eq('id', i.id)))) { b.disabled = false; await reload(); return; }
+  notify(toFull ? 'Every priced item now charges its full price.' : 'All charges set to $0.'); await reload();
+ };
+ root.querySelector('[data-crm-value-full]')?.addEventListener('click', e => setAll(true, e.currentTarget));
+ root.querySelector('[data-crm-value-zero]')?.addEventListener('click', e => setAll(false, e.currentTarget));
 
  const save = async (table, id, patch, label) => { const res = await supabase.from(table).update(patch).eq('id', id); if (res.error) { notify(label + ': ' + res.error.message); return false; } return true; };
  root.querySelectorAll('[data-crm-edit-client]').forEach(b => b.onclick = () => {
@@ -491,7 +625,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (plan) plan.onsubmit = async e => {
   e.preventDefault(); const btn = plan.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(plan));
   btn.disabled = true;
-  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, website: String(v.website || '').trim().slice(0, 300) || null, notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
   if (await run('Could not save', () => supabase.from(SETTINGS).upsert(payload, { onConflict: 'profile_key' }))) { notify('Saved.'); await reload(); } else btn.disabled = false;
  };
 
