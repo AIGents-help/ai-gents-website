@@ -30,7 +30,7 @@ export function priceList(rows = {}) {
  const mine = (rows[PRICES] || []).filter(i => i.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name)));
  const own = kind => mine.filter(i => i.kind === kind).map(i => ({ key: 'item:' + i.id, id: i.id, label: i.name, once: i.billing === 'monthly' ? null : i.price_cents ?? null, monthly: i.billing === 'monthly' ? i.price_cents ?? null : null, monthlyOnly: i.billing === 'monthly', cost: i.cost_cents ?? null, note: [i.fulfilled_by !== 'ai_gents' && 'via ' + (FULFIL.find(f => f[0] === i.fulfilled_by)?.[1] || i.fulfilled_by) + (i.supplier ? ' (' + i.supplier + ')' : '')].filter(Boolean).join('') }));
  const out = [{ group: 'Your services', items: own('service') }, { group: 'Products & outside items', items: own('product') }].filter(g => g.items.length);
- for (const g of CATALOG) out.push({ group: 'Build components · ' + g.group, items: g.items.map(([key, label]) => { const p = BASE_PRICING[key]; return { key, label, once: p ? p[0] * 100 : null, monthly: p && p[1] ? p[1] * 100 : null, cost: null, note: '' }; }) });
+ for (const g of CATALOG) out.push({ group: 'Build components, Office starting estimates · ' + g.group, items: g.items.map(([key, label]) => { const p = BASE_PRICING[key]; return { key, label, once: p ? p[0] * 100 : null, monthly: p && p[1] ? p[1] * 100 : null, cost: null, note: '' }; }) });
  return out;
 }
 // Totals for a list of value-sheet rows. Prices are per unit; quantity multiplies both.
@@ -387,7 +387,8 @@ function valueSection(p, h) {
   const q = Number(i.quantity) || 1, m = i.billing === 'monthly', unit = m ? '/mo' : '';
   const val = i.value_cents === null || i.value_cents === undefined ? 'No price set' : money(i.value_cents * q) + unit;
   const chg = money((Number(i.charged_cents) || 0) * q) + unit;
-  return line(h(i.label) + (q > 1 ? ' × ' + h(q) : ''), (m ? 'Monthly' : 'One-time') + (i.notes ? ' · ' + h(i.notes) : ''),
+  const est = i.catalog_key && !i.billable_item_id && i.value_cents !== null && i.value_cents !== undefined;
+  return line(h(i.label) + (q > 1 ? ' × ' + h(q) : ''), (m ? 'Monthly' : 'One-time') + (est ? ' · <em>estimate from the Office starting prices, not a price you set</em>' : '') + (i.notes ? ' · ' + h(i.notes) : ''),
    '<span class="crm-value-amounts">Value ' + h(val) + '<br>Charging ' + h(chg) + (i.cost_cents !== null && i.cost_cents !== undefined ? '<br>Our cost ' + h(money(i.cost_cents * q) + unit) : '') + '</span> <button type="button" class="link" data-crm-value-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-crm-value-remove="' + h(i.id) + '">Remove</button>');
  }).join('') + '</ul>' : '<p class="tiny muted">Nothing listed yet. Add each service you provide, with its full price, even when you charge nothing for it.</p>';
  const count = items.length ? money(t.firstYearValue) + ' first-year value' + (t.unpriced ? ' · ' + t.unpriced + ' unpriced' : '') : 'empty';
@@ -396,7 +397,8 @@ function valueSection(p, h) {
   '<div class="crm-actions"><button type="button" class="btn small" data-crm-value-add>+ Add from price list</button><button type="button" class="btn alt small" data-crm-value-custom>+ Add custom item</button><button type="button" class="btn alt small" data-crm-prices>Edit price list</button>' +
   (items.some(i => i.value_cents !== null && i.value_cents !== undefined && Number(i.charged_cents) !== Number(i.value_cents)) ? '<button type="button" class="btn alt small" data-crm-value-full>Charge full price on everything</button>' : '') +
   (items.some(i => Number(i.charged_cents) > 0) ? '<button type="button" class="btn alt small" data-crm-value-zero>Set all charges to $0</button>' : '') + '</div>' +
-  '<p class="tiny muted">Staff only. Prices are AI Gents starting prices from the Office price list or ones you enter. This sheet is for planning: it never sends, charges or invoices anyone. Invoices are still made from a project.</p>',
+  (items.some(i => i.catalog_key && !i.billable_item_id) ? '<p class="tiny muted">Lines marked estimate use the Office build-component starting prices. Edit any of them to your own price.</p>' : '') +
+  '<p class="tiny muted">Staff only. This sheet is for planning: it never sends, charges or invoices anyone. Invoices are still made from a project.</p>',
   { open: items.length > 0 }, h);
 }
 const toCents = v => { const n = Number(String(v ?? '').replace(/[$,\s]/g, '')); return String(v ?? '').trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100); };
