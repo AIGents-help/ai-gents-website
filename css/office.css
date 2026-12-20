@@ -560,3 +560,25 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-line-side .link{padding:4px 6px}
 .crm-access .office-client-projects{border:0;margin:0;padding:0}
 .crm-access .office-client-project-links{display:none}
+.crm-sort{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.crm-sort select{width:auto}
+.crm-doc-upload{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:0 12px;align-items:end;border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+.crm-doc-upload .btn{width:auto;margin-bottom:12px}
+.crm-status-brand,.crm-pill-brand{background:#2e2717;border-color:#6b5a32;color:#f0d49a}
+.crm-pill-docs{background:#1f2a24;border-color:#35503f;color:#a9d9b8}
+@media(max-width:700px){.crm-doc-upload{grid-template-columns:1fr}}
+.crm-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.crm-figures>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--raised)}
+.crm-figures span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.crm-figures strong{display:block;font-size:20px;font-family:'Playfair Display',serif;font-weight:500}
+.crm-figures small{display:block;color:var(--muted);font-size:12px}
+.metrics-table{overflow-x:auto;margin:0 0 14px}
+.metrics-table table{width:100%;border-collapse:collapse;font-size:13px}
+.metrics-table th{text-align:left;color:var(--gold);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+.metrics-table td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+.ov-collapse>summary{cursor:pointer;list-style:none;font-family:'Playfair Display',serif;font-size:20px;display:flex;align-items:center;gap:8px}
+.ov-collapse>summary::-webkit-details-marker{display:none}
+.ov-collapse>summary::before{content:'▸';color:var(--gold);font-family:'DM Sans',sans-serif;font-size:14px}
+.ov-collapse[open]>summary::before{content:'▾'}
+.ov-collapse[open]>summary{margin-bottom:12px}
+.ov-dup-title{display:none}
