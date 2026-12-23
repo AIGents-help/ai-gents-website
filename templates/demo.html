@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Command Center Demo | AI Gents</title><meta name="robots" content="noindex">
+<meta name="claude:search" content="A working template for a local-business Command Center: a public website and the back-office software behind it in one page. Switch between auto repair, home services, hair salon and landscaping themes, book a job on the site and watch it land in the job board, inbox, schedule and invoices. Looks like a clean small-business website paired with a SaaS dashboard, similar to a shop management system or field service app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Archivo:wght@500;700;800&family=Outfit:wght@500;700&family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday small-business: confident public site, dense calm back office
+   IDEA a shop's front counter and its job board are one object: flip the sign from Site to Command
+   PICTURE per-trade illustrated scene on the site; the live job board is the picture in the Command view
+   COLOUR theme-driven: one brand colour in full-width fields, white ground, one sharp accent
+   TYPE per-theme display face + Inter for the software
+   LAYOUT template bar on top; site is a full website; command is sidebar + board, stacking under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#15181b,#eef0f2);--mute:light-dark(#5d646b,#9aa3ab);--line:light-dark(#e3e6e9,#2a2f34);--panel:light-dark(#f5f6f7,#1a1d20);--p:#c8271b;--pd:#7a150e;--a:#ffcc00;--disp:'Barlow Condensed',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px max(3vw,16px);background:#0e0f10;color:#fff;font-size:14px}
+.tbar b{font-weight:600}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:#24272a;border-radius:10px;padding:4px}
+.seg button{border:0;background:transparent;color:#cfd3d6;padding:8px 12px;border-radius:7px;min-height:38px}
+.seg button[aria-pressed=true]{background:#fff;color:#0e0f10;font-weight:600}
+.note{font-size:13px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--p);background:var(--p);color:#fff;font-weight:600;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:14px}
+/* SITE */
+.snav{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);border-bottom:1px solid var(--line)}
+.logo{font:700 26px/1 var(--disp);letter-spacing:-.01em}
+.logo small{display:block;font:500 12px Inter;color:var(--mute);letter-spacing:0}
+.snav nav{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+.snav nav a{color:var(--ink);text-decoration:none}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font:700 clamp(40px,6vw,76px)/1 var(--disp);letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+.hero p{font-size:18px;color:var(--mute);margin:0 0 22px;max-width:34em}
+.hero .row{display:flex;flex-wrap:wrap;gap:10px}
+.open{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:22px;font-size:14px;color:var(--mute)}
+.open b{color:var(--ink);font-weight:600}
+.scene{aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:var(--p)}
+.scene svg,.scene img{width:100%;height:100%;display:block;object-fit:cover}
+.shot{position:relative;min-height:clamp(280px,42vw,520px);display:flex;align-items:flex-end;color:#fff;overflow:hidden}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.72))}
+.shot .wrap{position:relative;z-index:1}
+.shot p{font:700 clamp(28px,4vw,46px)/1.05 var(--disp);margin:0;max-width:18em;text-wrap:balance}
+.field{background:var(--p);color:#fff}
+.field h2,.sec h2{font:700 clamp(32px,4vw,48px)/1.05 var(--disp);letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+.svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:1px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.25);border-radius:12px;overflow:hidden}
+.svc{background:var(--p);padding:20px;display:flex;flex-direction:column;gap:6px}
+.svc b{font-size:18px}
+.svc span{opacity:.85;font-size:15px}
+.svc em{font-style:normal;font:700 28px/1 var(--disp);margin-top:auto;padding-top:8px;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.steps{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.steps i{font:700 22px/44px var(--disp);text-align:center;background:var(--panel);border-radius:50%;font-style:normal;color:var(--p)}
+.book{background:var(--panel);border-radius:14px;padding:22px;display:grid;gap:12px}
+.book label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.book input,.book select,.book textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}
+.ok{background:color-mix(in srgb,var(--p) 12%,var(--bg));border:1px solid var(--p);border-radius:10px;padding:12px 14px;font-size:15px}
+.foot{background:#0e0f10;color:#d8dbde;display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;font-size:14px}
+.foot b{color:#fff;display:block;font:700 22px var(--disp)}
+/* COMMAND */
+.cc{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 58px)}
+.side{background:var(--pd);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+.side .logo{color:#fff;padding:0 10px 14px}
+.side .logo small{color:rgba(255,255,255,.7)}
+.side button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;font-size:15px;min-height:24px}
+.side button[aria-current=true]{background:rgba(255,255,255,.16);font-weight:600}
+.side button:focus-visible{outline:2px solid var(--a)}
+.pill{background:var(--a);color:#111;border-radius:99px;font-size:12px;font-weight:700;padding:1px 8px}
+.main{padding:22px clamp(16px,3vw,32px);display:grid;gap:22px;align-content:start}
+.mh{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:end}
+.mh h1{font:600 32px/1.05 Inter;letter-spacing:-.02em;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi b{display:block;font:600 clamp(24px,3vw,30px)/1.1 Inter;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi small{font-size:13px;color:var(--mute)}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.col{background:var(--panel);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;scroll-snap-align:start;min-height:220px}
+.col h3{margin:2px 4px 4px;font-size:14px;display:flex;justify-content:space-between}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;font-size:14px}
+.card b{font-size:15px}
+.card .meta{color:var(--mute)}
+.card .act{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.card .act span{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.new{border-color:var(--p);box-shadow:0 0 0 2px color-mix(in srgb,var(--p) 30%,transparent)}
+.panel{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel h2{font-size:16px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--panel);white-space:nowrap}
+.tag.hot{background:var(--p);color:#fff}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.bars{display:grid;gap:8px;padding:14px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--p)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ai{display:grid;gap:10px;padding:14px;font-size:14px}
+.msg{padding:10px 12px;border-radius:10px;background:var(--panel);max-width:90%}
+.msg.bot{background:color-mix(in srgb,var(--p) 12%,var(--bg));justify-self:end}
+.onemove{background:var(--pd);color:#fff;border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;gap:6px}
+.onemove span{font-size:14px;color:var(--a);font-weight:600}
+.onemove b{font:600 clamp(24px,3.4vw,36px)/1.1 Inter;letter-spacing:-.02em}
+.onemove p{margin:0;color:#fff;opacity:.85;max-width:44em}
+.ask{display:grid;gap:6px}
+.ask div{display:flex;gap:8px;flex-wrap:wrap}
+.ask input{flex:1 1 14em;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ask p{margin:0;font-size:15px;color:var(--ink)}
+.loop{display:flex;flex-wrap:wrap;gap:8px;padding:14px;align-items:center}
+.loop span{background:var(--panel);border-radius:8px;padding:8px 12px;font-size:14px}
+.loop span:not(:last-child)::after{content:'›';margin-left:12px;color:var(--p);font-weight:700}
+.loop .end{background:var(--p);color:#fff;font-weight:600}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.row2 b{font-weight:500}
+.amt{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.agent{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center}
+.agent span:last-child{grid-column:2;font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.dot.solo{background:#2f9e5b}.dot.sign{background:#d98a00}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr) auto}.row2 .btn,.row2 .tag.hot{grid-column:1/-1;justify-self:start}}
+[hidden]{display:none!important}
+@media(max-width:860px){.hero,.two,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.cc{grid-template-columns:minmax(0,1fr)}.side{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:10px;align-items:center}.side>span{display:none}.side button{flex:none}.side .logo{flex:none;padding:0 10px 0 4px}.side button{padding:8px 10px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 8px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 10px;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.bar{grid-template-columns:5.5em minmax(0,1fr) 4em}}
+@media(prefers-reduced-motion:no-preference){.new{animation:pop .6s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.3}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="tbar">
+  <div><a href="/templates" style="color:inherit;text-decoration:none"><b>AI Gents</b> · Command Center templates</a></div>
+  <div class="seg" id="themes" role="group" aria-label="Template"></div>
+  <div class="seg" role="group" aria-label="View">
+    <button id="vSite" aria-pressed="true">Website</button>
+    <button id="vCmd" aria-pressed="false">Command Center</button>
+  </div>
+</div>
+<div id="site"></div>
+<div id="cmd" hidden></div>
+
+<script>
+{
+const T={
+auto:{label:'Auto repair',biz:'Ironside Auto',city:'Huntington, NY',phone:'(631) 555-0187',p:'#c8271b',pd:'#3a0d09',a:'#ffcc00',disp:"'Barlow Condensed',sans-serif",
+ h1:'Honest repairs. Photos of every part we replace.',sub:'ASE-certified techs, digital inspections texted to your phone, and a written quote before any wrench turns.',
+ hours:[['Mon–Fri','7:30–6'],['Sat','8–2'],['Sun','Closed']],
+ unit:'Vehicle',book:'Book service',svcs:[['Oil & filter service','Synthetic blend, 27-point inspection',59],['Brake pads, per axle','Pads, hardware, rotor check',229],['Check-engine diagnosis','Scan, test, plain-English report',119],['A/C recharge','Leak test and refrigerant top-up',149],['Tire mount & balance','Set of four, TPMS reset',89],['State inspection','While you wait, most cars under 30 min',37]],
+ how:[['Book online or text us','Pick a slot. Our AI desk confirms in seconds, day or night.'],['Get a video inspection','We text photos and a video of what we find, with prices.'],['Approve from your phone','Tap yes or no per item. Nothing extra without your OK.'],['Pay and drive','Pay by text link. Service reminders come to you automatically.']],
+ stages:['Checked in','Diagnosing','Awaiting approval','In the bay','Ready for pickup'],
+ jobs:[['Dana R.','2019 Honda CR-V','Brake pads, per axle',0,229],['Marcus T.','2016 Ford F-150','Check-engine diagnosis',1,119],['Priya S.','2021 Toyota RAV4','Oil & filter service',1,59],['Leo K.','2014 BMW 328i','A/C recharge',2,612],['Ana G.','2018 Subaru Outback','Brake pads, per axle',3,458],['Tom W.','2020 Jeep Wrangler','Tire mount & balance',3,89],['Jill M.','2017 Kia Soul','State inspection',4,37],['Ray B.','2015 Chevy Malibu','Oil & filter service',4,94]],
+ extra:'Mileage',kpiUnit:'Cars in shop',
+ cc:'TORQUE',loopName:'The Torque Loop',loop:['Car serviced','Inspection photos saved','Mileage reminder texted','Next visit booked','Customer for life'],
+ agents:[['24/7 service desk','Answers calls, texts and chat, books the bay',1],['Inspection reporter','Turns tech photos into a texted video report',1],['Approval chaser','Nudges customers on open estimates',1],['Parts runner','Checks supplier stock and price, drafts the order',0],['Reminder engine','Oil, tires and inspection due by mileage',1],['Reputation engine','Review asks and replies',1],['Win-back agent','Customers gone 9 months get an offer',0],['Morning brief','What needs you before the doors open',1]],
+ create:[['Estimate','Leo K. · A/C compressor and recharge','$612'],['Review reply','4-star review on Google, mentions wait time',''],['Social post','Before and after: brake job on a 2018 Outback',''],['Parts order','Brake pads x4, rotors x2 from the usual supplier','$318']]},
+home:{label:'Home services',biz:'Brightwater Plumbing & Heat',city:'Columbus, OH',phone:'(614) 555-0133',p:'#0b5cad',pd:'#06274a',a:'#ffb703',disp:"'Archivo',sans-serif",
+ h1:'A plumber at your door in 2 hours, at the price we quote.',sub:'Licensed, insured techs. Flat-rate pricing shown before we start, and a live map of your tech on the way.',
+ hours:[['Every day','7–9'],['Emergencies','24/7']],
+ unit:'Address',book:'Request a visit',svcs:[['Drain clearing','Kitchen, bath or main line',189],['Water heater install','40-gal gas, haul-away included',1650],['Furnace tune-up','21-point safety check',99],['Leak repair','Locate and fix, most under an hour',225],['Toilet replacement','Standard toilet, wax ring, haul-away',395],['Membership plan','Two tune-ups a year, 15% off repairs',15]],
+ how:[['Request online or call','Our AI dispatcher books you and texts a 2-hour window.'],['Track your tech','A live link shows your tech and their photo on the way.'],['Approve the flat rate','See the price on a tablet before any work begins.'],['Pay and stay covered','Pay on the spot. Reminders and plan perks run on autopilot.']],
+ stages:['New request','Scheduled','On the way','On site','Invoiced'],
+ jobs:[['Karen L.','412 Elm St','Leak repair',0,225],['Ben O.','88 Oak Ave','Drain clearing',1,189],['Sofia D.','19 Pine Ct','Furnace tune-up',1,99],['Hal P.','7 Birch Rd','Water heater install',2,1650],['Mia C.','230 High St','Toilet replacement',3,395],['Greg N.','55 Lake Dr','Drain clearing',3,189],['Uma V.','3 Maple Ln','Furnace tune-up',4,99]],
+ extra:'Issue',kpiUnit:'Jobs today',
+ cc:'HOMEBASE',loopName:'The Homebase Loop',loop:['Job done','Membership offered','Seasonal tune-up','Equipment age tracked','Replacement sold'],
+ agents:[['24/7 dispatcher','Books calls and emergencies into open windows',1],['On-my-way texter','Live tech link and photo for the customer',1],['Flat-rate quoter','Builds good-better-best options on site',0],['Membership seller','Offers the plan after every job',1],['Equipment watcher','Flags water heaters and furnaces near end of life',1],['Reputation engine','Review asks and replies',1],['Collections','Chases unpaid invoices politely',0],['Morning brief','Routes, emergencies and cash, before 7 am',1]],
+ create:[['Quote','Hal P. · 50-gal water heater, 3 options','$1,650'],['Review reply','5-star review on Google, names the tech',''],['Email','Fall furnace tune-up offer to 312 past customers',''],['Invoice','Mia C. · toilet replacement, ready to send','$395']]},
+salon:{label:'Hair salon',biz:'Juniper Hair Studio',city:'Asheville, NC',phone:'(828) 555-0119',p:'#7a2350',pd:'#3a0f27',a:'#f6b7c9',disp:"'DM Serif Display',serif",
+ h1:'Hair you love, booked in ten seconds.',sub:'Cuts, color and balayage by stylists who remember your formula, with online booking and a text before every visit.',
+ hours:[['Tue–Fri','9–7'],['Sat','8–4'],['Sun–Mon','Closed']],
+ unit:'Stylist',book:'Book a chair',svcs:[["Women's cut & style",'Consult, wash, cut, blowout',75],["Men's cut",'Clipper or scissor, hot towel finish',40],['Single-process color','Root to ends, gloss included',110],['Balayage','Hand-painted, toner and style',220],['Blowout','Wash and smooth or curled finish',50],['Keratin smoothing','Frizz-free for up to 4 months',275]],
+ how:[['Book any time','Pick your stylist and time. Our AI desk answers texts at midnight too.'],['We remember you','Your color formula and notes are ready before you sit down.'],['Look great','Photos of your finished style, on request.'],['Rebook in one tap','A text at the right week brings you back before it grows out.']],
+ stages:['Booked','Checked in','In the chair','Processing','Checkout'],
+ jobs:[['Ava M.','Maya','Balayage',0,220],['Jordan T.','Leo','Men\'s cut',0,40],['Sofia R.','Maya','Single-process color',1,110],['Hannah L.','Rae','Women\'s cut & style',2,75],['Chloe B.','Rae','Keratin smoothing',3,275],['Nina P.','Maya','Single-process color',3,110],['Grace W.','Leo','Blowout',4,50],['Eli D.','Leo','Men\'s cut',4,40]],
+ extra:'Formula',kpiUnit:'Guests in salon',
+ cc:'CHAIR',loopName:'The Chair Loop',loop:['First visit','Formula saved','Rebook text at week 6','Standing appointment','Friend referred'],
+ agents:[['24/7 booking desk','Books, moves and answers texts and DMs',1],['No-show shield','Deposits on long services and two reminders',1],['Rebook nudger','Texts each guest when their cut or color is due',1],['Formula keeper','Saves color formulas and notes per guest',1],['Waitlist filler','Offers cancellations to the waitlist instantly',1],['Reputation engine','Review asks and replies',1],['Retail reorder','Restock list for shampoo and styling products',0],['Morning brief','Book, gaps and deposits before the first guest',1]],
+ create:[['Social post','Before and after: Ava M. balayage, caption ready',''],['Review reply','5-star review on Google, names Maya',''],['Waitlist text','2 open slots Thursday afternoon to 9 waitlisted guests',''],['Retail order','Color line restock, 14 items','$486']]},
+lawn:{label:'Landscaping',biz:'Fieldstone Lawn & Garden',city:'Raleigh, NC',phone:'(919) 555-0164',p:'#2f6b2a',pd:'#14300f',a:'#f2c14e',disp:"'Outfit',sans-serif",
+ h1:'A lawn you never think about. Same crew every week.',sub:'Weekly mowing, seasonal cleanups and design-build projects, with before-and-after photos after every visit.',
+ hours:[['Mon–Sat','7–6'],['Sun','Closed']],
+ unit:'Property',book:'Get a quote',svcs:[['Weekly mowing','Mow, edge, blow, up to ¼ acre',45],['Spring cleanup','Beds, debris, first cut',275],['Mulch install','Per cubic yard, delivered and spread',85],['Aeration & overseed','Core aeration, tall fescue seed',189],['Hedge trimming','Up to 10 shrubs',150],['Patio design-build','Pavers, free 3D design',4800]],
+ how:[['Ask for a quote','We measure your yard from satellite and quote in minutes.'],['Pick a plan','Weekly, bi-weekly or one-time. Change any time.'],['Get photo proof','Before-and-after photos after each visit.'],['Autopay','Billed after service. Pause for vacations in one tap.']],
+ stages:['Lead','Quote sent','Won','Scheduled','Done'],
+ jobs:[['Will F.','14 Ridge Way','Patio design-build',0,4800],['Nora H.','902 Glen Rd','Aeration & overseed',1,189],['Ivan J.','61 Cedar St','Spring cleanup',1,275],['Kim A.','5 Fern Ct','Weekly mowing',2,45],['Otis E.','220 Vale Dr','Mulch install',3,510],['Lia Q.','17 Moss Ln','Hedge trimming',3,150],['Sam Y.','40 Briar Pl','Weekly mowing',4,45]],
+ extra:'Yard size',kpiUnit:'Visits today',
+ cc:'GROUNDS',loopName:'The Grounds Loop',loop:['First cut','Weekly plan','Photo proof sent','Neighbor referral','Denser route'],
+ agents:[['24/7 quote desk','Measures the yard by satellite and quotes',1],['Route planner','Orders the day by street to cut drive time',1],['Photo proof','Sends before and after after each visit',1],['Upsell agent','Offers aeration, mulch and cleanups by season',0],['Rain-day rescheduler','Moves the route and texts everyone',1],['Reputation engine','Review asks and replies',1],['Design drafter','3D patio concepts from a yard photo',0],['Morning brief','Crews, weather and cash before the first cut',1]],
+ create:[['Quote','Will F. · paver patio, 3D design attached','$4,800'],['Review reply','5-star review on Nextdoor',''],['Door hanger','Neighbors of 14 Ridge Way: we are on your street Tuesdays',''],['Invoice','Otis E. · 6 yards mulch installed','$510']]}
+};
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let theme='auto',view='site',tab='today',S={};
+const load=k=>{try{return JSON.parse(localStorage.getItem('cc-'+k))}catch(e){return null}};
+const save=()=>{try{localStorage.setItem('cc-'+theme,JSON.stringify(S[theme]))}catch(e){}};
+const seed=k=>({jobs:T[k].jobs.map((j,i)=>({id:i+1,cust:j[0],item:j[1],svc:j[2],stage:j[3],amt:j[4],src:i%3?'Phone':'Website'})),leads:[{name:T[k].jobs[0][0],svc:T[k].jobs[0][2],when:'Tomorrow 9:00',via:'AI receptionist',status:'Booked'},{name:'Chris P.',svc:T[k].svcs[2][0],when:'Asked for a call back',via:'Missed call, texted back',status:'Needs you'}],fresh:0});
+function st(){if(!S[theme])S[theme]=load(theme)||seed(theme);return S[theme]}
+
+const ALT={
+ auto:['Red SUV raised on a lift in a clean shop at golden hour','Close-up phone photo of a worn brake rotor sent to the customer','You see what we see. Photos of every part, before you approve a dime.'],
+ home:['Plumber installing a new water heater in a tidy utility room','Branded service van parked outside a home at dusk','On time, in the driveway, with the price agreed before we start.'],
+ salon:['Stylist finishing a balayage in a plum-toned boutique salon','Close-up of a balayage brush painting color onto hair','Your color, your stylist, your chair. Booked in two taps.'],
+ lawn:['Freshly striped lawn in front of a craftsman home','Paver patio glowing at twilight','Weekly cuts to full patios, all tracked from one text.']};
+const scenes={
+auto:c=>`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="300" fill="${c.pd}"/><rect x="30" y="30" width="340" height="230" fill="#e9e6e1"/><g fill="#d3cfc9">${[0,1,2,3,4,5,6].map(i=>`<rect x="30" y="${36+i*20}" width="340" height="12"/>`).join('')}</g><rect x="30" y="190" width="340" height="70" fill="#8d8a86"/><rect x="30" y="190" width="340" height="6" fill="#b9b6b1"/><rect x="95" y="150" width="14" height="80" fill="${c.p}"/><rect x="291" y="150" width="14" height="80" fill="${c.p}"/><rect x="85" y="146" width="230" height="10" rx="3" fill="#2b2b2b"/><path d="M95 132 q8-34 50-38 l60-4 q34 0 56 22 l30 4 q20 4 20 18 v8 H95z" fill="${c.p}"/><path d="M152 100 l46-4 q22 0 40 18 h-90z" fill="#bfe0f0"/><path d="M95 132 h216 v8 H95z" fill="#00000033"/><g fill="#1b1b1b"><circle cx="140" cy="140" r="17"/><circle cx="270" cy="140" r="17"/></g><g fill="#9a9a9a"><circle cx="140" cy="140" r="7"/><circle cx="270" cy="140" r="7"/></g><rect x="0" y="260" width="400" height="40" fill="#2a2a2a"/><rect x="30" y="268" width="80" height="5" fill="${c.a}"/><rect x="150" y="268" width="80" height="5" fill="${c.a}"/><rect x="270" y="268" width="80" height="5" fill="${c.a}"/></svg>`,
+home:c=>`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="300" fill="#cfe6f7"/><circle cx="330" cy="60" r="26" fill="#fff6d6"/><rect y="250" width="400" height="50" fill="#7aa36b"/><path d="M90 140 L200 60 L310 140z" fill="${c.pd}"/><rect x="105" y="138" width="190" height="115" fill="#fbfbfb"/><rect x="105" y="138" width="190" height="6" fill="#00000018"/><rect x="125" y="160" width="60" height="44" fill="#bfe0f0"/><rect x="215" y="160" width="60" height="44" fill="#bfe0f0"/><rect x="183" y="210" width="34" height="43" fill="${c.p}"/><path d="M140 253 v-22 h20 v-14 h50 v14 h40 v22" fill="none" stroke="${c.p}" stroke-width="6"/><rect x="236" y="214" width="26" height="36" rx="4" fill="#9fb2c2"/><rect x="236" y="214" width="26" height="6" rx="3" fill="#d5dee6"/><g transform="translate(40 190)"><rect x="0" y="0" width="44" height="30" rx="6" fill="${c.p}"/><rect x="40" y="10" width="20" height="20" rx="4" fill="${c.p}"/><circle cx="12" cy="32" r="8" fill="#222"/><circle cx="48" cy="32" r="8" fill="#222"/><rect x="6" y="6" width="18" height="10" fill="#bfe0f0"/></g></svg>`,
+salon:c=>`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="300" fill="${c.pd}"/><rect y="230" width="400" height="70" fill="#e9dfe3"/><g fill="#4a1532">${[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${i*46}" y="0" width="22" height="230" opacity=".45"/>`).join('')}</g><circle cx="200" cy="105" r="62" fill="#f3e9ec"/><circle cx="200" cy="105" r="54" fill="#cfe3ea"/><path d="M168 82 q30-22 60 0" stroke="#fff" stroke-width="6" fill="none" opacity=".7"/><rect x="150" y="168" width="100" height="16" rx="6" fill="#1f1f1f"/><path d="M155 184 h90 l-8 44 h-74z" fill="${c.p}"/><rect x="142" y="150" width="14" height="40" rx="6" fill="${c.p}"/><rect x="244" y="150" width="14" height="40" rx="6" fill="${c.p}"/><rect x="194" y="228" width="12" height="30" fill="#9a9a9a"/><ellipse cx="200" cy="262" rx="46" ry="7" fill="#b8b8b8"/><g transform="translate(300 150)"><rect x="0" y="40" width="44" height="80" rx="4" fill="#f3e9ec"/><rect x="8" y="14" width="10" height="26" rx="3" fill="${c.a}"/><rect x="24" y="22" width="12" height="18" rx="3" fill="#fff"/></g><g transform="translate(40 120)"><rect x="0" y="0" width="8" height="110" fill="#6b4a2b"/><circle cx="4" cy="-6" r="26" fill="#3d7a4a"/></g></svg>`,
+lawn:c=>`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="300" fill="#dcefd6"/><path d="M0 170 Q120 120 240 160 T400 140 V300 H0z" fill="#8fbf6a"/><path d="M0 210 Q160 170 400 200 V300 H0z" fill="${c.p}"/><g fill="#3f8a37">${[0,1,2,3,4,5,6,7,8,9].map(i=>`<rect x="${i*40}" y="215" width="20" height="85" opacity=".35"/>`).join('')}</g><g><rect x="300" y="110" width="10" height="60" fill="#6b4a2b"/><circle cx="305" cy="100" r="34" fill="#2d6e2a"/><circle cx="290" cy="112" r="20" fill="#3d8a37"/></g><g transform="translate(120 205)"><rect x="0" y="0" width="70" height="24" rx="6" fill="${c.a}"/><rect x="44" y="-20" width="6" height="24" fill="#333"/><rect x="40" y="-24" width="30" height="6" rx="3" fill="#333"/><circle cx="12" cy="28" r="9" fill="#222"/><circle cx="60" cy="28" r="9" fill="#222"/></g></svg>`
+};
+
+function themeVars(){const c=T[theme],r=document.documentElement.style;r.setProperty('--p',c.p);r.setProperty('--pd',c.pd);r.setProperty('--a',c.a);r.setProperty('--disp',c.disp)}
+
+function renderSite(){
+ const c=T[theme];
+ document.getElementById('site').innerHTML=`
+ <header class="snav"><div class="logo">${c.biz}<small>${c.city}</small></div>
+  <nav><a href="#svc">Services</a><a href="#how">How it works</a><a href="#bk">Book</a><a href="#vis">Visit</a></nav>
+  <a class="btn sm" href="#bk">${c.book}</a></header>
+ <section class="band"><div class="wrap hero">
+  <div><h1>${c.h1}</h1><p>${c.sub}</p>
+   <div class="row"><a class="btn" href="#bk">${c.book}</a><span class="btn ghost">${c.phone}</span></div>
+   <div class="open">${c.hours.map(h=>`<span>${h[0]} <b>${h[1]}</b></span>`).join('')}</div></div>
+  <div class="scene"><img src="img/${theme}-hero.jpg" alt="${ALT[theme][0]}"></div></div></section>
+ <section class="band field" id="svc"><div class="wrap"><h2>Flat prices, posted in public.</h2>
+  <div class="svcs">${c.svcs.map(s=>`<div class="svc"><b>${s[0]}</b><span>${s[1]}</span><em>${theme=='home'&&s[0]=='Membership plan'?money(s[2])+'/mo':(s[2]>999?'from ':'')+money(s[2])}</em></div>`).join('')}</div>
+  <p class="note" style="color:#fff;opacity:.8;margin:14px 0 0">Sample business and prices for the template preview.</p></div></section>
+ <section class="band shot"><img src="img/${theme}-band.jpg" alt="${ALT[theme][1]}" loading="lazy"><div class="wrap"><p>${ALT[theme][2]}</p></div></section>
+ <section class="band sec" id="how"><div class="wrap two">
+  <div><h2>How it works</h2><ol class="steps">${c.how.map((h,i)=>`<li><i>${i+1}</i><div><b>${h[0]}</b><br><span class="note" style="font-size:15px">${h[1]}</span></div></li>`).join('')}</ol></div>
+  <form class="book" id="bk"><h2 style="font-size:32px;margin:0">${c.book}</h2>
+   <label for="fName">Name<input id="fName" required autocomplete="name" value=""></label>
+   <label for="fPhone">Mobile<input id="fPhone" required inputmode="tel" autocomplete="tel"></label>
+   <label for="fItem">${c.unit}<input id="fItem" required placeholder="${c.jobs[0][1]}"></label>
+   <label for="fSvc">Service<select id="fSvc">${c.svcs.map(s=>`<option>${s[0]}</option>`).join('')}</select></label>
+   <label for="fWhen">Preferred day<select id="fWhen"><option>Tomorrow morning</option><option>Tomorrow afternoon</option><option>Later this week</option></select></label>
+   <button class="btn" type="submit">${c.book}</button>
+   <div id="bkOk" class="ok" hidden></div>
+   <span class="note">Try it: submit, then open the Command Center above.</span></form>
+ </div></section>
+ <footer class="band foot" id="vis"><div><b>${c.biz}</b>${c.city}</div><div>${c.phone}<br>${c.hours.map(h=>h[0]+' '+h[1]).join(' · ')}</div><div>Powered by AI Gents Command Center</div></footer>`;
+ document.getElementById('bk').addEventListener('submit',e=>{e.preventDefault();
+  const s=st(),v=id=>document.getElementById(id).value.trim(),svc=v('fSvc'),pr=(c.svcs.find(x=>x[0]==svc)||[0,0,0])[2];
+  const id=Math.max(0,...s.jobs.map(j=>j.id))+1;
+  s.jobs.unshift({id,cust:v('fName'),item:v('fItem'),svc,stage:0,amt:pr,src:'Website',isNew:1});
+  s.leads.unshift({name:v('fName'),svc,when:v('fWhen'),via:'Website form',status:'Booked'});s.fresh++;save();
+  const ok=document.getElementById('bkOk');ok.hidden=false;ok.textContent=`Booked, ${v('fName')}. A confirmation text is on its way to ${v('fPhone')}.`;e.target.reset();renderCmd()});
+}
+
+function renderCmd(){
+ const c=T[theme],s=st(),open=s.jobs.filter(j=>j.stage<c.stages.length-1),done=s.jobs.filter(j=>j.stage==c.stages.length-1);
+ const pipe=s.jobs.reduce((a,j)=>a+j.amt,0),avg=pipe/s.jobs.length,aw=s.jobs.filter(j=>j.stage==2).reduce((a,j)=>a+j.amt,0);
+ if(!s.ok)s.ok=[];
+ const pend=c.create.filter((x,i)=>!s.ok.includes(i));
+ const tabs=[['today','Today'],['board','Control: jobs',open.length],['inbox','Capture: inbox',s.leads.filter(l=>l.status=='Needs you').length+s.fresh],['create','Create: approve',pend.length],['schedule','Schedule'],['customers','Customers'],['money','Money'],['growth','Marketing'],['agents','Digital staff']];
+ const titles={today:'Good morning. Here is today.',board:'Job board',inbox:'Every lead, captured',create:'Ready for your sign-off',schedule:"Tomorrow's schedule",customers:'Customers',money:'Invoices and payments',growth:'Marketing autopilot',agents:'Your digital staff'};
+ const need=s.leads.filter(l=>l.status=='Needs you'),aw2=s.jobs.filter(j=>j.stage==2);
+ const move=s.fresh?[`Confirm ${s.fresh} new online booking${s.fresh>1?'s':''}`,'They came in from the website. The AI desk already texted a confirmation; a quick look keeps the schedule honest.']:need.length?[`Call back ${need[0].name}`,`Missed call, texted back automatically. They want ${need[0].svc.toLowerCase()}, and a call in the first hour books most of them.`]:aw2.length?[`Get a yes on ${aw2[0].cust}'s ${money(aw2[0].amt)} job`,'It has waited longest for approval. One call usually closes it.']:pend.length?[`Sign off ${pend.length} item${pend.length>1?'s':''} in Create`,'Drafts are ready. Approve them and the agents send them.']:['Nothing urgent. Go do great work.','The agents have the desk.'];
+ let body='';
+ if(tab=='today')body=`<div class="onemove"><span>Today's one move</span><b>${esc(move[0])}</b><p>${esc(move[1])}</p></div>
+  <form class="ask" id="ask"><label for="askIn" class="note">Just ask it</label><div><input id="askIn" placeholder="Who is waiting on me today?"><button class="btn" type="submit">Ask</button></div><p id="askOut" class="note" aria-live="polite"></p></form>
+  <div class="kpis"><div class="kpi"><span>${c.kpiUnit}</span><b>${open.length}</b><small>${s.jobs.filter(j=>j.src=='Website').length} booked online</small></div><div class="kpi"><span>Open pipeline</span><b>${money(pipe)}</b><small>${s.jobs.length} jobs</small></div><div class="kpi"><span>Waiting on you</span><b>${need.length+pend.length}</b><small>${need.length} call${need.length==1?'':'s'}, ${pend.length} sign-offs</small></div><div class="kpi"><span>Agents on shift</span><b>${c.agents.length}</b><small>${c.agents.filter(a=>a[2]).length} run solo</small></div></div>
+  <div class="panel"><h2>${c.loopName} <span class="note">why every job makes the next one easier</span></h2><div class="loop">${c.loop.map((x,i)=>`<span${i==c.loop.length-1?' class="end"':''}>${x}</span>`).join('')}</div></div>`;
+ if(tab=='board')body=`<div class="kpis">
+   <div class="kpi"><span>${c.kpiUnit}</span><b>${open.length}</b><small>${s.jobs.filter(j=>j.src=='Website').length} booked online</small></div>
+   <div class="kpi"><span>Open pipeline</span><b>${money(pipe)}</b><small>${s.jobs.length} jobs</small></div>
+   <div class="kpi"><span>Waiting on approval</span><b>${money(aw)}</b><small>${s.jobs.filter(j=>j.stage==2).length} jobs, nudge sent</small></div>
+   <div class="kpi"><span>Average ticket</span><b>${money(avg)}</b><small>Ready to collect ${money(done.reduce((a,j)=>a+j.amt,0))}</small></div></div>
+  <div class="board">${c.stages.map((g,i)=>{const js=s.jobs.filter(j=>j.stage==i);return `<div class="col"><h3>${g}<span>${js.length}</span></h3>${js.map(j=>`<div class="card${j.isNew?' new':''}"><b>${esc(j.cust)}</b><span class="meta">${esc(j.item)}</span><span>${esc(j.svc)}</span><div class="act"><span>${money(j.amt)}</span>${i<c.stages.length-1?`<button class="btn sm ghost" data-mv="${j.id}">Move to ${c.stages[i+1]}</button>`:'<span class="tag">Text pay link</span>'}</div></div>`).join('')}</div>`}).join('')}</div>`;
+ if(tab=='inbox')body=`<div class="grid2"><div class="panel"><h2>Every lead, one list</h2><div class="scroll"><table class="stack"><thead><tr><th>Who</th><th>Wants</th><th>When</th><th>Came in via</th><th>Status</th></tr></thead><tbody>${s.leads.map(l=>`<tr><td>${esc(l.name)}</td><td>${esc(l.svc)}</td><td>${esc(l.when)}</td><td>${esc(l.via)}</td><td><span class="tag${l.status=='Needs you'?' hot':''}">${l.status}</span></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h2>AI receptionist, last conversation</h2><div class="ai"><div class="msg">Hi, do you have anything tomorrow for ${c.svcs[0][0].toLowerCase()}?</div><div class="msg bot">Yes, we have 9:00 or 1:30 tomorrow. The flat price is ${money(c.svcs[0][2])}. Which works?</div><div class="msg">9 please</div><div class="msg bot">Booked for 9:00. You'll get a reminder tonight and a text when we're ready for you.</div><span class="note">Answers calls, texts and web chat around the clock, then books straight into the board.</span></div></div></div>`;
+ if(tab=='schedule'){const times=['8:00','9:00','10:30','12:00','1:30','3:00','4:30'];body=`<div class="panel"><h2>Tomorrow <span class="note">${open.length} jobs · reminders go out at 6 pm</span></h2><div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Customer</th><th>${c.unit}</th><th>Service</th><th>Assigned</th></tr></thead><tbody>${open.slice(0,7).map((j,i)=>`<tr><td class="n" style="text-align:left;font-weight:600">${times[i]}</td><td>${esc(j.cust)}</td><td>${esc(j.item)}</td><td>${esc(j.svc)}</td><td>${['Mike','Jess','Carlos'][i%3]}</td></tr>`).join('')}</tbody></table></div></div>`}
+ if(tab=='customers')body=`<div class="panel"><h2>Customers <span class="note">Visit history, ${c.extra.toLowerCase()} and next reminder</span></h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>${c.unit}</th><th>Last service</th><th class="n">Lifetime</th><th>Next reminder</th></tr></thead><tbody>${s.jobs.map((j,i)=>`<tr><td>${esc(j.cust)}</td><td>${esc(j.item)}</td><td>${esc(j.svc)}</td><td class="n">${money(j.amt*(2+i%4))}</td><td>${['In 3 months','In 6 weeks','Next spring','In 5 months'][i%4]}</td></tr>`).join('')}</tbody></table></div></div>`;
+ if(tab=='money'){const inv=s.jobs.map((j,i)=>({...j,no:1040+j.id,stat:j.stage==c.stages.length-1?'Due':j.stage>=3?'Draft':'Estimate'}));body=`<div class="kpis"><div class="kpi"><span>Collected this month</span><b>${money(pipe*3.4)}</b><small>sample</small></div><div class="kpi"><span>Due now</span><b>${money(done.reduce((a,j)=>a+j.amt,0))}</b><small>pay links sent by text</small></div><div class="kpi"><span>Estimates out</span><b>${money(inv.filter(x=>x.stat=='Estimate').reduce((a,j)=>a+j.amt,0))}</b><small>auto follow-up in 48 h</small></div></div>
+  <div class="panel"><h2>Invoices</h2><div class="scroll"><table class="stack"><thead><tr><th>No.</th><th>Customer</th><th>Service</th><th>Status</th><th class="n">Amount</th></tr></thead><tbody>${inv.map(x=>`<tr><td>#${x.no}</td><td>${esc(x.cust)}</td><td>${esc(x.svc)}</td><td><span class="tag${x.stat=='Due'?' hot':''}">${x.stat}</span></td><td class="n">${money(x.amt)}</td></tr>`).join('')}</tbody></table></div></div>`}
+ if(tab=='create')body=`<div class="panel"><h2>Drafted by your agents <span class="note">nothing goes out until you approve</span></h2>${c.create.map((x,i)=>`<div class="row2"><div><span class="tag">${x[0]}</span> <b>${x[1]}</b></div><span class="amt">${x[2]}</span>${s.ok.includes(i)?'<span class="tag hot">Approved, sent</span>':`<button class="btn sm" data-ok="${i}">Approve</button>`}</div>`).join('')}</div>`;
+ if(tab=='agents')body=`<p class="note" style="margin:0"><span class="dot solo"></span> Runs solo &nbsp; <span class="dot sign"></span> You sign off</p><div class="agents">${c.agents.map(a=>`<div class="agent"><span class="dot ${a[2]?'solo':'sign'}"></span><b>${a[0]}</b><span>${a[1]}</span></div>`).join('')}</div>`;
+ if(tab=='growth'){const ch=[['Google',41],['Website',27],['Referrals',18],['Repeat',34],['Facebook',9]],mx=Math.max(...ch.map(x=>x[1]));body=`<div class="grid2"><div class="panel"><h2>Where jobs came from, last 30 days <span class="note">sample</span></h2><div class="bars">${ch.map(x=>`<div class="bar"><span>${x[0]}</span><i style="width:${x[1]/mx*100}%"></i><span>${x[1]} jobs</span></div>`).join('')}</div></div>
+  <div class="panel"><h2>Running on autopilot</h2><div class="scroll"><table><tbody>${[['Review request after every paid job','On'],['Service reminders by text','On'],['Missed-call text back','On'],['Win-back offer at 9 months','On'],['Monthly email to past customers','Draft ready']].map(r=>`<tr><td>${r[0]}</td><td class="n"><span class="tag${r[1]=='On'?'':' hot'}">${r[1]}</span></td></tr>`).join('')}</tbody></table></div></div></div>`}
+ document.getElementById('cmd').innerHTML=`<div class="cc"><aside class="side"><div class="logo">${c.biz}<small>${c.cc} Command Center</small></div>${tabs.map(t=>`<button data-tab="${t[0]}" aria-current="${t[0]==tab}">${t[1]}${t[2]?`<span class="pill">${t[2]}</span>`:''}</button>`).join('')}<span style="margin-top:auto;font-size:12px;opacity:.7;padding:10px">Sample data · resets with the button below</span><button data-reset="1">Reset sample data</button></aside>
+  <main class="main"><div class="mh"><h1>${titles[tab]}</h1><span class="note">${c.label} template · ${c.city}</span></div>${body}</main></div>`;
+}
+
+function renderThemes(){document.getElementById('themes').innerHTML=Object.keys(T).map(k=>`<button data-th="${k}" aria-pressed="${k==theme}">${T[k].label}</button>`).join('')}
+function show(){document.getElementById('site').hidden=view!='site';document.getElementById('cmd').hidden=view!='cmd';
+ document.getElementById('vSite').setAttribute('aria-pressed',view=='site');document.getElementById('vCmd').setAttribute('aria-pressed',view=='cmd')}
+function all(){themeVars();renderThemes();renderSite();renderCmd();show()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.th){theme=b.dataset.th;all();try{localStorage.setItem('cc-theme',theme)}catch(x){}}
+ if(b.id=='vSite'){view='site';show();history.replaceState(null,'','#site')}
+ if(b.id=='vCmd'){view='cmd';if(tab=='inbox')st().fresh=0;renderCmd();show();history.replaceState(null,'','#command')}
+ if(b.dataset.tab){tab=b.dataset.tab;if(tab=='inbox'){st().fresh=0;save()}renderCmd()}
+ if(b.dataset.mv){const j=st().jobs.find(x=>x.id==b.dataset.mv);if(j){j.stage++;j.isNew=0;save();renderCmd()}}
+ if(b.dataset.ok){const s=st();s.ok.push(+b.dataset.ok);save();renderCmd()}
+ if(b.dataset.reset){S[theme]=seed(theme);save();renderCmd()}
+});
+document.addEventListener('submit',e=>{if(e.target.id!='ask')return;e.preventDefault();const q=document.getElementById('askIn').value.toLowerCase(),s=st(),c=T[theme];let a;
+ if(/wait|call|who/.test(q))a=s.leads.filter(l=>l.status=='Needs you').map(l=>l.name+' wants '+l.svc.toLowerCase()).join('; ')||'Nobody is waiting on you right now.';
+ else if(/money|owe|cash|paid|invoice/.test(q))a=money(s.jobs.filter(j=>j.stage==c.stages.length-1).reduce((x,j)=>x+j.amt,0))+' is ready to collect; pay links go out by text.';
+ else if(/tomorrow|schedule|today/.test(q))a=s.jobs.filter(j=>j.stage<c.stages.length-1).length+' jobs on the board. First up: '+s.jobs[0].cust+', '+s.jobs[0].svc.toLowerCase()+'.';
+ else a='In the live product this goes to your AI chief of staff. In this preview, try: who is waiting on me, what is owed, or what is tomorrow.';
+ document.getElementById('askOut').textContent=a});
+try{const q=new URLSearchParams(location.search).get('t');const t=T[q]?q:localStorage.getItem('cc-theme');if(T[t])theme=t}catch(e){}
+if(location.hash=='#command')view='cmd';
+all();
+}
+</script>
+</body>
+</html>
