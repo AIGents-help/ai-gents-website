@@ -5,6 +5,7 @@
 import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
 import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
+import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -162,6 +163,7 @@ function profileFrom(members, rows, settingsRows) {
  const category = settings?.category || prospects.map(x => x.category).find(Boolean) || scans.map(x => x.category).find(Boolean) || '';
  const brand = settings?.brand || (status === 'brand' ? names[0] || '' : '');
  const docs = (rows[DOCS] || []).filter(d => keys.includes(d.profile_key));
+ const brandLib = brandStats(rows.ag_brand_summary, keys);
  const valueItems = (rows[VALUE] || []).filter(v => keys.includes(v.profile_key)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at).localeCompare(String(b.created_at)));
  const course = subs.filter(s => /mastery|course/i.test(s.lead_magnet || '') || s.course_started_at || Number(s.progress_pct) > 0);
  const listSubs = subs.filter(s => !course.includes(s));
@@ -170,6 +172,7 @@ function profileFrom(members, rows, settingsRows) {
  const pills = [];
  if (status === 'brand') pills.push(['Our brand', 'brand']); else if (clients.length) pills.push(['Client', 'client']);
  if (docs.length) pills.push([docs.length + ' doc' + (docs.length > 1 ? 's' : ''), 'docs']);
+ if (brandLib.total) pills.push(['Brand ' + brandLib.onFile + '/8', 'brandlib']);
  if (projects.length) pills.push([projects.length > 1 ? projects.length + ' projects' : 'Project', 'project']);
  if (proposals.length) pills.push([proposals.length > 1 ? proposals.length + ' proposals' : 'Proposal', 'proposal']);
  if (openTasks.length) pills.push([openTasks.length + ' open task' + (openTasks.length > 1 ? 's' : ''), 'task']);
@@ -182,7 +185,7 @@ function profileFrom(members, rows, settingsRows) {
  if (prospects.length) pills.push(['Prospect list', 'prospect']);
  const last = latest([...members.map(m => m.row), ...projects, ...proposals, ...tasks, ...invoices, ...checklist, ...docs, settings].filter(Boolean));
  return {
-  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, docs, valueItems,
+  key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, brandLib, docs, valueItems,
   people: uniq(members.map(m => m.person)), emails: uniq(members.map(m => m.email)), phones: uniq(members.map(m => m.phone)),
   websites: uniq([...members.map(m => m.website), settings?.website]), cities: uniq(members.map(m => m.city)),
   clients, projects, openProjects, proposals, tasks, invoices, checklist, scans, subs, course, inquiries, prospects
@@ -251,7 +254,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
  }
  const count = s => model.profiles.filter(p => s === 'everyone' ? !['internal', 'brand'].includes(p.status) : s === 'all' || p.status === s).length;
  const tabs = [['everyone', 'Clients & prospects'], ['active', 'Active'], ['prospect', 'Prospects'], ['past', 'Past clients'], ['brand', 'Our brands'], ['internal', 'Team & internal'], ['all', 'All']];
- const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Check'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
+ const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['brandlib', 'Brand library'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Check'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
  const owners = uniq(model.profiles.map(p => p.settings?.owner)), cats = uniq(model.profiles.map(p => p.category)).sort(), brands = uniq(model.profiles.map(p => p.brand)).sort();
  const pick = (attr, label, any, list, cur) => '<select ' + attr + ' aria-label="' + label + '"><option value="">' + any + '</option>' + list.map(o => '<option' + (cur === o ? ' selected' : '') + '>' + h(o) + '</option>').join('') + '</select>';
  return '<div class="crm">' +
@@ -311,6 +314,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
   '<p class="tiny muted">Staff only. Clients never see these files, even if they have a portal login.</p>';
  const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
  out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
+ out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
  out.push(docsSection);
  out.push(valueSection(p, rows, h));
 
@@ -484,6 +488,8 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (prof.clients.length) clientAccessWire({ root, supabase, rows, userId, escape, reload, notify, owner, focusClientId: null });
  // Checklist panels inside the profile use the checklist module's own wiring.
  checklistWire({ root, supabase, rows, escape, notify, userId });
+
+ brandWire({ root, supabase, prof, h, notify, userId });
 
  // Documents: bytes stay in the database row and are fetched only when opened.
  const upload = root.querySelector('[data-crm-doc-upload]');
