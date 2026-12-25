@@ -27,6 +27,16 @@
       "permanent": false
     },
     {
+      "source": "/operations",
+      "destination": "/capabilities",
+      "permanent": false
+    },
+    {
+      "source": "/industrial/:path*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/digital-properties/concrete-site",
       "destination": "https://stampandpour.com",
       "permanent": false

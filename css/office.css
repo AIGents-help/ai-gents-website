@@ -587,9 +587,25 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-prices-card{max-height:85vh;overflow:auto;max-width:720px}
 /* Service menu and the Services & billing checklist */
 .svc-group h3{margin:0 0 8px}
+.svc-group-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .svc-row.svc-off{opacity:.6}
-.svc-price{white-space:nowrap;margin-right:6px}
-.svc-switch{display:inline-flex;gap:6px;align-items:center;font-size:.9em;cursor:pointer}
+.svc-list .svc-row{display:grid;grid-template-columns:minmax(0,1fr) 170px 140px 200px;gap:16px}
+.svc-row[hidden]{display:none!important}
+.svc-head{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.svc-list .svc-head{padding:0 0 6px}.svc-list .svc-head+.svc-row{border-top:0}
+.svc-price{color:#e5cf9f}.svc-acts{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:#e5cf9f;font-weight:600;white-space:nowrap}
+.svc-cost strong{display:block;font-weight:600}.main .svc-cost button.link{padding:2px 0;font-size:12px;text-align:left;color:var(--muted);text-decoration:underline dotted;text-underline-offset:3px}.main .svc-cost button.link:hover{color:var(--gold)}
+.main .svc-acts button.svc-steps{border:1px solid var(--gold);padding:4px 9px}
+.svc-cost-steps{margin:0 0 14px;font-size:13px}.svc-cost-steps summary{cursor:pointer}.svc-cost-steps ol{margin:6px 0 0;padding-left:20px;color:var(--muted)}
+.svc-cost .svc-loss{display:block;font-size:11px;color:#f4b1b1}
+.svc-wage{display:inline-flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}.svc-wage .bill-money i{font-style:normal;color:var(--muted)}.crm-toolbar .svc-wage input{width:52px;flex:none;padding:7px 0;border:0;background:none;font-size:14px}
+.svc-costs{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px;min-width:0}.svc-costs legend{padding:0 6px;font-weight:600}.svc-cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}
+.bill-cost small{display:block;font-size:11px;margin-top:2px}
+@media(max-width:1200px){.svc-list .svc-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start}.svc-list .svc-head{display:none}.svc-name,.svc-acts{grid-column:1/-1}.svc-acts{justify-content:flex-start}.svc-list [data-l]::before{content:attr(data-l);display:block;font-size:11px;font-weight:400;color:var(--muted)}}
+.svc-switch{display:inline-flex;gap:8px;align-items:center;font-size:.9em;cursor:pointer;white-space:nowrap}
+.svc-switch input{width:16px;height:16px;margin:0;padding:0;flex:none}
+.svc>.section-head{flex-wrap:nowrap;align-items:flex-start}.svc>.section-head .crm-actions{flex:none}
+@media(max-width:700px){.svc>.section-head{flex-wrap:wrap}}
+.svc-toolbar{align-items:center;gap:10px 20px}.svc-toolbar input[type=search]{flex:0 1 340px;height:40px;padding:8px 12px;font-size:14px}.svc-toolbar .svc-switch{font-size:14px}
 .svc-check-group{margin:8px 0;border:1px solid rgba(127,127,127,.25);border-radius:8px;padding:6px 10px}
 .svc-check-group>summary{cursor:pointer;font-weight:600}
 .svc-check{display:block}
@@ -658,7 +674,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;padding:10px 13px;border-top:1px solid var(--line)}
 .bill-row:first-child{border-top:0}.bill-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
 .bill-head{background:#121418;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
-.bill-row.is-stopped{opacity:.55}.bill-unknown{color:#e5cf9f}
+.bill-row.is-stopped{opacity:.55}
 .bill-status{display:inline-block;border-radius:40px;padding:3px 9px;font-size:11px;white-space:nowrap;background:#2a2d33;color:var(--muted)}
 .bill-live{background:#1f3a2a;color:#9fdcb3}.bill-in_progress{background:#3b3121;color:#e7c994}.bill-planned{background:#262a3a;color:#aab6e6}
 .bill-row button.link,.bill-charges button.link{border:0;background:none;color:var(--gold);padding:4px;font-weight:600}
@@ -720,7 +736,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-menu-g{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin:12px 0 4px}
 .bill-menu-list{list-style:none;margin:0;padding:0;display:grid}
 .bill-menu-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.bill-menu-list li:first-child{border-top:0}
-.bill-menu-list label{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0}.bill-menu-list small{color:var(--muted);white-space:nowrap}
+.bill-menu-list label{display:flex;align-items:center;gap:10px;cursor:pointer;min-width:0}.bill-menu-list small{color:var(--muted);white-space:nowrap}.bill-menu-list .is-on span{color:var(--gold);font-weight:600}
 @media(max-width:700px){.bill-row.bill-svc{grid-template-columns:28px 1fr 1fr;gap:4px 10px}.bill-row.bill-svc>span:nth-child(2){grid-column:2/-1}
  .bill-row.bill-svc>span:nth-child(3){grid-column:2}.bill-row.bill-svc>span:nth-child(4){grid-column:3}.bill-row.bill-svc>span:nth-child(5){grid-column:2/-1}.bill-row.bill-svc>span:last-child{grid-column:2/-1}
  .bill-row.bill-svc>.bill-tick{grid-row:1/span 4;align-self:start;padding-top:2px}.bill-menu-list li{flex-wrap:wrap}}
@@ -737,7 +753,22 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-name{min-width:0;display:flex;flex-direction:column;gap:3px}.bill-name strong,.bill-name .bill-work{overflow-wrap:anywhere}
 .bill-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.bill-meta .bill-status{font-size:10px;padding:2px 7px}
 .bill-meta .bill-edit,.bill-meta .bill-golive{font-size:11px;padding:0;display:inline;border:0;background:none}.bill-meta .bill-edit{color:var(--muted)}.bill-tasks{font-size:11px;color:var(--muted)}
-.bill-std{color:var(--muted)}
+.bill-std{color:var(--muted)}.bill-std small{margin:0}
+.bill-special{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap}.bill-special input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--gold);cursor:pointer}
+.bill-money{white-space:nowrap}
+.bill-svc-head{display:flex;align-items:center;justify-content:flex-end;margin:0 0 8px}
+.bill-head small{text-transform:none;letter-spacing:0;font-size:11px;margin-top:1px}.bill-std .bill-money{color:var(--text)}.bill-std .bill-money+small{margin-top:4px}
+.bill-totals{margin:14px 0 18px;padding:0 13px;display:grid;gap:6px;justify-content:start}.bill-totals>div{display:grid;grid-template-columns:210px auto;gap:14px;align-items:baseline}
+.bill-totals dt{color:var(--muted);font-size:14px}.bill-totals dd{margin:0;font-weight:700;font-size:19px;color:var(--text)}
+.bill-table.is-standard .bill-row.bill-svc{grid-template-columns:26px minmax(0,2.1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}
+@media(max-width:700px){.bill-table.is-standard .bill-row.bill-svc{grid-template-columns:26px 1fr 1fr}.bill-totals>div{grid-template-columns:170px auto}}
+.bill-same{color:var(--text)}
+/* The price in use is highlighted: Standard price normally, Special price when Special case is ticked. Our cost never is. */
+.bill-cost{color:var(--muted)}
+.bill-table.is-standard .bill-svc:not(.bill-head):not(.is-stopped)>.bill-std,.bill-svc:not(.is-stopped)>.bill-charge{color:var(--gold);font-weight:700}
+.bill-table.is-standard .bill-svc:not(.is-stopped)>.bill-std .bill-money,.bill-svc:not(.is-stopped)>.bill-charge .bill-money{color:var(--gold);border-color:var(--gold);background:#2a2419}
+.bill-svc:not(.is-stopped)>.bill-std .bill-money input,.bill-svc:not(.is-stopped)>.bill-charge .bill-money input{color:var(--gold);font-weight:700}
+.bill-std small{font-weight:400}.bill-money+.bill-money{margin-top:5px}
 .bill-money{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#0f1114;max-width:120px}
 .bill-money input{border:0;background:none;padding:7px 0;width:100%;min-width:0;color:var(--text)}.bill-money:focus-within{border-color:var(--gold)}
 .bill-charge small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
@@ -772,8 +803,13 @@ form[data-proposal-decision] .btn{white-space:normal}
 .task-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .checklist-item .task-row{padding:2px 0}.checklist-item.is-done .task-more>summary strong{text-decoration:line-through;color:var(--muted)}
 .checklist-done[disabled]>summary{cursor:default;opacity:.6}.checklist-print{margin-top:12px}
-.step-dialog{width:min(100%,680px)}.step-list{margin:0 0 12px;padding-left:22px;display:grid;gap:12px}
-.step-edit{display:grid;gap:6px}.step-edit textarea{min-height:56px}.step-edit-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.step-dialog{width:min(100%,920px)}.step-intro{font-size:14px}.step-list{margin:0 0 16px;padding:0;list-style:none;counter-reset:step;display:grid;gap:14px}
+.step-edit{display:grid;gap:8px;position:relative;padding:16px 16px 12px 54px;border:1px solid var(--line);border-radius:10px;background:var(--raised);counter-increment:step}.step-edit::before{content:counter(step);position:absolute;left:14px;top:20px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);color:var(--gold);font-weight:700;font-size:14px}
+.step-dialog textarea,.svc-dialog textarea{min-height:0;resize:none;overflow:hidden;line-height:1.55}.step-edit textarea{font-size:15px}.step-edit .step-title{font-size:16px;font-weight:600;padding:9px 13px}
+.step-dialog,.svc-dialog{max-height:94vh;max-height:94dvh;padding-bottom:0}.step-dialog .dialog-buttons,.svc-dialog .dialog-buttons{position:sticky;bottom:0;margin:20px -30px 0;padding:14px 30px;background:var(--surface);border-top:1px solid var(--line)}
+.svc-dialog{width:min(100%,860px)}.svc-dialog form{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.svc-dialog form>.svc-wide,.svc-dialog form>fieldset,.svc-dialog form>.svc-switch,.svc-dialog form>.dialog-buttons{grid-column:1/-1}.svc-dialog fieldset{min-width:0}.svc-dialog .svc-cost-steps{font-size:14px}
+@media(max-width:640px){.step-dialog,.svc-dialog{padding:20px 16px 0}.step-dialog .dialog-buttons,.svc-dialog .dialog-buttons{margin:16px -16px 0;padding:12px 16px}.step-edit{padding:12px}.step-edit::before{position:static}.svc-dialog form{grid-template-columns:minmax(0,1fr)}}
+.step-edit-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.step-edit-foot button.link{border:0;background:none;color:#f4b1b1;font-size:13px;font-weight:600;padding:6px 0}
 /* The tick box is its own tap target, set apart from the task name so a tap on the name only opens it */
 .task-tick-wrap{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:-8px 4px -8px -10px;border-radius:8px;cursor:pointer}
 .task-tick-wrap:hover{background:rgba(200,169,110,.08)}

@@ -5,6 +5,7 @@
 // fees here are the same figures as on their Services & billing sheet. Leads are counted from saved website
 // requests. Nothing here charges anyone. Staff only.
 import { buildProfiles, crmSetOpen } from '/js/office-crm.js';
+import { feesNow } from '/js/office-crm-billing.js';
 import { priceText, toCents, dollars } from '/js/office-services.js';
 import { tasksOnTick, tasksOnUntick } from '/js/office-service-tasks.js';
 
@@ -22,14 +23,6 @@ const day = s => s ? new Date(s).toLocaleDateString('en-US', { month: 'short', d
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 const running = f => f.status !== 'stopped';
 
-// What a service line bills: { once, monthly, yearly } in cents.
-export function feesOf(f) {
- const o = { once: 0, monthly: 0, yearly: 0 };
- if (f.charge !== 'own') return o;
- if (has(f.charge_cents)) o[f.charge_period === 'monthly' ? 'monthly' : f.charge_period === 'yearly' ? 'yearly' : 'once'] += Number(f.charge_cents);
- if (has(f.monthly_charge_cents)) o.monthly += Number(f.monthly_charge_cents);
- return o;
-}
 // "[Town] Media" lines from a request's message.
 const field = (message, name) => { const m = String(message || '').match(new RegExp('^\\[' + name + '\\] (.+)$', 'm')); return m ? m[1].trim() : ''; };
 const isTest = r => /^test\b/i.test(String(r.first_name || '').trim()) || /^test\b/i.test(field(r.message, 'Name'));
@@ -37,7 +30,12 @@ export function leadsFor(site, rows) {
  const want = String(site.lead_source || '').toLowerCase();
  return (rows.inquiries || []).filter(r => String(r.source || '').toLowerCase() === want && !isTest(r)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
-const people = (rows, staffEmail) => { const m = buildProfiles(rows, { staffEmail }); return { ...m, of: f => m.profileOf.get(f.profile_key) || null }; };
+const people = (rows, staffEmail) => {
+ const m = buildProfiles(rows, { staffEmail });
+ const of = f => m.profileOf.get(f.profile_key) || null;
+ const menu = new Map((rows.ag_billable_items || []).map(s => [s.id, s]));
+ const info = f => { const p = of(f), keys = p ? p.records.map(r => r.key) : [f.profile_key]; return (rows.ag_crm_billing || []).filter(b => keys.includes(b.profile_key)).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0] || null; };
+ return { ...m, menu, of, info, fees: f => feesNow(f, info(f), menu) }; };
 const anchorOf = p => { const c = p.clients.find(x => x.status === 'active') || p.clients[0]; return { key: c ? 'ag_clients:' + c.id : p.key, clientId: c ? c.id : null }; };
 const choices = model => model.profiles.filter(p => !['internal', 'brand'].includes(p.status)).sort((a, b) => a.name.localeCompare(b.name)).map(p => [p.key, p.name + (p.status === 'prospect' ? ' (prospect)' : '')]);
 
@@ -52,7 +50,7 @@ export function leadSitesPage({ rows, escape: h, staffEmail }) {
  let rented = 0, rent = 0, web = 0, all = 0;
  const lines = sites.map(s => {
   const f = (rows[FEATURES] || []).find(x => x.lead_site_id === s.id && running(x)), leads = leadsFor(s, rows);
-  const fees = f ? feesOf(f) : null; if (f) { rented++; rent += fees.monthly; } web += Number(s.domain_cost_cents) || 0; all += leads.length;
+  const fees = f ? m.fees(f) : null; if (f) { rented++; rent += fees.monthly; } web += Number(s.domain_cost_cents) || 0; all += leads.length;
   const name = s.domain && s.status === 'live' ? '<a class="bill-work" href="https://' + h(s.domain) + '" target="_blank" rel="noopener">' + h(s.name) + ' ↗</a>' : '<strong>' + h(s.name) + '</strong>';
   const list = leads.length ? '<details class="rent-leads"><summary>' + plural(leads.length, 'lead') + ', newest ' + h(day(leads[0].created_at)) + '</summary><ul class="crm-lines">' + leads.slice(0, 50).map(r =>
    '<li><span><strong>' + h(field(r.message, 'Name') || r.first_name || 'No name') + '</strong><small>' + h([field(r.message, 'Project') || r.industry, field(r.message, 'Town')].filter(Boolean).join(' · ')) + '</small></span><span class="crm-line-side">' + h([field(r.message, 'Phone'), day(r.created_at)].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul></details>' : '';
@@ -77,10 +75,10 @@ export function leadSitesPage({ rows, escape: h, staffEmail }) {
 const isTemplateLine = f => !!f.template_key || [OFF_THE_RACK, TAILORED].includes(f.billable_item_id);
 export function offTheRackPage({ rows, escape: h, staffEmail }) {
  if (rows.__missing?.includes(ORDERS)) return off('Off the Rack', h);
- const m = people(rows, staffEmail), menu = new Map((rows.ag_billable_items || []).map(s => [s.id, s]));
+ const m = people(rows, staffEmail), menu = m.menu;
  const lines = (rows[FEATURES] || []).filter(isTemplateLine).sort((a, b) => (a.status === 'stopped') - (b.status === 'stopped') || String(b.created_at).localeCompare(String(a.created_at)));
- const on = lines.filter(running), monthly = on.reduce((t, f) => t + feesOf(f).monthly, 0);
- const row = f => { const fees = feesOf(f), url = /^https:\/\/[^\s"'<>]+$/.test(f.work_url || '') ? f.work_url : '';
+ const on = lines.filter(running), monthly = on.reduce((t, f) => t + m.fees(f).monthly, 0);
+ const row = f => { const fees = m.fees(f), url = /^https:\/\/[^\s"'<>]+$/.test(f.work_url || '') ? f.work_url : '';
   return '<div class="rent-item"><div class="rent-row rent-tpl' + (running(f) ? '' : ' is-stopped') + '" role="row"><span role="cell" class="rent-name">' + openClient(f, m, h) + (url ? '<small><a href="' + h(url) + '" target="_blank" rel="noopener">' + h(url.replace(/^https:\/\/|\/$/g, '')) + ' ↗</a></small>' : '') + '</span>' +
    cell('Template', f.template_key ? '<a href="/templates/demo?t=' + h(f.template_key) + '" target="_blank" rel="noopener">' + h(label(TEMPLATES, f.template_key)) + ' ↗</a>' : '<span class="muted">Not set</span>') +
    cell('Version', f.billable_item_id === TAILORED ? 'Tailored' : 'Off the Rack') + cell('Setup fee', fees.once ? h(cash(fees.once)) : 'None') + cell('Monthly fee', h(cash(fees.monthly)) + '/mo') +
@@ -125,7 +123,6 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
  const money = (v, name) => { if (!v) return 0; const c = toCents(v); if (c === null) { notify('Please enter ' + name + ' as a number, like 99 or 99.50.'); return null; } return c; };
  const webHost = v => { if (!v) return ''; const d = String(v).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0]; return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : null; };
  const nextOrder = key => Math.max(0, ...(rows[FEATURES] || []).filter(f => f.profile_key === key).map(f => f.sort_order || 0)) + 1;
- const info = key => (rows.ag_crm_billing || []).find(b => b.profile_key === key) || null;
  // A client's name opens their profile: the menu button's own click then shows the CRM.
  root.querySelectorAll('[data-rent-client]').forEach(b => b.addEventListener('click', () => { crmSetOpen(b.dataset.rentClient); }, true));
 
@@ -154,7 +151,7 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
   const f = (rows[FEATURES] || []).find(x => x.lead_site_id === s.id && running(x)), who = f && m.of(f);
   const stop = () => save(supabase.from(FEATURES).update({ status: 'stopped', updated_at: now() }).eq('id', f.id));
   dialog({ title: 'Who rents ' + s.name + '?', h, note: 'This puts the rent on their Services & billing sheet. It charges and tells nobody. If they are not in the list, add them in the CRM first.',
-   fields: [['who', 'Contractor', { required: true, options: [['', 'Choose one'], ...choices(m)], value: who?.key }], ['rent', 'Rent a month, in dollars (0 for a free trial)', { required: true, money: true, value: f ? dollars(feesOf(f).monthly) : '' }],
+   fields: [['who', 'Contractor', { required: true, options: [['', 'Choose one'], ...choices(m)], value: who?.key }], ['rent', 'Rent a month, in dollars (0 for a free trial)', { required: true, money: true, value: f ? dollars(m.fees(f).monthly) : '' }],
     ['status', 'State', { options: STATE.filter(x => ['to_do', 'in_progress', 'live'].includes(x[0])), value: f?.status || 'to_do' }]],
    extra: f ? { label: 'End the rental', run: async () => { if (!confirm('Take ' + (who?.name || 'this contractor') + ' off ' + s.name + '? It stays under Stopped on their billing sheet.')) return false; if (!await stop()) return false; notify(s.name + ' has no contractor now.'); await reload(); return true; } } : null,
    onSubmit: async v => {
@@ -171,18 +168,17 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
  }));
 
  root.querySelectorAll('[data-rent-tpl]').forEach(b => b.addEventListener('click', () => {
-  const f = (rows[FEATURES] || []).find(x => x.id === b.dataset.rentTpl) || null, menu = id => (rows.ag_billable_items || []).find(s => s.id === id) || {};
-  const std = id => ({ once: Number(menu(id).price_cents) || 0, monthly: Number(menu(id).monthly_cents) || 0 }), fees = f ? feesOf(f) : std(OFF_THE_RACK);
+  const f = (rows[FEATURES] || []).find(x => x.id === b.dataset.rentTpl) || null, item = id => m.menu.get(id) || {};
   const versions = [[OFF_THE_RACK, 'Off the Rack'], [TAILORED, 'Tailored']];
-  const el = dialog({ title: f ? (m.of(f)?.name || 'Template') : 'Add a client to a template', h, submit: f ? 'Save' : 'Add', note: 'The fees go on their Services & billing sheet, and the steps go on their task list. Nothing here charges anyone.',
+  dialog({ title: f ? (m.of(f)?.name || 'Template') : 'Add a client to a template', h, submit: f ? 'Save' : 'Add', note: 'The price comes from the Service menu. For a different one, use Special case on their profile. The steps go on their task list. Nothing here charges anyone.',
    fields: [...(f ? [] : [['who', 'Client', { required: true, options: [['', 'Choose one'], ...choices(m)] }]]), ['tpl', 'Template', { required: true, options: [['', 'Choose one'], ...TEMPLATES], value: f?.template_key }],
-    ['version', 'Version', { options: versions, value: f?.billable_item_id || OFF_THE_RACK }], ['setup', 'Setup fee, in dollars', { money: true, value: dollars(fees.once) }], ['monthly', 'Monthly fee, in dollars', { required: true, money: true, value: dollars(fees.monthly) }],
+    ['version', 'Version', { options: versions.map(([id, l]) => [id, l + ', ' + priceText(item(id))]), value: f?.billable_item_id || OFF_THE_RACK }],
     ['url', 'Their web address (optional)', { value: f?.work_url }], ['status', 'State', { options: f ? STATE : STATE.filter(x => x[0] !== 'stopped'), value: f?.status || 'to_do' }]],
    onSubmit: async v => {
-    const once = money(v.setup, 'the setup fee'), mo = money(v.monthly, 'the monthly fee'), host = webHost(v.url); if (once === null || mo === null) return false;
+    const host = webHost(v.url), once = has(item(v.version).price_cents) ? Number(item(v.version).price_cents) : null, mo = Number(item(v.version).monthly_cents) || 0;
     if (host === null) { notify('Please enter a web address, like example.com.'); return false; }
-    const row = { template_key: v.tpl, billable_item_id: v.version, label: label(versions, v.version), status: v.status, work_url: host ? 'https://' + host : null, charge: 'own',
-     charge_cents: once || mo, charge_period: once ? 'one_time' : 'monthly', monthly_charge_cents: once ? mo : null, updated_at: now() };
+    const row = { template_key: v.tpl, billable_item_id: v.version, label: label(versions, v.version), status: v.status, work_url: host ? 'https://' + host : null, updated_at: now(),
+     ...(f && f.billable_item_id === v.version ? {} : { charge: 'own', charge_cents: once ?? mo, charge_period: once !== null ? 'one_time' : 'monthly', monthly_charge_cents: once !== null ? mo : null, special_case: false }) };
     const was = !!f && running(f); let feature, clientId, name;
     if (f) {
      feature = { ...f, ...row }; name = m.of(f)?.name || 'Client'; clientId = m.of(f) ? anchorOf(m.of(f)).clientId : null;
@@ -194,12 +190,9 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
     }
     try {
      if (was && v.status === 'stopped') await tasksOnUntick({ supabase, rows, feature });
-     else if (v.status !== 'stopped' && !was) await tasksOnTick({ supabase, rows, feature, clientId, info: info(feature.profile_key), userId: null });
+     else if (v.status !== 'stopped' && !was) await tasksOnTick({ supabase, rows, feature, clientId, info: m.info(feature), userId: null });
     } catch (e) { notify('Saved, but the task list could not be updated: ' + (e.message || e)); await reload(); return true; }
     notify(f ? 'Saved.' : name + ' added.'); await reload(); return true;
    } });
-  // Picking a version fills in its Service menu prices.
-  const q = n => el.querySelector('[name=' + n + ']');
-  q('version').onchange = () => { const s = std(q('version').value); q('setup').value = dollars(s.once); q('monthly').value = dollars(s.monthly); };
  }));
 }

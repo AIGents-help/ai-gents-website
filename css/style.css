@@ -388,3 +388,18 @@
 /* Main menu with Off the Rack and Digital Properties: tighter on laptops, the menu button below that. */
 @media(min-width:1241px){.site-nav .nav-inner{width:min(1400px,calc(100% - 48px));gap:18px}.site-nav .nav-links{gap:clamp(11px,1.25vw,20px)}.site-nav .nav-links a{white-space:nowrap}}
 @media(min-width:1241px) and (max-width:1420px){.site-nav .nav-links{gap:12px}.site-nav .nav-links a{font-size:.8rem}.site-nav .nav-links .nav-action{padding:9px 11px}}
+/* Portfolio banners: copy on the left, a fanned collage of real screens on the right. */
+.project-card.banner-card{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;min-height:0;margin-bottom:18px;padding:32px 40px 32px 32px}
+.banner-copy{display:flex;flex-direction:column;align-items:flex-start}
+.banner-collage{position:relative;aspect-ratio:16/10}
+.banner-shot{position:absolute;width:52%;border:3px solid #232931;box-shadow:0 18px 30px #000a,0 0 0 1px #bba06e;background:#1a1d21;overflow:hidden;transition:transform .4s ease}
+.banner-shot img{display:block;width:100%;height:auto}
+.banner-shot b{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:#0c0c0ce6;color:#f3d7a5;font:600 .7rem var(--sans);letter-spacing:.06em}
+.banner-shot:nth-child(1){left:1%;top:5%;transform:rotate(-6deg)}
+.banner-shot:nth-child(2){right:1%;top:3%;transform:rotate(5deg)}
+.banner-shot:nth-child(3){left:3%;bottom:4%;transform:rotate(4deg)}
+.banner-shot:nth-child(4){right:2%;bottom:3%;width:60%;transform:rotate(-2deg)}
+.banner-card:hover .banner-shot:nth-child(4),.banner-card:focus-visible .banner-shot:nth-child(4){transform:rotate(0deg) translateY(-5px)}
+@media(max-width:920px){.project-card.banner-card{grid-template-columns:1fr;gap:30px;padding:26px}}
+@media(max-width:480px){.banner-shot b{font-size:.6rem;padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){.banner-shot{transition:none}.banner-card:hover .banner-shot:nth-child(4),.banner-card:focus-visible .banner-shot:nth-child(4){transform:rotate(-2deg)}}

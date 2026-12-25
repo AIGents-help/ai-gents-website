@@ -42,7 +42,7 @@
   const form = document.querySelector('#inquiry-form');
   if (!form) return;
   const choice = new URLSearchParams(location.search).get('service');
-  const choices = {platform:'Proprietary business platform', workflow:'Field to Flow assessment', documents:'Workflow and documents', advisory:'Field to Flow assessment', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
+  const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
   if (choices[choice]) form.elements.service.value = choices[choice];
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

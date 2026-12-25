@@ -4,7 +4,7 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire, checklistCount } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
-import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
+import { costOf, wageCents, menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
 import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
 import { investigatePanel, investigateWire } from '/js/office-investigate.js';
@@ -349,7 +349,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // Investigation toolkit: in the main column for prospects, under More for clients so their layout stays as it is.
  if (!p.clients.length) out.push(toolkit);
 
- // The old service menu checklist is now the Services & billing list above.
+ // The old service menu checklist is now the Services they want list above.
  if (p.clients.length) {
   const ids = p.clients.map(c => c.id), by = k => (rows[k] || []).filter(r => ids.includes(r.client_id));
   const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [] };
@@ -414,7 +414,7 @@ function valueSection(p, rows, h) {
  const figures = '<div class="crm-figures">' + [
   ['Full value', per(t.valueOnce, t.valueMonthly)], ['Charging', per(t.chargedOnce, t.chargedMonthly)],
   ['Giving away', per(t.giftOnce, t.giftMonthly)], ['First-year value', money(t.firstYearValue)], ['First-year charged', money(t.firstYearCharged)],
-  ...(t.costOnce || t.costMonthly ? [['Our cost (vendors, materials)', per(t.costOnce, t.costMonthly)]] : [])
+  ...(t.costOnce || t.costMonthly ? [['Our cost (time, vendors, materials)', per(t.costOnce, t.costMonthly)]] : [])
  ].map(([k, v]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong></div>').join('') + '</div>';
  const lineHtml = i => {
   const q = Number(i.quantity) || 1, m = i.billing === 'monthly', unit = m ? '/mo' : '', v = lineValue(i, menuById), c = lineCharged(i, menuById);
@@ -561,10 +561,10 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   const mine = lines.filter(i => i.billable_item_id === svc.id);
   c.disabled = true;
   if (c.checked) {
-   const base = { profile_key: prof.key, billable_item_id: svc.id, label: svc.name, quantity: Math.max(1, Number(svc.min_quantity) || 1), value_override: false, charged_cents: null, cost_cents: svc.cost_cents ?? null, notes: null };
+   const base = { profile_key: prof.key, billable_item_id: svc.id, label: svc.name, quantity: Math.max(1, Number(svc.min_quantity) || 1), value_override: false, charged_cents: null, notes: null }, cost = costOf(svc, wageCents(rows));
    const add = [];
-   if (svc.price_cents !== null && svc.price_cents !== undefined || svc.monthly_cents === null || svc.monthly_cents === undefined) add.push({ ...base, billing: 'one_time', sort_order: nextSort() });
-   if (svc.monthly_cents !== null && svc.monthly_cents !== undefined) add.push({ ...base, billing: 'monthly', sort_order: nextSort() + 1 });
+   if (svc.price_cents !== null && svc.price_cents !== undefined || svc.monthly_cents === null || svc.monthly_cents === undefined) add.push({ ...base, billing: 'one_time', cost_cents: cost.once, sort_order: nextSort() });
+   if (svc.monthly_cents !== null && svc.monthly_cents !== undefined) add.push({ ...base, billing: 'monthly', cost_cents: cost.monthly, sort_order: nextSort() + 1 });
    if (await run('Could not add ' + svc.name, () => supabase.from(VALUE).insert(add))) { notify(svc.name + ' added.'); await reload(); } else { c.checked = false; c.disabled = false; }
   } else {
    if (!confirm('Take ' + svc.name + ' off ' + prof.name + '\u2019s sheet?' + (mine.some(i => i.value_override || i.charged_cents !== null) ? ' The price or charge you set for this client goes with it.' : ''))) { c.checked = true; c.disabled = false; return; }
