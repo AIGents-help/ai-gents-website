@@ -803,8 +803,13 @@ form[data-proposal-decision] .btn{white-space:normal}
 .task-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .checklist-item .task-row{padding:2px 0}.checklist-item.is-done .task-more>summary strong{text-decoration:line-through;color:var(--muted)}
 .checklist-done[disabled]>summary{cursor:default;opacity:.6}.checklist-print{margin-top:12px}
-.step-dialog{width:min(100%,680px)}.step-list{margin:0 0 12px;padding-left:22px;display:grid;gap:12px}
-.step-edit{display:grid;gap:6px}.step-edit textarea{min-height:56px}.step-edit-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.step-dialog{width:min(100%,920px)}.step-intro{font-size:14px}.step-list{margin:0 0 16px;padding:0;list-style:none;counter-reset:step;display:grid;gap:14px}
+.step-edit{display:grid;gap:8px;position:relative;padding:16px 16px 12px 54px;border:1px solid var(--line);border-radius:10px;background:var(--raised);counter-increment:step}.step-edit::before{content:counter(step);position:absolute;left:14px;top:20px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);color:var(--gold);font-weight:700;font-size:14px}
+.step-dialog textarea,.svc-dialog textarea{min-height:0;resize:none;overflow:hidden;line-height:1.55}.step-edit textarea{font-size:15px}.step-edit .step-title{font-size:16px;font-weight:600;padding:9px 13px}
+.step-dialog,.svc-dialog{max-height:94vh;max-height:94dvh;padding-bottom:0}.step-dialog .dialog-buttons,.svc-dialog .dialog-buttons{position:sticky;bottom:0;margin:20px -30px 0;padding:14px 30px;background:var(--surface);border-top:1px solid var(--line)}
+.svc-dialog{width:min(100%,860px)}.svc-dialog form{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.svc-dialog form>.svc-wide,.svc-dialog form>fieldset,.svc-dialog form>.svc-switch,.svc-dialog form>.dialog-buttons{grid-column:1/-1}.svc-dialog fieldset{min-width:0}.svc-dialog .svc-cost-steps{font-size:14px}
+@media(max-width:640px){.step-dialog,.svc-dialog{padding:20px 16px 0}.step-dialog .dialog-buttons,.svc-dialog .dialog-buttons{margin:16px -16px 0;padding:12px 16px}.step-edit{padding:12px}.step-edit::before{position:static}.svc-dialog form{grid-template-columns:minmax(0,1fr)}}
+.step-edit-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.step-edit-foot button.link{border:0;background:none;color:#f4b1b1;font-size:13px;font-weight:600;padding:6px 0}
 /* The tick box is its own tap target, set apart from the task name so a tap on the name only opens it */
 .task-tick-wrap{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:-8px 4px -8px -10px;border-radius:8px;cursor:pointer}
 .task-tick-wrap:hover{background:rgba(200,169,110,.08)}
