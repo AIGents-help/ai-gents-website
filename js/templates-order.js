@@ -13,13 +13,14 @@
   const say = (text, bad) => { status.textContent = text; status.classList.toggle('err', !!bad); };
   const call = (name, body) => fetch(FN + name, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(body) })
     .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || 'Failed'), { data: d }); return d; });
-  const agreement = () => { const p = prices[val('plan')]; return 'I agree to pay ' + (p.setup ? usd(p.setup + p.monthly) + ' today, then ' : '') + usd(p.monthly) + ' every month until I cancel.'; };
+  const agreement = () => { const p = prices[val('plan')]; return 'I agree to pay ' + (p.setup ? usd(p.setup + p.monthly) + ' plus sales tax today, then ' : '') + usd(p.monthly) + ' plus sales tax every month until I cancel.'; };
 
   const paint = () => {
     document.querySelectorAll('[data-price]').forEach(el => { const [plan, k] = el.dataset.price.split('.'); el.textContent = usd(prices[plan][k]); });
     const p = prices[val('plan')];
-    document.getElementById('order-today').textContent = checkout ? 'Today: ' + usd(p.setup + p.monthly) + (p.setup ? ' (' + usd(p.setup) + ' setup and ' + usd(p.monthly) + ' for the first month)' : ' for the first month') : (p.setup ? usd(p.setup) + ' setup, then ' : '') + usd(p.monthly) + ' a month';
-    document.getElementById('order-later').textContent = checkout ? 'Then ' + usd(p.monthly) + ' every month. It renews by itself on the same card until you cancel.' : 'Nothing is charged now. We write back to you first.';
+    document.getElementById('order-today').textContent = checkout ? 'Today: ' + usd(p.setup + p.monthly) + ' plus sales tax' + (p.setup ? ' (' + usd(p.setup) + ' setup and ' + usd(p.monthly) + ' for the first month)' : ' for the first month') : (p.setup ? usd(p.setup) + ' setup, then ' : '') + usd(p.monthly) + ' a month, plus sales tax';
+    document.getElementById('order-later').textContent = checkout ? 'Then ' + usd(p.monthly) + ' plus sales tax every month. It renews by itself on the same card until you cancel.' : 'Nothing is charged now. We write back to you first.';
+    document.getElementById('order-refund').hidden = !p.setup;
     document.getElementById('order-cancel').hidden = !checkout;
     document.getElementById('order-agree').textContent = checkout ? agreement() : 'AI Gents may contact me about this order.';
     button.textContent = checkout ? 'Continue to payment' : 'Send my order request';
@@ -42,7 +43,7 @@
         const d = await call('template-checkout', { action: 'start', plan: val('plan'), template: val('template'), business: val('business'), trade: val('trade'), name: val('name'), phone: val('phone'), email: val('email'), website: val('website'), agreed: agreement(), shown: p });
         location.href = d.url; return;
       }
-      const message = ['[Order request] ' + NAMES[val('plan')], '[Template] ' + template, '[Trade] ' + val('trade'), '[Phone] ' + val('phone'), '[Price shown] ' + (p.setup ? usd(p.setup) + ' setup, then ' : '') + usd(p.monthly) + ' a month'].join('\n');
+      const message = ['[Order request] ' + NAMES[val('plan')], '[Template] ' + template, '[Trade] ' + val('trade'), '[Phone] ' + val('phone'), '[Price shown] ' + (p.setup ? usd(p.setup) + ' setup, then ' : '') + usd(p.monthly) + ' a month, plus sales tax'].join('\n');
       await call('submit-inquiry', { first_name: val('name'), last_name: '', email: val('email'), company: val('business'), role: null, industry: val('trade'), message, website: val('website'), source: 'Off the Rack order request' });
       form.reset(); paint(); say('Thank you. We have your request and will write back by email.'); button.disabled = false;
     } catch (error) {
@@ -61,7 +62,7 @@
     show('Checking your payment…', []);
     call('template-checkout', { action: 'confirm', session_id: session }).then(d => {
       show('Thank you. Your order is in.', [
-        (d.mode === 'test' ? 'This was a test, so no money moved. ' : '') + NAMES[d.plan] + ' for ' + d.business + '. You paid ' + usd(d.paid) + ' today, and ' + usd(d.monthly) + ' renews every month until you cancel.',
+        (d.mode === 'test' ? 'This was a test, so no money moved. ' : '') + NAMES[d.plan] + ' for ' + d.business + '. You paid ' + usd(d.paid) + ' today, and ' + usd(d.monthly) + ' plus any sales tax renews every month until you cancel.',
         'We are emailing ' + (d.mode === 'test' ? 'contact@aigents.help' : d.email) + ' a confirmation. Next, we write to ask for your logo, photos and web address.']);
       history.replaceState(null, '', location.pathname);
     }).catch(() => show('We could not check your payment yet.', ['If you paid, your order is safe. Email contact@aigents.help or call (484) 836-5191 and we will confirm it.']));

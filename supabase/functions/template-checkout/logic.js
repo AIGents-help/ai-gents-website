@@ -9,6 +9,8 @@ const LIVE = ['https://aigents.help', 'https://www.aigents.help'];
 const PREVIEW = /^https:\/\/ai-gents-website-[a-z0-9-]+-aigentsprojects\.vercel\.app$/;
 const TEAM = 'contact@aigents.help', FROM = 'AI Gents <noreply@aigents.help>', PHONE = '(484) 836-5191', OFFICE = 'https://aigents.help/office?view=offtherack';
 const ITEMS = { off_the_rack: '0ff7e4ac-0000-4000-8000-000000000099', tailored: '0ff7e4ac-0000-4000-8000-000000000299' };
+// Sales tax is added on top by Stripe Tax. Both versions are taxed as business software used online (the Command Center).
+const TAX_CODE = 'txcd_10103001';
 const NAMES = { off_the_rack: 'Off the Rack', tailored: 'Tailored' };
 const TEMPLATES = { auto: 'Auto repair', home: 'Home services', salon: 'Hair salon', lawn: 'Landscaping' };
 const EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed'];
@@ -49,8 +51,8 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
     if (found.data?.[0]) return found.data[0].id;
     const productId = 'aigents_' + plan;
     try { await stripe(mode, 'GET', 'products/' + productId); }
-    catch { await stripe(mode, 'POST', 'products', { id: productId, name: NAMES[plan], description: 'Ready-made website and Command Center from AI Gents' + (plan === 'tailored' ? ', changed to fit your business' : '') }); }
-    return (await stripe(mode, 'POST', 'prices', { product: productId, currency: 'usd', unit_amount: String(cents), lookup_key: lookup, nickname: kind === 'setup' ? 'One-time setup' : 'Monthly', ...(kind === 'monthly' ? { 'recurring[interval]': 'month' } : {}) }, lookup)).id;
+    catch { await stripe(mode, 'POST', 'products', { id: productId, name: NAMES[plan], tax_code: TAX_CODE, description: 'Ready-made website and Command Center from AI Gents' + (plan === 'tailored' ? ', changed to fit your business' : '') }); }
+    return (await stripe(mode, 'POST', 'prices', { product: productId, currency: 'usd', unit_amount: String(cents), tax_behavior: 'exclusive', lookup_key: lookup, nickname: kind === 'setup' ? 'One-time setup' : 'Monthly', ...(kind === 'monthly' ? { 'recurring[interval]': 'month' } : {}) }, lookup)).id;
   };
   // Stripe tells us about sales and cancellations here, also when the buyer closes the page early.
   const hooked = {};
@@ -68,18 +70,19 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
     if (!r.ok) throw new Error('Resend ' + r.status);
   };
   const sendSaleMail = async o => {
-    const plan = NAMES[o.plan], tpl = TEMPLATES[o.template_key] || o.template_key, test = !o.livemode, tag = test ? '[TEST] ' : '';
+    const plan = NAMES[o.plan], tax = o.paid_cents - o.setup_cents - o.monthly_cents, tpl = TEMPLATES[o.template_key] || o.template_key, test = !o.livemode, tag = test ? '[TEST] ' : '';
     await mail(o.id + '-team', TEAM, tag + 'New sale: ' + plan + ', ' + o.business, [
       (test ? 'This is a test order. No money moved and nothing was added to the CRM.\n' : '') + o.business + ' bought ' + plan + '.',
-      'Template: ' + tpl + '\nTrade: ' + (o.trade || 'not given') + '\nContact: ' + [o.contact_name, o.email, o.phone].filter(Boolean).join(', ') + '\nPaid today: ' + usd(o.paid_cents) + '\nThen: ' + usd(o.monthly_cents) + ' a month, charged by Stripe',
+      'Template: ' + tpl + '\nTrade: ' + (o.trade || 'not given') + '\nContact: ' + [o.contact_name, o.email, o.phone].filter(Boolean).join(', ') + '\nPaid today: ' + usd(o.paid_cents) + (tax > 0 ? ', of which ' + usd(tax) + ' is sales tax' : ', no sales tax charged') + '\nThen: ' + usd(o.monthly_cents) + ' a month plus sales tax, charged by Stripe',
       'Nothing is built automatically. What is yours to do:\n1. Ask them for their logo, photos and web address.\n2. Put their details on the template' + (o.plan === 'tailored' ? ' and make the changes they want' : '') + '.\n3. Set up their Command Center and sign-in.\n4. Get their yes and put it online.',
       (test ? 'Sales are listed here: ' : 'They are in the CRM with these steps on their task list: ') + OFFICE]);
     await mail(o.id + '-buyer', test ? TEAM : o.email, tag + 'Your ' + plan + ' order with AI Gents', [
       'Hi ' + (clip(o.contact_name, 60).split(' ')[0] || 'there') + ',',
       'Thank you. We have your order for ' + o.business + '.',
       'What you get: the ' + tpl.toLowerCase() + ' website and its Command Center, with your name, logo, phone number and photos' + (o.plan === 'tailored' ? ', and your colors, wording and pages' : '') + '.',
-      'What you paid: ' + usd(o.paid_cents) + ' today' + (o.setup_cents ? ' (' + usd(o.setup_cents) + ' setup and ' + usd(o.monthly_cents) + ' for the first month)' : ' for the first month') + '. After that, ' + usd(o.monthly_cents) + ' is charged to the same card every month until you cancel.',
+      'What you paid: ' + usd(o.paid_cents) + ' today (' + [o.setup_cents ? usd(o.setup_cents) + ' setup' : '', usd(o.monthly_cents) + ' for the first month', tax > 0 ? usd(tax) + ' sales tax' : ''].filter(Boolean).join(', ') + '). After that, ' + usd(o.monthly_cents) + ' plus any sales tax is charged to the same card every month until you cancel.',
       'What happens next: we write to ask for your logo, photos and web address. Then we send you your website and Command Center to look at, and nothing goes online until you say yes.',
+      ...(o.setup_cents ? ['The setup fee is refundable until we start work.'] : []),
       'To cancel, reply to this email or call ' + PHONE + '. You pay nothing more after the month you already paid for.',
       'AI Gents\n' + PHONE + '\nhttps://aigents.help']);
   };
@@ -152,8 +155,8 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
       const monthly = await priceId(mode, plan, 'monthly', p.monthly), setup = p.setup ? await priceId(mode, plan, 'setup', p.setup) : null;
       await ensureHook(mode).catch(e => log('webhook setup', String(e?.message || e)));
       const session = await stripe(mode, 'POST', 'checkout/sessions', { mode: 'subscription', 'line_items[0][price]': monthly, 'line_items[0][quantity]': '1', ...(setup ? { 'line_items[1][price]': setup, 'line_items[1][quantity]': '1' } : {}),
-        customer_email: m.email, success_url: origin + '/templates?order={CHECKOUT_SESSION_ID}', cancel_url: origin + '/templates#order',
-        'custom_text[submit][message]': 'Renews at ' + usd(p.monthly) + ' every month until you cancel. To cancel, email ' + TEAM + ' or call ' + PHONE + '.',
+        customer_email: m.email, 'automatic_tax[enabled]': 'true', billing_address_collection: 'required', success_url: origin + '/templates?order={CHECKOUT_SESSION_ID}', cancel_url: origin + '/templates#order',
+        'custom_text[submit][message]': 'Renews at ' + usd(p.monthly) + ' plus sales tax every month until you cancel. To cancel, email ' + TEAM + ' or call ' + PHONE + '.',
         'subscription_data[description]': NAMES[plan] + ' for ' + m.business, ...Object.fromEntries(Object.entries(m).map(([k, v]) => ['metadata[' + k + ']', v])), 'subscription_data[metadata][source]': m.source });
       return answer(200, { url: session.url });
     } catch (e) { log('template-checkout', b.action, String(e?.message || e)); return answer(502, { error: 'Could not reach checkout' }); }

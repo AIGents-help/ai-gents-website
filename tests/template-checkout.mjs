@@ -14,7 +14,7 @@ export function world({ keys = { test: 'rk_test_x' }, record } = {}) {
     if (u.host === 'api.resend.com') { if (w.mailDown) return res(500, {}); const k = o.headers['Idempotency-Key']; if (!w.mails.some(m => m.key === k)) w.mails.push({ key: k, ...JSON.parse(o.body) }); return res(200, {}); }
     const path = u.pathname.replace('/v1/', ''), live = o.headers.Authorization.includes('_live_'); w.calls.push(o.method + ' ' + path);
     if (path === 'prices' && o.method === 'GET') return res(200, { data: w.prices.filter(x => x.lookup_key === u.searchParams.get('lookup_keys[]')) });
-    if (path === 'prices') { const x = { id: 'price_' + (w.prices.length + 1), lookup_key: p.get('lookup_key'), amount: +p.get('unit_amount'), interval: p.get('recurring[interval]') }; w.prices.push(x); return res(200, x); }
+    if (path === 'prices') { const x = { id: 'price_' + (w.prices.length + 1), lookup_key: p.get('lookup_key'), amount: +p.get('unit_amount'), interval: p.get('recurring[interval]'), tax_behavior: p.get('tax_behavior') }; w.prices.push(x); return res(200, x); }
     if (path.startsWith('products/')) return w.products.includes(path.slice(9)) ? res(200, {}) : res(404, { error: { code: 'resource_missing' } });
     if (path === 'products') { w.products.push(p.get('id')); return res(200, { id: p.get('id') }); }
     if (path === 'webhook_endpoints') { if (o.method === 'GET') return res(200, { data: w.hooks }); w.hooks.push({ url: p.get('url'), status: 'enabled' }); return res(200, {}); }
@@ -28,7 +28,7 @@ export function world({ keys = { test: 'rk_test_x' }, record } = {}) {
     if (path.startsWith('subscriptions/')) return res(200, w.subs[path.slice(14)]);
     return res(404, { error: {} });
   };
-  w.pay = id => { const s = w.sessions[id], sub = { id: 'sub_' + id.replace(/\W|_/g, ''), object: 'subscription', status: 'active' }; w.subs[sub.id] = sub; Object.assign(s, { status: 'complete', payment_status: 'paid', customer: 'cus_ABCDEF123', customer_details: { email: s.customer_email }, subscription: sub }); return sub; };
+  w.pay = (id, tax = 0) => { const s = w.sessions[id], sub = { id: 'sub_' + id.replace(/\W|_/g, ''), object: 'subscription', status: 'active' }; w.subs[sub.id] = sub; Object.assign(s, { amount_total: s.amount_total + tax, status: 'complete', payment_status: 'paid', customer: 'cus_ABCDEF123', customer_details: { email: s.customer_email }, subscription: sub }); return sub; };
   const db = {
     menu: async () => w.menu,
     record: record ? async p => { const r = await record(p); if (r.created) w.orders.push(r.order); return r.created ? r : { ...r, order: w.orders.find(o => o.id === r.order.id) || r.order }; }
@@ -50,14 +50,16 @@ export const buyer = (plan = 'tailored') => ({ action: 'start', plan, template: 
   const s = await w.call(PREVIEW, buyer()); assert.equal(s.status, 200); assert.match(s.url, /^https:\/\/checkout\.stripe\.com\//);
   const [id, ses] = Object.entries(w.sessions)[0];
   assert.equal(ses.params.get('mode'), 'subscription'); assert.deepEqual(ses.items.map(x => [x.amount, x.interval]), [[9900, 'month'], [29900, null]]);
-  assert.match(ses.params.get('custom_text[submit][message]'), /Renews at \$99 every month until you cancel/);
+  assert.match(ses.params.get('custom_text[submit][message]'), /Renews at \$99 plus sales tax every month until you cancel/);
+  assert.equal(ses.params.get('automatic_tax[enabled]'), 'true'); assert.ok(w.prices.every(x => x.tax_behavior === 'exclusive'));
   assert.equal(ses.params.get('success_url'), PREVIEW + '/templates?order={CHECKOUT_SESSION_ID}');
   assert.equal((await w.call(PREVIEW, { action: 'confirm', session_id: id })).status, 404, 'unpaid is not a sale'); assert.equal(w.orders.length, 0);
-  w.pay(id);
-  const c = await w.call(PREVIEW, { action: 'confirm', session_id: id }); assert.equal(c.status, 200); assert.equal(c.paid, 39800); assert.equal(c.monthly, 9900); assert.equal(c.business, 'Kay & Sons Plumbing');
+  w.pay(id, 2388);
+  const c = await w.call(PREVIEW, { action: 'confirm', session_id: id }); assert.equal(c.status, 200); assert.equal(c.paid, 42188); assert.equal(c.monthly, 9900); assert.equal(c.business, 'Kay & Sons Plumbing');
   await w.call('', { type: 'checkout.session.completed', livemode: false, data: { object: { id } } }, '?hook=1');
   assert.equal(w.orders.length, 1, 'recorded once'); assert.equal(w.mails.length, 2, 'two emails, once');
   assert.ok(w.mails.every(m => m.to[0] === 'contact@aigents.help' && m.subject.startsWith('[TEST]')), 'test mail stays with the team');
+  assert.match(w.mails[0].text, /\$421\.88, of which \$23\.88 is sales tax/); assert.match(w.mails[1].text, /\(\$299 setup, \$99 for the first month, \$23\.88 sales tax\)/); assert.match(w.mails[1].text, /refundable until we start work/);
   assert.match(w.mails[0].text, /Template: Home services\nTrade: plumbing/);
   await w.call(PREVIEW, buyer()); assert.equal(w.prices.length, 2); assert.equal(w.products.length, 1); assert.equal(w.hooks.length, 1, 'products, prices and webhook made once');
   // Cancel at the end of the month, then ended.
@@ -72,7 +74,7 @@ export const buyer = (plan = 'tailored') => ({ action: 'start', plan, template: 
   const ev = { type: 'checkout.session.completed', livemode: true, data: { object: { id } } };
   await w.call('', ev, '?hook=1'); assert.equal(w.orders[0].paid_cents, 9900); assert.equal(w.orders[0].mailed_at, null); w.mailDown = false;
   await w.call(LIVE, { action: 'confirm', session_id: id }); assert.deepEqual(w.mails.map(m => m.to[0]), ['contact@aigents.help', 'pat@example.com']); assert.ok(!w.mails[1].subject.includes('TEST'));
-  assert.match(w.mails[1].text, /\$99 is charged to the same card every month until you cancel/);
+  assert.match(w.mails[1].text, /\$99 plus any sales tax is charged to the same card every month until you cancel/);
 }
 // ---------- Refusals ----------
 {
