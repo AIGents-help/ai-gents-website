@@ -118,10 +118,11 @@ export function billingTotals(features, charges, menuById = new Map(), info = nu
 }
 
 const both = (once, mo) => [once || !mo ? cash(once) + (mo ? ' once' : '') : '', mo ? cash(mo) + '/mo' : ''].filter(Boolean).join(' + ');
+const BOTH = 'Setup, then monthly';
 const BILLED = [['one_time', 'One time'], ['monthly', 'Monthly'], ['yearly', 'Annually']];
 const safeUrl = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) || /^\/office[^\s"'<>]*$/.test(String(u || '')) ? String(u) : '';
 const stdPrice = std => [std.once !== null ? cash(std.once) : '', std.monthly !== null ? cash(std.monthly) + '/mo' : ''].filter(Boolean).join(' + ');
-const stdBilled = std => std.once === null ? 'Monthly' : std.monthly === null ? 'One time' : 'Setup, then monthly';
+const stdBilled = std => std.once === null ? 'Monthly' : std.monthly === null ? 'One time' : BOTH;
 function costText(f) { if (!has(f.cost_cents)) return 'Not known'; if (Number(f.cost_cents) === 0) return '$0'; return cash(f.cost_cents) + per(f.cost_period); }
 
 // When every task for a service is done, offer to mark it Live. Never set on its own: Live means someone confirmed it.
@@ -138,7 +139,9 @@ function serviceRow(f, d, h) {
  const std = stdFee(f, d.menuById);
  const b = billedAs(f, d.menuById), own = b.charge === 'own', amt = own && has(b.charge_cents) ? dollars(b.charge_cents) : own ? '' : '0';
  const period = own && b.charge_period ? b.charge_period : 'one_time', typed = d.special || !std;
- const twoPart = has(b.monthly_charge_cents) || (std && std.once !== null && std.monthly !== null && period === 'one_time');
+ // A setup price and a monthly price together read "Setup, then monthly", the same with Special case on or off.
+ const twoPart = has(b.monthly_charge_cents), offerBoth = twoPart || (std && std.once !== null && std.monthly !== null);
+ const billed = twoPart && period === 'one_time' ? 'both' : period, choices = offerBoth ? [['both', BOTH], ...BILLED] : BILLED;
  const field = (attr, value, what, before = '', after = '') => '<span class="bill-money">' + before + '$<input type="text" inputmode="decimal" ' + attr + '="' + h(f.id) + '" value="' + h(value) + '" aria-label="' + h(what + ' ' + f.label) + '"' + off + '>' + after + '</span>';
  const price = field('data-bill-charge', amt, 'What we charge for') + (twoPart ? field('data-bill-charge-mo', dollars(b.monthly_charge_cents), 'Monthly amount for', '+', '/mo') : '');
  return '<div class="bill-row bill-svc' + (on ? '' : ' is-stopped') + '" role="row">' +
@@ -148,7 +151,7 @@ function serviceRow(f, d, h) {
   '<span role="cell" data-l="Our cost"' + (has(f.cost_cents) ? '' : ' class="bill-unknown"') + '>' + h(costText(f)) + '</span>' +
   '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
   (d.special ? '<span role="cell" data-l="Special price" class="bill-charge">' + price + '</span>' : '') +
-  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + BILLED.map(([v, l]) => '<option value="' + v + '"' + (v === period ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span></div>';
+  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + choices.map(([v, l]) => '<option value="' + v + '"' + (v === billed ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span></div>';
 }
 
 function figuresHtml(t, h) {
@@ -319,7 +322,12 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
  wirePrice('data-bill-charge', 'billCharge', 'charge_cents', '');
  wirePrice('data-bill-charge-mo', 'billChargeMo', 'monthly_charge_cents', '/mo');
  root.querySelectorAll('[data-bill-period]').forEach(sel => sel.onchange = () => {
-  const f = d.features.find(x => x.id === sel.dataset.billPeriod); if (f) savePrice(sel, f, { charge_period: sel.value }, f.label + ' is billed ' + label(BILLED, sel.value).toLowerCase() + '.');
+  const f = d.features.find(x => x.id === sel.dataset.billPeriod); if (!f) return;
+  const b = billedAs(f, d.menuById), std = stdFee(f, d.menuById), split = has(b.monthly_charge_cents), to = sel.value;
+  // Each price keeps its meaning: a monthly amount stays monthly when a setup price is added or dropped.
+  const change = to === 'both' ? (split ? { charge_period: 'one_time' } : b.charge_period === 'monthly' ? { charge_period: 'one_time', charge_cents: 0, monthly_charge_cents: Number(b.charge_cents) || 0 } : { charge_period: 'one_time', monthly_charge_cents: std?.monthly ?? 0 })
+   : to === 'monthly' && split ? { charge_period: 'monthly', charge_cents: Number(b.monthly_charge_cents), monthly_charge_cents: null } : { charge_period: to, monthly_charge_cents: null };
+  savePrice(sel, f, change, f.label + ' is billed: ' + (to === 'both' ? BOTH : label(BILLED, to)).toLowerCase() + '.');
  });
  // This month's tasks for running monthly services.
  monthlyTasks({ supabase, rows, features: d.features, clientId, info: d.info, userId: null }).then(n => { if (n) { notify(n + ' task' + (n === 1 ? '' : 's') + ' for this month added to the task list.'); reload(); } });
