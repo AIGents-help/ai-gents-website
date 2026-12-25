@@ -320,7 +320,7 @@
 @media(max-width:980px){.site-nav .nav-links .nav-account{padding-block:10px;white-space:normal}}
 
 /* Prevent expanded account navigation from squeezing headings or CTAs */
-@media(min-width:761px) and (max-width:1120px){
+@media(min-width:761px) and (max-width:1240px){
  .site-nav .menu-toggle{display:flex;flex-direction:column;justify-content:center;gap:5px;width:44px;height:44px;border:1px solid var(--rule);background:transparent;padding:10px;cursor:pointer}
  .site-nav .menu-toggle span{height:2px;background:var(--white);width:100%}
  .site-nav .nav-links{display:none;position:absolute;left:0;right:0;top:76px;background:#101216;border-bottom:1px solid var(--rule);padding:20px 30px;flex-direction:column;align-items:stretch;gap:0;max-height:calc(100vh - 76px);overflow:auto}
@@ -384,3 +384,7 @@
 @media(max-width:900px){.picker,.svc-problem{grid-template-columns:1fr}.answer{position:static}.sols .answer{margin:4px 0 8px}.sol[aria-pressed=true]::after{transform:rotate(90deg)}}
 @media(max-width:600px){.pair{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.flow-arrow{transform:rotate(90deg)}.notes{transform:none}}
 @media(prefers-reduced-motion:reduce){.sol,.sol::after{transition:none}}
+
+/* Main menu with Off the Rack and Digital Properties: tighter on laptops, the menu button below that. */
+@media(min-width:1241px){.site-nav .nav-inner{width:min(1400px,calc(100% - 48px));gap:18px}.site-nav .nav-links{gap:clamp(11px,1.25vw,20px)}.site-nav .nav-links a{white-space:nowrap}}
+@media(min-width:1241px) and (max-width:1420px){.site-nav .nav-links{gap:12px}.site-nav .nav-links a{font-size:.8rem}.site-nav .nav-links .nav-action{padding:9px 11px}}

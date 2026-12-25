@@ -781,3 +781,32 @@ form[data-proposal-decision] .btn{white-space:normal}
 .task-undo{display:flex;align-items:center;gap:10px;margin:8px 0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#121418}
 .task-undo .link{color:var(--gold);font-weight:600}
 @media (max-width:640px){.task-tick-wrap{width:44px;height:44px;margin-right:8px}.task-tick{width:22px;height:22px}}
+
+/* Digital Properties and Off the Rack: one line per site or client; stacked cards on phones. */
+.rent-sum{font-size:17px;margin:0 0 18px;line-height:1.6}
+.rent-sum i{color:var(--gold);font-style:normal}
+.rent .card{margin-bottom:18px}
+.rent .card h3{margin:0 0 10px}
+.rent .crm-lines + h3{margin-top:22px}
+.rent-item{border-top:1px solid var(--line)}
+.rent-row{display:grid;gap:14px;align-items:center;padding:14px 0;font-size:14px}
+.rent-sites{grid-template-columns:minmax(170px,2.1fr) minmax(80px,1fr) 90px minmax(130px,1.3fr) 84px 50px 96px 36px}
+.rent-tpl{grid-template-columns:minmax(170px,1.8fr) minmax(110px,1fr) 100px 80px 92px 100px 36px}
+.rent-head{color:var(--gold);font-size:12.5px;font-weight:600;padding:0 0 9px}
+.rent-name{min-width:0;font-size:15px}
+.rent-name small{display:block;color:var(--muted);font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+.main .rent-name button.link{font-size:15px;color:var(--text)}
+.rent-row a{color:var(--text);text-underline-offset:3px}
+.main .rent-row button.link{padding:0;text-align:left;font-size:14px}
+.main .rent-row button.rent-quiet{color:var(--muted);font-weight:400;font-size:13px;margin-left:4px}
+.rent-row.is-stopped{opacity:.6}
+.rent-leads{padding:0 0 12px}
+.rent-leads summary{cursor:pointer;color:var(--gold);font-size:14px}
+@media(max-width:1180px){
+.rent-head{display:none}
+.rent-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding:16px 0;align-items:start}
+.rent-row .rent-name{grid-column:1/-1}
+.rent-row [data-l]::before{content:attr(data-l);display:block;color:var(--muted);font-size:12.5px;margin-bottom:2px}
+.rent-item:first-of-type{border-top:0}
+.main .rent-row button.link{min-height:26px}
+}
