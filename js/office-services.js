@@ -81,7 +81,7 @@ export function servicesPage({ rows, escape: h }) {
   (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
   '<span class="svc-cost" data-l="Our cost"><strong>' + h(costText(s, wage)) + '</strong><button type="button" class="link" data-svc-cost="' + h(s.id) + '" aria-label="' + h('Change the hours and cost for ' + s.name) + '">' + h(costParts(s) || (hasCost(s) ? 'No time or cost' : 'Add hours')) + '</button>' + (losesMoney(s, wage) ? '<small class="svc-loss">' + h(losesMoney(s, wage)) + '</small>' : '') + '</span>' +
   '<strong class="svc-price" data-l="Price">' + h(priceText(s)) + '</strong>' +
-  '<span class="svc-acts"><label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
+  '<span class="svc-acts"><label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link svc-steps" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
  const groups = menuGroups(shown), unknown = on.filter(s => !hasCost(s)).length;
  const head = '<li class="svc-row svc-head" aria-hidden="true"><span>Service</span><span>Our cost</span><span>Price</span><span></span></li>';
  return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p><p class="tiny muted">Our cost is our hours at the hourly wage below, plus what we pay others (printing, hosting, tools). The hours are estimates: tap them to correct one. Costs never print on the client sheet.' + (unknown ? ' ' + unknown + ' of ' + on.length + ' costs are not known yet.' : '') + '</p></div>' +
@@ -90,7 +90,7 @@ export function servicesPage({ rows, escape: h }) {
   (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (g === PACKAGE_GROUP ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines svc-list">' + head + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
 }
 
-export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [], wage = 4500, focus = 'name' }) {
+export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [], wage = 4500, focus = 'name', steps = [] }) {
  const s = item || { active: true, unit: 'flat', min_quantity: 1, fulfilled_by: 'ai_gents', kind: 'service' };
  const el = document.createElement('div'); el.className = 'dialog';
  const opt = (list, v) => list.map(([k, l]) => '<option value="' + h(k) + '"' + (k === v ? ' selected' : '') + '>' + h(l) + '</option>').join('');
@@ -103,6 +103,7 @@ export function serviceDialog({ supabase, notify, reload, h, item = null, groups
   '<label class="form-field">Priced<select name="unit">' + opt(UNITS, s.unit || 'flat') + '</select></label>' +
   '<label class="form-field">Minimum quantity<input name="min_quantity" type="number" min="1" max="9999" value="' + h(s.min_quantity || 1) + '"></label>' +
   '<fieldset class="svc-costs"><legend>Our cost</legend><p class="tiny muted">Our hours at ' + h(cash(wage)) + ' an hour, plus what we pay others. For a service priced per item or per hour, type the amounts for one.</p>' +
+  (steps.length ? '<details class="svc-cost-steps" open><summary>' + (steps.length > 1 ? 'The hours cover these ' + steps.length + ' steps' : 'The hours cover this step') + '</summary><ol>' + steps.map(x => '<li>' + h(x.title) + (x.repeats === 'monthly' ? ' <small>(every month)</small>' : '') + '</li>').join('') + '</ol></details>' : '') +
   '<div class="svc-cost-grid"><label class="form-field">Our hours, one time<input name="cost_hours" inputmode="decimal" value="' + h(s.cost_hours ?? '') + '"></label>' +
   '<label class="form-field">We pay others, one time ($)<input name="cost" inputmode="decimal" value="' + h(dollars(s.cost_cents)) + '"></label>' +
   '<label class="form-field">Our hours each month<input name="cost_hours_monthly" inputmode="decimal" value="' + h(s.cost_hours_monthly ?? '') + '"></label>' +
@@ -143,7 +144,7 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
  const all = menuItems(rows), wage = wageCents(rows), groups = [...new Set(all.map(s => s.group_name).filter(Boolean))];
  root.querySelector('[data-svc-add]')?.addEventListener('click', () => serviceDialog({ supabase, notify, reload, h, groups, wage }));
  root.querySelector('[data-svc-packages]')?.addEventListener('click', () => { if (!openPackageSheet({ rows })) notify('Allow pop-ups for this site to open the printable sheet.'); });
- root.querySelectorAll('[data-svc-edit]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcEdit); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups, wage }); });
+ root.querySelectorAll('[data-svc-edit]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcEdit); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups, wage, steps: stepsFor(rows, s.id) }); });
  root.querySelectorAll('[data-svc-steps]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcSteps); if (s) stepsDialog({ supabase, rows, notify, reload, h, item: s }); });
  root.querySelectorAll('[data-svc-toggle]').forEach(c => c.onchange = async () => {
   const s = all.find(x => x.id === c.dataset.svcToggle); if (!s) return; c.disabled = true;
@@ -151,7 +152,7 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
   if (res?.error) { notify('Could not change ' + s.name + ': ' + res.error.message); c.checked = !c.checked; c.disabled = false; return; }
   notify(s.name + (c.checked ? ' is on.' : ' is off. Clients who already have it keep it on their sheet.')); await reload();
  });
- root.querySelectorAll('[data-svc-cost]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcCost); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups, wage, focus: costIsMonthly(s) && !known(s.price_cents) ? 'cost_hours_monthly' : 'cost_hours' }); });
+ root.querySelectorAll('[data-svc-cost]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcCost); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups, wage, steps: stepsFor(rows, s.id), focus: costIsMonthly(s) && !known(s.price_cents) ? 'cost_hours_monthly' : 'cost_hours' }); });
  // One hourly wage for every cost, here and on client records.
  root.querySelector('[data-svc-wage]')?.addEventListener('change', async e => {
   const inp = e.target, cents = toCents(inp.value);
