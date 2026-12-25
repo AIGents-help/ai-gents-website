@@ -6,6 +6,7 @@ import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
 import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
+import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links';
 
@@ -261,6 +262,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
   '<div class="section-head"><div><h2>CRM</h2><p>Every client and prospect in one list. Open a profile to see everything about them.</p></div>' +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-toggle-matches>' + (state.showMatches ? 'Hide' : 'Review') + ' possible duplicates (' + model.suggestions.length + ')</button><button type="button" class="btn alt small" data-view="services">Service menu</button><button type="button" class="btn alt small" data-crm-new-client>+ Add client</button><button type="button" class="btn small" data-crm-new>+ Add prospect</button></div></div>' +
   (state.showMatches ? '<section class="card crm-match-card"><h3>Possible duplicates</h3><p class="tiny muted">These look like the same business but I wasn\'t sure, so they stay apart until you decide. Nothing is deleted either way.</p>' + matchesPanel(model, h) + '</section>' : '') +
+  allClientsBilling(model, rows, h) +
   '<div class="crm-tabs" role="tablist">' + tabs.map(([id, label]) => '<button type="button" role="tab" aria-selected="' + (state.filter === id) + '" class="' + (state.filter === id ? 'active' : '') + '" data-crm-filter="' + id + '">' + h(label) + ' <span>' + count(id) + '</span></button>').join('') + '</div>' +
   '<div class="crm-toolbar"><input type="search" placeholder="Search name, email, phone, notes…" value="' + h(state.q) + '" data-crm-search aria-label="Search the CRM">' +
   '<select data-crm-pill aria-label="Filter by activity">' + pillKinds.map(([v, l]) => '<option value="' + v + '"' + (state.pill === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select>' +
@@ -313,53 +315,61 @@ function profilePage(p, model, rows, h, ctx = {}) {
   '<form class="crm-doc-upload" data-crm-doc-upload><label class="form-field">Add a document (up to 10 MB)<input type="file" name="file" required></label><label class="form-field">Note (optional)<input name="notes" maxlength="1000" placeholder="e.g. Signed scope, Dec 19"></label><button type="submit" class="btn small">Upload</button></form>' +
   '<p class="tiny muted">Staff only. Clients never see these files, even if they have a portal login.</p>';
  const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
- out.push(section('contact', 'Contact & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
- out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
- out.push(docsSection);
- out.push(valueSection(p, rows, h));
-
+ // Same layout for every client, in the order Tony and Soni use it day to day: tasks, billing,
+ // contact and notes, documents, brand library. Everything else sits under "More" and only
+ // shows when it has something in it.
+ const more = [];
+ // Tasks: the client checklist (check off, finished items fold away, printable sign-off).
+ const taskClients = p.clients.filter(c => p.checklist.some(i => i.client_id === c.id));
+ const shownClients = taskClients.length ? taskClients : p.clients.filter(c => c.status === 'active').slice(0, 1).concat(p.clients.filter(c => c.status === 'active').length ? [] : p.clients.slice(0, 1));
  if (p.clients.length) {
-  out.push(section('checklist', 'Checklist & sign-off', p.checklist.length ? p.checklist.filter(i => i.done_at).length + '/' + p.checklist.length + ' done' : 'empty',
-   p.clients.map(c => (p.clients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h })).join(''), { open: p.status === 'active' }, h));
+  const open = p.checklist.filter(i => !i.done_at).length;
+  out.push(section('checklist', 'Tasks', p.checklist.length ? open + ' to do · ' + (p.checklist.length - open) + ' done' : 'none yet',
+   shownClients.map(c => (shownClients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h })).join(''), { open: true }, h));
  } else {
-  out.push(section('checklist', 'Checklist & sign-off', 'needs a client account', '<p class="tiny muted">The checklist and printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
+  out.push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
  }
+ if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
+ out.push(section('contact', 'Contact, notes & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
+ out.push(docsSection);
+ out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
+
+ more.push(valueSection(p, rows, h));
  if (p.clients.length) {
   const ids = p.clients.map(c => c.id), by = k => (rows[k] || []).filter(r => ids.includes(r.client_id));
   const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [] };
   const people = scoped.ag_client_users.length;
-  out.push(section('access', 'Client portal & team', people ? people + ' client login' + (people > 1 ? 's' : '') : 'no logins yet', '<div class="crm-access">' + clientAccessPage({ rows: scoped, escape: h, pretty: ctx.pretty || (x => x), owner: !!ctx.owner, userId: ctx.userId }) + '</div>', {}, h));
-  out.push(section('projects', 'Projects', p.projects.length, (p.projects.length ? '<ul class="crm-lines">' + p.projects.map(x =>
-   '<li><span><strong>' + h(x.title) + '</strong><small>' + h(String(x.status || 'planning').replaceAll('_', ' ')) + ' · ' + h(String(x.progress ?? 0)) + '% · target ' + h(day(x.target_date) || 'not set') + '</small></span><span class="crm-line-side"><button type="button" class="link" data-project="' + h(x.id) + '">Open project →</button></span></li>').join('') + '</ul>' : '<p class="tiny muted">No projects yet.</p>') +
-   '<div class="crm-actions"><button type="button" class="btn small" data-crm-new-project>+ New project</button></div><p class="tiny muted">Open a project for its milestones, pricing, proposal, files and invoices.</p>', { open: p.openProjects.length > 0 || !p.projects.length }, h));
+  more.push(section('access', 'Client portal login', people ? people + ' client login' + (people > 1 ? 's' : '') : 'no logins yet', '<div class="crm-access">' + clientAccessPage({ rows: scoped, escape: h, pretty: ctx.pretty || (x => x), owner: !!ctx.owner, userId: ctx.userId }) + '</div>', {}, h));
+  more.push(section('projects', 'Projects', p.projects.length, (p.projects.length ? '<ul class="crm-lines">' + p.projects.map(x =>
+   '<li><span><strong>' + h(x.title) + '</strong><small>' + h(String(x.status || 'planning').replaceAll('_', ' ')) + ' · ' + h(String(x.progress ?? 0)) + '% · target ' + h(day(x.target_date) || 'not set') + (p.clients.length > 1 ? ' · ' + h(p.clients.find(c => c.id === x.client_id)?.company || '') : '') + '</small></span><span class="crm-line-side"><button type="button" class="link" data-project="' + h(x.id) + '">Open project →</button></span></li>').join('') + '</ul>' : '<p class="tiny muted">No projects yet.</p>') +
+   '<div class="crm-actions"><button type="button" class="btn small" data-crm-new-project>+ New project</button></div><p class="tiny muted">Open a project for its milestones, pricing, proposal, files and invoices.</p>', {}, h));
  }
- if (p.proposals.length) out.push(section('proposals', 'Proposals', p.proposals.length, '<ul class="crm-lines">' + p.proposals.map(x =>
+ if (p.proposals.length) more.push(section('proposals', 'Proposals', p.proposals.length, '<ul class="crm-lines">' + p.proposals.map(x =>
   line(h(x.title || 'Proposal'), h(String(x.status || 'draft').replaceAll('_', ' ')) + (x.published_at ? ' · sent ' + h(day(x.published_at)) : ' · created ' + h(day(x.created_at))), h(cash(x.amount_cents, x.currency)))).join('') + '</ul><p class="tiny muted">Proposals are written and sent from inside the project.</p>', {}, h));
- if (p.projects.length) out.push(section('tasks', 'Tasks', p.tasks.filter(t => t.status !== 'done').length + ' open', (p.tasks.length ? '<ul class="crm-lines">' + p.tasks.map(t =>
-  line(h(t.title), h(p.projects.find(x => x.id === t.project_id)?.title || '') + (t.due_date ? ' · due ' + h(day(t.due_date + 'T12:00:00')) : ''), select('data-crm-task-status', t.id, TASK_STATUSES, t.status || 'todo', 'Task status', h))).join('') + '</ul>' : '<p class="tiny muted">No tasks yet.</p>') +
+ if (p.tasks.length) more.push(section('tasks', 'Project tasks', p.tasks.filter(t => t.status !== 'done').length + ' open', '<ul class="crm-lines">' + p.tasks.map(t =>
+  line(h(t.title), h(p.projects.find(x => x.id === t.project_id)?.title || '') + (t.due_date ? ' · due ' + h(day(t.due_date + 'T12:00:00')) : ''), select('data-crm-task-status', t.id, TASK_STATUSES, t.status || 'todo', 'Task status', h))).join('') + '</ul>' +
   '<div class="crm-actions"><button type="button" class="btn small" data-crm-new-task>+ New task</button></div>', {}, h));
- if (p.clients.length) {
+ if (p.invoices.length) {
   const sum = arr => arr.reduce((t, x) => t + (Number(x.amount_cents) || 0), 0);
   const paid = p.invoices.filter(i => i.status === 'paid'), open = p.invoices.filter(i => ['open', 'sent', 'draft', 'unpaid', 'overdue', 'uncollectible'].includes(String(i.status || '').toLowerCase()) || (!i.status));
   const overdue = open.filter(i => i.due_date && i.due_date < new Date().toISOString().slice(0, 10));
-  const accepted = p.proposals.filter(x => ['accepted', 'approved', 'signed'].includes(String(x.status || '').toLowerCase()));
   const cur = p.invoices[0]?.currency || 'usd';
-  const figures = '<div class="crm-figures">' + [['Invoiced', cash(sum(p.invoices), cur)], ['Paid', cash(sum(paid), cur)], ['Still owed', cash(sum(open), cur)], ['Overdue', overdue.length ? cash(sum(overdue), cur) : '—'], ['Accepted proposals', accepted.length ? cash(sum(accepted)) : '—']]
+  const figures = '<div class="crm-figures">' + [['Invoiced', cash(sum(p.invoices), cur)], ['Paid', cash(sum(paid), cur)], ['Still owed', cash(sum(open), cur)], ['Overdue', overdue.length ? cash(sum(overdue), cur) : '—']]
    .map(([k, v]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong></div>').join('') + '</div>';
-  out.push(section('billing', 'Billing', p.invoices.length ? p.invoices.length + ' invoice' + (p.invoices.length > 1 ? 's' : '') : 'no invoices yet', figures + (p.invoices.length ? '<ul class="crm-lines">' + p.invoices.map(i =>
+  (overdue.length ? out : more).push(section('invoices', 'Stripe invoices', p.invoices.length + ' invoice' + (p.invoices.length > 1 ? 's' : ''), figures + '<ul class="crm-lines">' + p.invoices.map(i =>
    line(h(i.invoice_number || i.description || 'Invoice') + (i.project_id ? ' · ' + h(p.projects.find(x => x.id === i.project_id)?.title || '') : ''), h(i.status || 'draft') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : '') + ' · created ' + h(day(i.created_at)) + (i.stripe_livemode === false ? ' · test mode' : ''),
-    h(cash(i.amount_cents, i.currency)) + (/^https:\/\//.test(i.hosted_invoice_url || '') ? ' <a class="link" href="' + h(i.hosted_invoice_url) + '" target="_blank" rel="noopener">View</a>' : ''))).join('') + '</ul>' : '<p class="tiny muted">No invoices for this client yet. Invoices are made from a project.</p>'), { open: overdue.length > 0, tab: 'invoices', tabLabel: 'Billing' }, h));
+    h(cash(i.amount_cents, i.currency)) + (/^https:\/\//.test(i.hosted_invoice_url || '') ? ' <a class="link" href="' + h(i.hosted_invoice_url) + '" target="_blank" rel="noopener">View</a>' : ''))).join('') + '</ul>', { open: overdue.length > 0, tab: 'invoices', tabLabel: 'Billing' }, h));
  }
- if (p.scans.length) out.push(section('aichecks', 'AI Checks', p.scans.length, '<ul class="crm-lines">' + p.scans.map(x =>
+ if (p.scans.length) more.push(section('aichecks', 'AI Checks', p.scans.length, '<ul class="crm-lines">' + p.scans.map(x =>
   line(h(x.business_name || 'AI Check') + (x.grade ? ' · grade ' + h(x.grade) : ''), h(day(x.created_at)) + (x.score != null ? ' · score ' + h(x.score) : '') + ' · ' + h(x.status || '') + (x.unlocked_at ? ' · report unlocked' : '') + (x.contacted_at ? ' · contacted ' + h(day(x.contacted_at)) : ''), (x.paid_at ? 'Paid ' + h(cash(x.paid_amount_cents)) + ' ' : '') + (x.status === 'done' ? '<button type="button" class="link" data-crm-aic-copy="' + h(x.id) + '">Copy link</button><button type="button" class="link" data-crm-aic-resend="' + h(x.id) + '" data-email="' + h(x.email || '') + '">Email report</button>' : ''))).join('') + '</ul>', {}, h));
- if (p.course.length) out.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
+ if (p.course.length) more.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
   line(h([c.first_name, c.last_name].filter(Boolean).join(' ') || c.email), h(c.lead_magnet || 'Course') + ' · ' + h(c.progress_pct || 0) + '% done' + ((c.modules_completed || []).length ? ' · ' + h(c.modules_completed.length) + ' modules' : '') + (c.completed_at ? ' · finished ' + h(day(c.completed_at)) : '') + (c.last_active_at ? ' · last active ' + h(day(c.last_active_at)) : '') + ' · ' + h(c.email || ''), (c.certificate_id ? 'Certificate ' : '') + select('data-crm-sub-status', c.id, SUB_STATUSES, c.status, 'Email list status', h))).join('') + '</ul>', {}, h));
  const listSubs = p.subs.filter(x => !p.course.includes(x));
- if (listSubs.length) out.push(section('subscriber', 'Email list', listSubs.length, '<ul class="crm-lines">' + listSubs.map(c =>
+ if (listSubs.length) more.push(section('subscriber', 'Email list', listSubs.length, '<ul class="crm-lines">' + listSubs.map(c =>
   line(h(c.email), h(c.status || '') + ' · ' + h(c.lead_magnet || c.source || 'signup') + ' · joined ' + h(day(c.created_at)) + (c.consent_marketing ? ' · agreed to marketing' : ''), select('data-crm-sub-status', c.id, SUB_STATUSES, c.status, 'Email list status', h))).join('') + '</ul>', {}, h));
- if (p.inquiries.length) out.push(section('inquiries', 'Website inquiries', p.inquiries.length, '<ul class="crm-lines">' + p.inquiries.map(x =>
+ if (p.inquiries.length) more.push(section('inquiries', 'Website inquiries', p.inquiries.length, '<ul class="crm-lines">' + p.inquiries.map(x =>
   line(h([x.first_name, x.last_name].filter(Boolean).join(' ') || x.email) + ' · ' + h(day(x.created_at)), h(String(x.message || '').slice(0, 400)) + (x.source ? ' · from ' + h(x.source) : ''))).join('') + '</ul>', {}, h));
- if (p.prospects.length) out.push(section('research', 'Prospect research', p.prospects.length, '<ul class="crm-lines">' + p.prospects.map(x =>
+ if (p.prospects.length) more.push(section('research', 'Prospect research', p.prospects.length, '<ul class="crm-lines">' + p.prospects.map(x =>
   line(h(x.business_name) + (x.category ? ' · ' + h(x.category) : ''), [x.signal && 'Why: ' + h(x.signal), x.pitch && 'Pitch: ' + h(x.pitch), x.notes && 'Notes: ' + h(x.notes)].filter(Boolean).join('<br>'), select('data-crm-prospect-status', x.id, PROSPECT_STATUSES, x.status || 'new', 'Prospect status', h))).join('') + '</ul>', {}, h));
 
  const recs = '<ul class="crm-lines">' + p.records.map(r => line(h(r.src.label) + ' · ' + h(r.name || r.person || r.email || 'record'), h([r.email, r.person, 'added ' + day(r.row.created_at)].filter(Boolean).join(' · ')),
@@ -367,15 +377,15 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const sugg = p.suggestions.length ? '<p class="eyebrow" style="margin-top:14px">Might also be them</p><ul class="crm-matches">' + p.suggestions.map(sg => { const other = sg.a === p ? sg.b : sg.a, i = model.suggestions.indexOf(sg);
   return '<li><span><strong>' + h(other.name) + '</strong><small>' + h(sg.reasons.join(', ')) + ' · ' + h(other.pills.map(x => x[0]).join(', ') || other.records[0].src.label) + '</small></span><span class="crm-actions"><button type="button" class="btn small" data-crm-merge="' + i + '">Same, merge</button><button type="button" class="btn alt small" data-crm-separate="' + i + '">Different</button></span></li>'; }).join('') + '</ul>' : '';
  const attach = '<div class="crm-attach"><label class="form-field">Link another record to this profile<input type="search" data-crm-attach-search placeholder="Type a name or email"></label><ul class="crm-matches" data-crm-attach-results></ul></div>';
- out.push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. No record is changed or deleted.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
+ (p.suggestions.length ? out : more).push(section('records', 'Linked records & matching', p.records.length + (p.suggestions.length ? ' · ' + p.suggestions.length + ' to review' : ''), '<p class="tiny muted">Everything above comes from these records. Merging or splitting only changes how they are grouped here. No record is changed or deleted.</p>' + recs + sugg + attach, { open: p.suggestions.length > 0 }, h));
 
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
   '<div class="crm-profile-head card"><div><h2>' + h(p.name) + '</h2><p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
-  '<div class="crm-pills">' + statusBadge(p.status, h) + p.pills.map(x => pillHtml(x, h)).join('') + '</div></div>' +
+  '<div class="crm-pills">' + statusBadge(p.status, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
-  out.join('') + '</div>';
+  out.join('') + (more.length ? '<details class="crm-more"><summary>More: ' + h(more.length) + ' other section' + (more.length > 1 ? 's' : '') + ' <span class="muted">(service menu checklist, portal login, projects, records…)</span></summary>' + more.join('') + '</details>' : '') + '</div>';
 }
 
 // Services & billing: the AI Gents service menu as a checklist on this profile. Ticking a service
@@ -408,7 +418,7 @@ function valueSection(p, rows, h) {
  const others = items.filter(i => !i.billable_item_id || !menuById.has(i.billable_item_id));
  const otherHtml = others.length ? '<p class="eyebrow" style="margin-top:14px">Other items</p><ul class="crm-lines">' + others.map(i => '<li class="svc-check on"><strong>' + h(i.label) + '</strong>' + lineHtml(i) + '</li>').join('') + '</ul>' : '';
  const count = items.length ? money(t.firstYearValue) + ' first-year value · ' + money(t.firstYearCharged) + ' charged' : 'nothing ticked yet';
- return section('value', 'Services & billing', count, figures +
+ return section('value', 'Service menu checklist', count, figures +
   (t.unpriced ? '<p class="tiny muted">' + h(t.unpriced) + ' line' + (t.unpriced > 1 ? 's have' : ' has') + ' no price yet and ' + (t.unpriced > 1 ? 'are' : 'is') + ' left out of the totals.</p>' : '') +
   (menu.length ? groups : '<p class="tiny muted">The service menu is empty. Add services there first.</p>') + otherHtml +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-value-custom>+ Add custom item</button>' +
@@ -490,6 +500,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  checklistWire({ root, supabase, rows, escape, notify, userId });
 
  brandWire({ root, supabase, prof, h, notify, userId });
+ billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run });
 
  // Documents: bytes stay in the database row and are fetched only when opened.
  const upload = root.querySelector('[data-crm-doc-upload]');
@@ -569,7 +580,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   }
  };
  root.querySelectorAll('[data-crm-value-edit]').forEach(b => b.onclick = () => { const i = lines.find(x => x.id === b.dataset.crmValueEdit); if (i) editLine(i); });
- root.querySelector('[data-crm-value-custom]')?.addEventListener('click', () => formDialog({ title: 'Add a custom item for ' + prof.name, submit: 'Add', h, note: 'For something not on the service menu. To offer it to every client, add it to the service menu instead.',
+ root.querySelectorAll('[data-crm-value-custom]').forEach(btn => btn.addEventListener('click', () => formDialog({ title: 'Add a custom item for ' + prof.name, submit: 'Add', h, note: 'For something not on the service menu. To offer it to every client, add it to the service menu instead.',
   fields: [['label', 'Item', { required: true }], ['billing', 'Billed', { options: [['one_time', 'One-time'], ['monthly', 'Monthly']], value: 'one_time' }], ['quantity', 'Quantity', { type: 'number', value: '1' }],
    ['value', 'Full price each, in dollars (blank if no price yet)', {}], ['charged', 'Charging each, in dollars (blank = full price, 0 = free)', {}], ['notes', 'Note (optional)', { type: 'textarea', max: 1000 }]],
   onSubmit: async v => {
@@ -577,7 +588,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
    for (const k of ['value', 'charged']) if (v[k] && toCents(v[k]) === null) { notify('Please enter amounts as numbers, like 149 or 149.50.'); return false; }
    const row = { profile_key: prof.key, label: String(v.label).slice(0, 200), billing: v.billing === 'monthly' ? 'monthly' : 'one_time', quantity: Math.min(999, Math.max(1, parseInt(v.quantity, 10) || 1)), value_cents: v.value ? toCents(v.value) : null, charged_cents: v.charged ? toCents(v.charged) : null, notes: v.notes ? String(v.notes).slice(0, 1000) : null, sort_order: nextSort() };
    if (!(await run('Could not add', () => supabase.from(VALUE).insert(row)))) return false; notify('Added.'); await reload(); return true;
-  } }));
+  } })));
  const setAll = async (toFull, b) => {
   const todo = lines.filter(i => toFull ? i.charged_cents !== null && i.charged_cents !== undefined : !(Number(i.charged_cents) === 0 && i.charged_cents !== null));
   if (!todo.length) return;

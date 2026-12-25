@@ -55,13 +55,14 @@ export function checklistPanel({ rows, clientId, escape }) {
   '<span class="checklist-item-actions"><button type="button" class="link" data-checklist-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-checklist-remove="' + h(i.id) + '">Remove</button></span></li>';
  const options = Object.keys(CHECKLIST_TEMPLATES).map(k => '<option value="' + h(k) + '">' + h(k) + '</option>').join('');
  return '<div class="office-client-checklist" data-checklist-client="' + h(clientId) + '">' +
-  '<div class="section-head checklist-head"><div><strong>Checklist</strong><p class="tiny muted">' + (items.length ? done.length + ' of ' + items.length + ' done · ' + open.length + ' still to do' : 'No items yet. Add your own or start from a service list.') + '</p></div>' +
+  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? done.length + ' of ' + items.length + ' done · ' + open.length + ' still to do' : 'No items yet. Add your own or start from a service list.') + '</p></div>' +
   '<div class="action-area"><button type="button" class="btn alt small" data-checklist-add="' + h(clientId) + '">+ Add item</button>' +
   '<select class="checklist-template" aria-label="Add starter items" data-checklist-template="' + h(clientId) + '"><option value="">Add starter items…</option>' + options + '</select>' +
   '<button type="button" class="btn small" data-checklist-print="' + h(clientId) + '"' + (items.length ? '' : ' disabled') + '>Print sign-off</button></div></div>' +
   (items.length ? '<div class="progress checklist-progress" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
-   '<div class="checklist-columns"><div><p class="eyebrow">Still to do (' + open.length + ')</p>' + (open.length ? '<ul class="checklist-list">' + open.map(row).join('') + '</ul>' : '<p class="tiny muted">Nothing left to do.</p>') + '</div>' +
-   '<div><p class="eyebrow">Completed (' + done.length + ')</p>' + (done.length ? '<ul class="checklist-list">' + done.map(row).join('') + '</ul>' : '<p class="tiny muted">Nothing marked done yet.</p>') + '</div></div>' : '') +
+   // Still-to-do items first; finished items fold away underneath (newest first) and open with a tap.
+   (open.length ? '<ul class="checklist-list">' + open.map(row).join('') + '</ul>' : '<p class="tiny muted">Nothing left to do.</p>') +
+   (done.length ? '<details class="checklist-done"><summary>Completed (' + done.length + ')</summary><ul class="checklist-list">' + done.slice().sort((a, b) => String(b.done_at).localeCompare(String(a.done_at))).map(row).join('') + '</ul></details>' : '') : '') +
   '</div>';
 }
 
