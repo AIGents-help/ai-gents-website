@@ -19,8 +19,8 @@ def head(title,desc,canon,robots=None,extra=''):
       +(f'<meta name="robots" content="{robots}">' if robots else '')
       +f'<meta property="og:type" content="website"><meta property="og:site_name" content="AI Gents"><meta property="og:url" content="{canon}"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:image" content="https://aigents.help/images/ai-gents-social-preview.jpg"><meta name="twitter:card" content="summary_large_image">'
       +f'<title>{title}</title><link rel="icon" type="image/png" href="/images/logo-white.png">'+FONTS
-      +'<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/motion.css"><link rel="stylesheet" href="/css/side-switch.css"><link rel="stylesheet" href="/css/mastery.css">'+extra+'</head>')
-SCRIPTS='<script type="module" src="/js/site-account.js"></script><script src="/js/main.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/side-switch.js" defer></script><script src="/js/mastery.js" defer></script>'
+      +'<link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/motion.css"><link rel="stylesheet" href="/css/mastery.css">'+extra+'</head>')
+SCRIPTS='<script type="module" src="/js/site-account.js"></script><script src="/js/main.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/mastery.js" defer></script>'
 
 TITLES=['Start here','Get found everywhere','Reviews that win the click','A website that answers','Posts that start conversations','Local ads on a small budget','AI as your back office','Measure and keep it running']
 BLURB=['','Correct, matching listings on Google, Apple Business, Yelp, Facebook and Bing, so Siri, Alexa, ChatGPT and Copilot send customers to you.',
