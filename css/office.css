@@ -778,3 +778,4 @@ form[data-proposal-decision] .btn{white-space:normal}
 .main button.link:hover{background:#2a2419;text-decoration:none}
 .main button.link.danger{color:#f4b1b1}
 .svc-switch input,.svc-check input{accent-color:var(--gold)}
+.main .bill-all button.link{color:var(--text);padding:0}.main .brand-lib button.link{padding:6px 0}.main .bill-meta button.link{padding:0;font-size:11px}.main .bill-meta .bill-edit{color:var(--muted)}
