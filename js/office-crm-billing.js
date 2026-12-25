@@ -179,7 +179,7 @@ export function billingSection(p, rows, h, section) {
  const cls = 'bill-table' + (d.special ? '' : ' is-standard');
  // What this client pays in total, right under the list.
  const totals = '<dl class="bill-totals"><div><dt>Total one-time payment</dt><dd>' + h(cash(t.charge.once)) + '</dd></div><div><dt>Total monthly payment</dt><dd>' + h(cash(t.charge.monthly)) + '/mo</dd></div>' + (t.charge.yearly ? '<div><dt>Total yearly payment</dt><dd>' + h(cash(t.charge.yearly)) + '/yr</dd></div>' : '') + '</dl>';
- const list = active.length ? '<div class="' + cls + '" role="table" aria-label="Services we provide">' + head + active.map(f => serviceRow(f, d, h)).join('') + '</div>' + totals
+ const list = active.length ? '<div class="' + cls + '" role="table" aria-label="Services they want">' + head + active.map(f => serviceRow(f, d, h)).join('') + '</div>' + totals
   : '<p class="tiny muted">No services ticked yet. Pick them from the service menu below.</p>';
  const stoppedHtml = stopped.length ? '<details class="bill-fold"><summary>Stopped (' + stopped.length + '): off the bill, kept for the record</summary><div class="' + cls + '" role="table">' + stopped.map(f => serviceRow(f, d, h)).join('') + '</div></details>' : '';
  const using = new Set(active.map(f => f.billable_item_id).filter(Boolean));
@@ -200,12 +200,14 @@ export function billingSection(p, rows, h, section) {
   fact('Stripe customer', info.stripe_customer_id) + fact('Notes', info.notes) + '</dl>' : '<p class="tiny muted">No billing details yet.</p>') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-info-edit>' + (d.info ? 'Edit billing details' : '+ Add billing details') + '</button></div>';
 
- const count = d.charges.length || d.features.length ? both(t.charge.once, t.charge.monthly) + (t.charge.yearly ? ' + ' + cash(t.charge.yearly) + '/yr' : '') + ' · ' + t.services + ' service' + (t.services === 1 ? '' : 's') : 'nothing yet';
- return section('billing', 'Services & billing', count,
-  figuresHtml(t, h) + gift +
-  '<div class="bill-svc-head"><h4 class="bill-h">Services we provide</h4><label class="bill-special"><input type="checkbox" data-bill-special' + (d.special ? ' checked' : '') + '> Special case</label></div>' + list + stoppedHtml + menuHtml +
+ const count = d.charges.length || d.features.length ? both(t.charge.once, t.charge.monthly) + (t.charge.yearly ? ' + ' + cash(t.charge.yearly) + '/yr' : '') : 'nothing yet';
+ // Two sections: the services and their prices first, then what it adds up to and how they pay.
+ return section('services', 'Services they want', t.services ? t.services + ' service' + (t.services === 1 ? '' : 's') : 'none yet',
+  '<div class="bill-svc-head"><label class="bill-special"><input type="checkbox" data-bill-special' + (d.special ? ' checked' : '') + '> Special case</label></div>' + list + stoppedHtml + menuHtml +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-feature-add>+ Add a service just for this client</button></div>' +
-  '<p class="tiny muted">A tick means we provide it and it is on their bill. Untick to take it off; it is kept under Stopped. Standard prices come from the Service menu and follow it when it changes. Tick Special case above the list to type prices just for this client; untick it to put them back on standard prices. Typed prices are kept in case you tick it again. Clear a special price to use the standard one. Our cost is what we pay other companies to provide the service, not what the client pays. Tap a service name to open the work.</p>' +
+  '<p class="tiny muted">A tick means we provide it and it is on their bill. Untick to take it off; it is kept under Stopped. Standard prices come from the Service menu and follow it when it changes. Tick Special case above the list to type prices just for this client; untick it to put them back on standard prices. Typed prices are kept in case you tick it again. Clear a special price to use the standard one. Our cost is what we pay other companies to provide the service, not what the client pays. Tap a service name to open the work.</p>', { open: true }, h) +
+ section('billing', 'Services & billing', count,
+  figuresHtml(t, h) + gift +
   fees + (fees ? '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-value-custom>+ Add a charge</button></div>' : '') +
   '<h4 class="bill-h">Billing details</h4>' + infoHtml +
   '<p class="tiny muted">Amounts only. Nothing here charges or invoices anyone. Never type card or bank numbers into The Office.</p>', { open: true }, h);
