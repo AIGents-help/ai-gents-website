@@ -4,7 +4,8 @@
     python3 tools/build_properties.py
 
 Writes digital-properties.html, digital-properties/<slug>.html and
-digital-properties/<slug>-site.html. Edit the data below, run it, commit the result.
+digital-properties/<slug>-site.html (the preview), plus the standalone
+homeowner site in sites/<folder>/, which is its own Vercel project. Edit the data below, run it, commit the result.
 
 House rules for this page:
 - A status has to be true today. No rankings, traffic or lead counts until there are real ones.
@@ -12,6 +13,7 @@ House rules for this page:
 - No reviews, licences, years in business or guarantees on a sample site.
 """
 import re
+import shutil
 from html import escape as e
 from pathlib import Path
 
@@ -22,6 +24,7 @@ CONCRETE = {
     "slug": "concrete",
     "name": "Stamp & Pour",
     "domain": "stampandpour.com",
+    "folder": "stamp-and-pour",
     "trade": "Concrete, stamping and epoxy",
     "status": "In the works",
     "area": "Not set yet",
@@ -135,32 +138,72 @@ def detail():
 MARK = '<svg class="tile" viewBox="0 0 48 48" aria-hidden="true"><path d="M2 2h19l5 13-10 9L2 19z"/><path d="M25 2h21v16l-14 5-3-9z"/><path d="M2 23l13 5 4 18H2z"/><path d="M19 27l11-10 2 9 14-5v25H23z"/></svg>'
 
 
-def sample():
+def sample(live=False):
+    """The homeowner site. live=False is the preview on aigents.help, live=True the standalone site."""
     c = CONCRETE
+    img = "/img" if live else "/images/properties"
+    privacy = "/privacy" if live else "/privacy#contractor-matching"
+    css, js = ("/style.css", "/form.js") if live else ("/css/property-concrete.css", "/js/property-concrete.js")
+    url = f"https://{c['domain']}/"
+    desc = f"{c['name']} matches you with one local pro for stamped concrete, driveways, patios, walks and epoxy floors."
+    title = f"{c['name']}: stamped concrete, patios and epoxy floors" if live else f"{c['name']}: get matched with a local concrete pro"
+    meta = (f'<link rel="canonical" href="{url}"><meta property="og:type" content="website"><meta property="og:url" content="{url}"><meta property="og:site_name" content="{e(c["name"])}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:image" content="{url}img/stamped-walk.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#efebe4">'
+            if live else '<meta name="robots" content="noindex,nofollow">')
+    ribbon = "" if live else f"""<p class="ribbon">Preview by AI Gents. No contractor has this site yet, so requests reach AI Gents only. <a href="/digital-properties/{c['slug']}">Back to Digital Properties</a></p>
+"""
+    no_match = "" if c["contractor"] else " We are still adding contractors, so if we have no one for your town yet, we will tell you."
     who = c["contractor"] or {}
     name = e(c["name"])
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{name}: get matched with a local concrete pro</title><meta name="description" content="{name} matches you with one local pro for stamped concrete, driveways, patios, walks and epoxy floors."><link rel="icon" type="image/svg+xml" href="/images/properties/stamp-and-pour-icon.svg">{FONTS}<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/css/property-concrete.css"></head><body>
-<p class="ribbon">Preview by AI Gents. No contractor has this site yet, so requests reach AI Gents only. <a href="/digital-properties/{c['slug']}">Back to Digital Properties</a></p>
-<header class="top"><a class="mark" href="#top" aria-label="{name}, back to top">{MARK}<b>Stamp <i>&amp;</i> Pour</b></a><nav aria-label="Page"><a href="#work">The work</a><a href="#steps">How it goes</a><a class="btn" href="#quote">Get matched</a></nav></header>
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}">{meta}<link rel="icon" type="image/svg+xml" href="{img}/stamp-and-pour-icon.svg">{FONTS}<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{css}"></head><body>
+{ribbon}<header class="top"><a class="mark" href="#top" aria-label="{name}, back to top">{MARK}<b>Stamp <i>&amp;</i> Pour</b></a><nav aria-label="Page"><a href="#work">The work</a><a href="#steps">How it goes</a><a class="btn" href="#quote">Get matched</a></nav></header>
 <main id="top">
-<section class="hero"><img src="/images/properties/stamped-walk.jpg" alt="Stamped concrete walkway with a natural stone pattern in low sunlight" width="1280" height="851" fetchpriority="high"><div class="hero-copy"><h1>You would swear it was stone.</h1><p>It is concrete, colored and stamped by hand. {name} matches you with a local concrete pro who can do it at your house.</p><a class="btn big" href="#quote">Get matched with a pro</a></div></section>
+<section class="hero"><img src="{img}/stamped-walk.jpg" alt="Stamped concrete walkway with a natural stone pattern in low sunlight" width="1280" height="851" fetchpriority="high"><div class="hero-copy"><h1>You would swear it was stone.</h1><p>It is concrete, colored and stamped by hand. {name} matches you with a local concrete pro who can do it at your house.</p><a class="btn big" href="#quote">Get matched with a pro</a></div></section>
 <section class="work" id="work">
-<article class="w w-stamp"><img src="/images/properties/stamped-grey.jpg" alt="Close view of grey stamped concrete in a stone pattern" loading="lazy" width="1388" height="851"><div><h2>Stamped concrete</h2><p>The look of slate, flagstone or brick in one solid slab, so there are no loose stones and no weeds in the joints between them. Good for patios, pool decks and front walks.</p><a href="#quote" data-job="Stamped concrete">Start a stamped project</a></div></article>
-<article class="w w-pour"><img src="/images/properties/concrete-pour.jpg" alt="Fresh concrete pouring from a truck chute over a steel grid" loading="lazy" width="1000" height="563"><div><h2>Driveways, patios and walks</h2><p>What is under the slab matters most. Ask any contractor how the base is packed, where the steel goes and which way the water will run.</p><a href="#quote" data-job="Driveway, patio or walk">Start with a new slab</a></div></article>
-<article class="w w-epoxy"><img src="/images/properties/epoxy-floor.jpg" alt="Large glossy light grey coated floor" loading="lazy" width="1277" height="851"><div><h2>Epoxy floors</h2><p>A tough, glossy coat for garages, basements and shops. It brightens the room, and oil and road salt wipe up instead of soaking in.</p><a href="#quote" data-job="Epoxy floor">Start with a floor</a></div></article>
+<article class="w w-stamp"><img src="{img}/stamped-grey.jpg" alt="Close view of grey stamped concrete in a stone pattern" loading="lazy" width="1388" height="851"><div><h2>Stamped concrete</h2><p>The look of slate, flagstone or brick in one solid slab, so there are no loose stones and no weeds in the joints between them. Good for patios, pool decks and front walks.</p><a href="#quote" data-job="Stamped concrete">Start a stamped project</a></div></article>
+<article class="w w-pour"><img src="{img}/concrete-pour.jpg" alt="Fresh concrete pouring from a truck chute over a steel grid" loading="lazy" width="1000" height="563"><div><h2>Driveways, patios and walks</h2><p>What is under the slab matters most. Ask any contractor how the base is packed, where the steel goes and which way the water will run.</p><a href="#quote" data-job="Driveway, patio or walk">Start with a new slab</a></div></article>
+<article class="w w-epoxy"><img src="{img}/epoxy-floor.jpg" alt="Large glossy light grey coated floor" loading="lazy" width="1277" height="851"><div><h2>Epoxy floors</h2><p>A tough, glossy coat for garages, basements and shops. It brightens the room, and oil and road salt wipe up instead of soaking in.</p><a href="#quote" data-job="Epoxy floor">Start with a floor</a></div></article>
 </section>
 <section class="steps" id="steps"><h2>How it goes</h2><ol><li><h3>Tell us about the job</h3><p>What you want, roughly how big, and what town you are in.</p></li><li><h3>We match you with one pro</h3><p>One local contractor, not five. We tell you who it is, so you know who is calling.</p></li><li><h3>They call you</h3><p>You talk it over with them and get their price. You are free to say no.</p></li></ol></section>
-<section class="quote" id="quote"><div class="quote-copy"><h2>Get matched</h2><p>Three quick steps. {name} matches you with a local concrete pro.</p><p class="small">You pay {name} nothing. The contractor pays us for the introduction.</p></div>
+<section class="quote" id="quote"><div class="quote-copy"><h2>Get matched</h2><p>Three quick steps. {name} matches you with a local concrete pro.{no_match}</p><p class="small">You pay {name} nothing. The contractor pays us for the introduction.</p></div>
 <div class="panel"><form id="lead-form" novalidate data-site="{name}" data-person="{e(who.get('person', ''))}" data-business="{e(who.get('business', ''))}"><ol class="dots" aria-hidden="true"><li class="on"></li><li></li><li></li></ol>
 <fieldset data-step="1"><legend tabindex="-1">What do you need?</legend><div class="picks"><label><input type="radio" name="job" value="Stamped concrete"><span>Stamped concrete</span></label><label><input type="radio" name="job" value="Driveway, patio or walk"><span>Driveway, patio or walk</span></label><label><input type="radio" name="job" value="Epoxy floor"><span>Epoxy floor</span></label><label><input type="radio" name="job" value="Repair or something else"><span>Repair or something else</span></label></div></fieldset>
 <fieldset data-step="2" hidden><legend tabindex="-1">About how big is it?</legend><div class="picks"><label><input type="radio" name="size" value="Small, like a front walk"><span>Small, like a front walk</span></label><label><input type="radio" name="size" value="Medium, like a two-car garage"><span>Medium, like a two-car garage</span></label><label><input type="radio" name="size" value="Large, like a long driveway"><span>Large, like a long driveway</span></label><label><input type="radio" name="size" value="Not sure"><span>Not sure</span></label></div></fieldset>
-<fieldset data-step="3" hidden><legend tabindex="-1">How can the contractor reach you?</legend><div class="pair"><label class="f">Name<input name="name" autocomplete="name" required maxlength="100"></label><label class="f">Town<input name="town" autocomplete="address-level2" required maxlength="100"></label></div><div class="pair"><label class="f">Phone<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="30"></label><label class="f">Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label></div><label class="f">Anything else about the job? (optional)<textarea name="details" rows="3" maxlength="1500"></textarea></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><label class="ok"><input type="checkbox" name="consent" required><span id="consent-text">{e(CONSENT)}</span></label><button class="btn big" type="submit">Send my request</button><p class="small">Read <a href="/privacy#contractor-matching">how your details are used</a>.</p></fieldset>
+<fieldset data-step="3" hidden><legend tabindex="-1">How can the contractor reach you?</legend><div class="pair"><label class="f">Name<input name="name" autocomplete="name" required maxlength="100"></label><label class="f">Town<input name="town" autocomplete="address-level2" required maxlength="100"></label></div><div class="pair"><label class="f">Phone<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="30"></label><label class="f">Email<input name="email" type="email" autocomplete="email" required maxlength="200"></label></div><label class="f">Anything else about the job? (optional)<textarea name="details" rows="3" maxlength="1500"></textarea></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><label class="ok"><input type="checkbox" name="consent" required><span id="consent-text">{e(CONSENT)}</span></label><button class="btn big" type="submit">Send my request</button><p class="small">Read <a href="{privacy}">how your details are used</a>.</p></fieldset>
 <p class="msg" role="status" aria-live="polite"></p><button class="back" type="button" hidden>Back</button></form>
 <div class="done" id="lead-done" tabindex="-1" hidden><h3></h3><p></p><dl></dl></div></div></section>
 </main>
-<footer><b>{name}</b><p>{name} is run by AI Gents and is not a contractor. We match each request with one local contractor, who pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="/privacy#contractor-matching">Privacy</a></p></footer>
-<script src="/js/property-concrete.js" defer></script></body></html>
+<footer><b>{name}</b><p>{name} is run by AI Gents and is not a contractor. We match each request with one local contractor, who pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="{privacy}">Privacy</a></p></footer>
+<script src="{js}" defer></script></body></html>
 """
+
+
+def site_privacy():
+    c = CONCRETE
+    name = e(c["name"])
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy | {name}</title><meta name="description" content="What {name} does with the details you send."><link rel="canonical" href="https://{c['domain']}/privacy"><link rel="icon" type="image/svg+xml" href="/img/stamp-and-pour-icon.svg">{FONTS}<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head><body>
+<header class="top"><a class="mark" href="/" aria-label="{name} home">{MARK}<b>Stamp <i>&amp;</i> Pour</b></a><nav aria-label="Page"><a class="btn" href="/#quote">Get matched</a></nav></header>
+<main class="plain"><h1>Privacy</h1><p>{name} is run by AI Gents LLC. This page says what happens to the details you send us.</p>
+<h2>What we collect</h2><p>Your name, phone number, email address, town, and what you tell us about the project. We also keep the words you agreed to, the date and time, and basic technical details such as your internet address and browser.</p>
+<h2>Who gets it</h2><p>One local contractor, so they can contact you about your project, and only because you agreed to that before sending. The contractor pays us for the introduction. We use service providers to run the website, store requests and send email. We do not share your details with anyone else unless the law requires it.</p>
+<h2>What we do not do</h2><p>We do not add you to a mailing list, and this website uses no advertising or tracking cookies. It loads its lettering from Google Fonts, which receives your internet address when the page opens.</p>
+<h2>Changing your mind</h2><p>Email <a href="mailto:contact@aigents.help">contact@aigents.help</a> to see, correct or delete what you sent, or to withdraw your request. If a contractor already has your details, we will tell them you withdrew.</p></main>
+<footer><b>{name}</b><p>{name} is run by AI Gents and is not a contractor. <a href="/">Back to the home page</a></p></footer></body></html>
+"""
+
+
+def standalone():
+    c = CONCRETE
+    site = ROOT / "sites" / c["folder"]
+    (site / "img").mkdir(parents=True, exist_ok=True)
+    (site / "index.html").write_text(sample(live=True))
+    (site / "privacy.html").write_text(site_privacy())
+    shutil.copy(ROOT / "css/property-concrete.css", site / "style.css")
+    shutil.copy(ROOT / "js/property-concrete.js", site / "form.js")
+    for f in ("stamped-walk.jpg", "stamped-grey.jpg", "concrete-pour.jpg", "epoxy-floor.jpg", "stamp-and-pour-icon.svg"):
+        shutil.copy(ROOT / "images/properties" / f, site / "img" / f)
+    url = f"https://{c['domain']}"
+    (site / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {url}/sitemap.xml\n")
+    (site / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>{url}/</loc></url>\n  <url><loc>{url}/privacy</loc></url>\n</urlset>\n')
 
 
 def main():
@@ -169,6 +212,7 @@ def main():
     (ROOT / "digital-properties.html").write_text(catalog())
     (out / f"{CONCRETE['slug']}.html").write_text(detail())
     (out / f"{CONCRETE['slug']}-site.html").write_text(sample())
+    standalone()
 
 
 if __name__ == "__main__":

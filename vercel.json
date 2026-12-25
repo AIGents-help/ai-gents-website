@@ -31,6 +31,11 @@
       ],
       "destination": "/ai-check",
       "permanent": false
+    },
+    {
+      "source": "/sites/:path*",
+      "destination": "/digital-properties",
+      "permanent": false
     }
   ]
 }

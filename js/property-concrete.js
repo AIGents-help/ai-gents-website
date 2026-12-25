@@ -43,7 +43,7 @@
     done.querySelector('h3').textContent = 'Thank you, ' + first + '.';
     done.querySelector('p').textContent = person && business
       ? person + ' from ' + business + ' will call you about your project. ' + site + ' shared your details with them and with no other contractor.'
-      : 'We have your request and will match you with one local contractor. We will tell you who it is before they call.';
+      : 'We have your request and will match you with one local contractor. We will tell you who it is before they call. If we have no one for your town yet, we will tell you that too.';
     const list = done.querySelector('dl');
     list.replaceChildren(...[['Project', val('job')], ['Size', val('size')], ['Town', val('town')], ['Phone', val('phone')], ['Email', val('email')]].map(([k, v]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
