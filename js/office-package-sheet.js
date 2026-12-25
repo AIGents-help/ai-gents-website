@@ -34,7 +34,8 @@ const PACKAGES = [
 const ADDONS = [
  ['Get found and trusted', [
   ['reviews', 'Review Management', 'Every review answered, with a monthly report'],
-  ['onsite', 'Reviews on your website', 'Your live Google reviews, shown on your site']]],
+  ['onsite', 'Reviews on your website', 'Your live Google reviews, shown on your site'],
+  ['email', 'Email at your business name', 'Already included in The Full Suit']]],
  ['Bring customers in', [
   ['social', 'Social media posting', 'About 12 posts a month on up to two platforms, approved by you'],
   ['newsletter', 'Email newsletter', 'One or two emails a month to your customers'],
@@ -58,19 +59,19 @@ export function packageSheetData(rows) {
   monthly: p.items.reduce((n, k) => n + Number(get(k).monthly_cents || 0), p.noSite ? 0 : Number(get('upkeep')?.monthly_cents || 0))
  })).sort((a, b) => a.once - b.once);
  const addons = ADDONS.map(([group, list]) => [group, list.filter(([k]) => get(k)).map(([k, name, text, varies]) => ({ name, text, price: priceText(get(k)) + (varies ? '*' : '') }))]).filter(([, list]) => list.length);
- return { packages, addons, upkeep: get('upkeep'), email: get('email'), redesign: get('redesign') };
+ return { packages, addons, upkeep: get('upkeep'), redesign: get('redesign') };
 }
 
 export function packageSheetHtml(rows, origin) {
  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
- const { packages, addons, upkeep, email, redesign } = packageSheetData(rows);
+ const { packages, addons, upkeep, redesign } = packageSheetData(rows);
  const card = p => '<article' + (p.name === 'The Full Suit' ? ' class="full"' : '') + '><p class="type">' + esc(p.type) + '</p><h2>' + esc(p.name) + '</h2>' +
   '<p class="price">' + esc(cash(p.once)) + (p.varies ? '*' : '') + (p.redesign ? '<small>new site</small></p><p class="price alt">' + esc(cash(p.redesign)) + '<small>redesign</small>' : '') + '</p><p class="mo">' + (p.monthly ? 'one time, then ' + esc(cash(p.monthly)) + '/month' : 'one time') + '</p>' +
   '<p class="best"><b>Best if:</b> ' + esc(p.best) + '</p><ul>' + p.gets.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul><p class="pick"><i class="box"></i>This one</p></article>';
  const extras = [
-  upkeep ? '<b>Your monthly price covers</b> hosting, small edits and watching your domain renewal.' : '',
-  redesign ? '<b>Already have a site?</b> A redesign gives it a new look, using the content you have.' : '',
-  email ? '<b>Email at your business name</b> is included in The Full Suit, or add it for ' + esc(priceText(email)) + '.' : ''
+  upkeep ? '<b>Your ' + esc(cash(upkeep.monthly_cents)) + '/month covers</b> your website: hosting, up to 30 minutes of small edits a month (new hours, a photo, a price) and watching your domain renewal.' : '',
+  upkeep ? '<b>It doesn\u2019t cover</b> Google posts, review replies, new pages, social media or ads. Those are priced separately.' : '',
+  redesign ? '<b>Already have a site?</b> A redesign gives it a new look, using the content you have.' : ''
  ].filter(Boolean);
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Gents packages</title>' +
   '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><style>' +
