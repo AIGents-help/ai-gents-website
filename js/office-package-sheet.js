@@ -17,16 +17,17 @@ const ID = {
  desk: '30b78d79-c29b-4d9a-b700-053b0ecb9140', quotes: '16248e48-fff2-405e-ae4d-979e143ca78d', automation: '8fd7ca19-93bf-474f-8114-720ba16e976f'
 };
 
+// varies: the size of the job changes the price, so it prints with an asterisk and a footnote.
 const PACKAGES = [
  { name: 'The Introduction', type: 'Google Business Profile', best: 'You want customers to find you.', items: ['kickstart'], noSite: true,
   gets: ['Google profile set up', 'Apple, Bing, Yelp and Facebook listings', 'Review link + QR code', 'Request and reply templates'] },
  { name: 'The Handshake', type: 'Google + website', best: 'You need a professional home online.', items: ['kickstart', 'standard'], redesign: ['kickstart', 'redesign'],
   gets: ['All of The Introduction', 'Up to 5 pages', 'Looks great on phones', 'Contact form'] },
- { name: 'The Appointment', type: 'Google + booking site', best: 'Customers book you or ask for an estimate.', items: ['kickstart', 'booking'],
+ { name: 'The Appointment', varies: true, type: 'Google + booking site', best: 'Customers book you or ask for an estimate.', items: ['kickstart', 'booking'],
   gets: ['All of The Introduction', '4 to 6 pages', 'Looks great on phones', 'Booking or estimate requests', 'Card payments'] },
- { name: 'The Storefront', type: 'Google + online store', best: 'You sell products or merch.', items: ['kickstart', 'standard', 'store'],
+ { name: 'The Storefront', varies: true, type: 'Google + online store', best: 'You sell products or merch.', items: ['kickstart', 'standard', 'store'],
   gets: ['All of The Handshake', 'Online store', 'Checkout and payments'] },
- { name: 'The Full Suit', type: 'Full business suite', best: 'You want it all running online.', items: ['kickstart', 'booking', 'store', 'members', 'portal', 'email'],
+ { name: 'The Full Suit', varies: true, type: 'Full business suite', best: 'You want it all running online.', items: ['kickstart', 'booking', 'store', 'members', 'portal', 'email'],
   gets: ['All of The Appointment', 'Online store and checkout', 'Paid memberships', 'Customer sign-in area', 'Business email'] }
 ];
 
@@ -41,7 +42,7 @@ const ADDONS = [
  ['Save yourself time', [
   ['desk', 'AI Front Desk', 'Answers common questions by text, website chat or social message'],
   ['quotes', 'Quote & Follow-up Assistant', 'Turns job notes into quotes and drafts the follow-ups'],
-  ['automation', 'One automation', 'For example, a new lead is saved and texted to you']]]
+  ['automation', 'One automation', 'For example, a new lead is saved and texted to you', true]]]
 ];
 
 const CONTACTS = [['Tony', '(215) 867-9325', 'tony@aigents.help'], ['Soni', '(302) 307-2597', 'soni@aigents.help']];
@@ -56,7 +57,7 @@ export function packageSheetData(rows) {
   once: sum(p.items), redesign: p.redesign?.every(get) ? sum(p.redesign) : null,
   monthly: p.items.reduce((n, k) => n + Number(get(k).monthly_cents || 0), p.noSite ? 0 : Number(get('upkeep')?.monthly_cents || 0))
  })).sort((a, b) => a.once - b.once);
- const addons = ADDONS.map(([group, list]) => [group, list.filter(([k]) => get(k)).map(([k, name, text]) => ({ name, text, price: priceText(get(k)) }))]).filter(([, list]) => list.length);
+ const addons = ADDONS.map(([group, list]) => [group, list.filter(([k]) => get(k)).map(([k, name, text, varies]) => ({ name, text, price: priceText(get(k)) + (varies ? '*' : '') }))]).filter(([, list]) => list.length);
  return { packages, addons, upkeep: get('upkeep'), email: get('email'), redesign: get('redesign') };
 }
 
@@ -64,7 +65,7 @@ export function packageSheetHtml(rows, origin) {
  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]));
  const { packages, addons, upkeep, email, redesign } = packageSheetData(rows);
  const card = p => '<article' + (p.name === 'The Full Suit' ? ' class="full"' : '') + '><p class="type">' + esc(p.type) + '</p><h2>' + esc(p.name) + '</h2>' +
-  '<p class="price">' + esc(cash(p.once)) + (p.redesign ? '<small>new site</small></p><p class="price alt">' + esc(cash(p.redesign)) + '<small>redesign</small>' : '') + '</p><p class="mo">' + (p.monthly ? 'one time, then ' + esc(cash(p.monthly)) + '/month' : 'one time') + '</p>' +
+  '<p class="price">' + esc(cash(p.once)) + (p.varies ? '*' : '') + (p.redesign ? '<small>new site</small></p><p class="price alt">' + esc(cash(p.redesign)) + '<small>redesign</small>' : '') + '</p><p class="mo">' + (p.monthly ? 'one time, then ' + esc(cash(p.monthly)) + '/month' : 'one time') + '</p>' +
   '<p class="best"><b>Best if:</b> ' + esc(p.best) + '</p><ul>' + p.gets.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul><p class="pick"><i class="box"></i>This one</p></article>';
  const extras = [
   upkeep ? '<b>Your monthly price covers</b> hosting, small edits and watching your domain renewal.' : '',
@@ -98,7 +99,7 @@ export function packageSheetHtml(rows, origin) {
   (addons.length ? '<section><p class="addhead">Add what you need, now or later</p><div class="adds">' + addons.map(([g, list]) => '<div><h3>' + esc(g) + '</h3>' +
    list.map(a => '<div class="add"><i class="box"></i><div><p class="top"><span>' + esc(a.name) + '</span><span>' + esc(a.price) + '</span></p><small>' + esc(a.text) + '</small></div></div>').join('') + '</div>').join('') + '</div></section>' : '') +
   '<section class="total"><span>One-time total $</span><span>Monthly total $</span><span>Date</span></section></main>' +
-  '<footer><div>Outside costs such as your domain, mailbox, card processing, text messages and ad spend are billed to you by those companies.<br>This sheet is a guide to help you choose. We confirm everything in a written proposal before any work starts.</div>' +
+  '<footer><div>Outside costs such as your domain, mailbox, card processing, text messages and ad spend are billed to you by those companies.<br><b>*Final price depends on the size of the project. We confirm it in writing before any work starts.</b></div>' +
   '<div>' + CONTACTS.map(c => '<b>' + esc(c[0]) + '</b> ' + esc(c[1]) + ' · ' + esc(c[2])).join('<br>') + '</div></footer></div></body></html>';
 }
 
