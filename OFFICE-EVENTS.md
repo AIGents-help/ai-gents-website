@@ -6,7 +6,7 @@
 - **Industrial side:** plant, process-safety and automation groups (AIChE Delaware Valley Section, CCPS/GCPS, ISA, ASSP, AFPM).
 - Each event has a side, a "why go" line, cost and a link. Status: Suggested → Maybe / Going → Attended, or Skipped.
 - Filter by Enterprise, Industrial or Going. **Add to calendar** downloads an .ics file. **+ Add event** adds one by hand (saved as Going).
-- Overview shows an **Events to work** card for the next three weeks.
+- Overview shows a **Networking Events to Attend** card for the next three weeks.
 
 ## Data
 - Table `public.ag_events` (RLS: `private.ag_is_staff()` for select/insert/update/delete). Unique on `(title, starts_at)` so repeat scans don't duplicate.

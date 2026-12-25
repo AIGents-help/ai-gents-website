@@ -1,7 +1,7 @@
 # Client interaction queue / build roadmap
 
 ## Delivered in this increment
-- The Office Overview now includes a staff/team-only **Client interaction queue**.
+- The Office Overview now includes a **Client interaction queue** for team members (removed from the staff Overview on Dec 25, 2026).
 - Latest external/other participant messages: shown as **potential replies**, not claimed unread or outstanding.
 - Current open tasks with due dates: displayed, sorted by date.
 - Project delegation coverage: owner/staff can see active projects with no active employee/contractor assignment, with owner-only route to Team & Access.
