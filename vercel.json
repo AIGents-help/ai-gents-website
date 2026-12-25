@@ -22,6 +22,11 @@
   ],
   "redirects": [
     {
+      "source": "/operations",
+      "destination": "/capabilities",
+      "permanent": false
+    },
+    {
       "source": "/industrial/:path*",
       "destination": "/",
       "permanent": false
