@@ -68,6 +68,7 @@
 .dp-two{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(40px,7vw,96px)}
 .dp-glance{margin:26px 0 0}
 .dp-glance div{grid-template-columns:150px 1fr;padding:15px 0}
+.dp-lead{margin-top:14px}.dp-lead>div p{font-size:1.08rem;margin-bottom:18px}.dp-lead>div{padding-top:40px}
 .dp-list{list-style:none;margin:26px 0 0;padding:0}
 .dp-list li{padding:15px 0 15px 26px;border-top:1px solid var(--rule);position:relative}
 .dp-list li::before{content:'';position:absolute;left:2px;top:24px;width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
@@ -77,6 +78,7 @@
 .dp-feature-img{min-height:0;aspect-ratio:3/2}
 .dp-open-grid,.dp-steps{grid-template-columns:1fr}
 .dp-open{min-height:230px}
+.dp-lead{gap:0}.dp-lead>div{padding-top:28px}
 }
 @media(max-width:700px){
 .dp-hero{min-height:0;padding-top:46vw}
