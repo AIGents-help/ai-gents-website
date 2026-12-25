@@ -1,4 +1,4 @@
-/* Concrete lead site: three-step request form.
+/* Lead sites: three-step request form, shared by Stamp & Pour and the sites in tools/build_lead_sites.py.
    One request goes to one contractor. Until a contractor is set in tools/build_properties.py,
    every request reaches AI Gents only and the confirmation says a match is still to be made. */
 (() => {
@@ -11,6 +11,9 @@
   const button = form.querySelector('button[type=submit]');
   const consentText = document.getElementById('consent-text').textContent.trim();
   const { site, person, business } = form.dataset;
+  const who = form.dataset.who || 'contractor';
+  const second = form.dataset.second || 'Size';
+  const secondError = form.dataset.secondError || 'Pick a size. A guess is fine.';
   let at = 0;
 
   const say = (text, bad) => { msg.textContent = text; msg.classList.toggle('err', !!bad); };
@@ -42,10 +45,10 @@
     const first = val('name').split(/\s+/)[0];
     done.querySelector('h3').textContent = 'Thank you, ' + first + '.';
     done.querySelector('p').textContent = person && business
-      ? person + ' from ' + business + ' will call you about your project. ' + site + ' shared your details with them and with no other contractor.'
-      : 'We have your request and will match you with one local contractor. We will tell you who it is before they call. If we have no one for your town yet, we will tell you that too.';
+      ? person + ' from ' + business + ' will call you about your project. ' + site + ' shared your details with them and with no other ' + who + '.'
+      : 'We have your request and will match you with one local ' + who + '. We will tell you who it is before they call. If we have no one for your town yet, we will tell you that too.';
     const list = done.querySelector('dl');
-    list.replaceChildren(...[['Project', val('job')], ['Size', val('size')], ['Town', val('town')], ['Phone', val('phone')], ['Email', val('email')]].map(([k, v]) => {
+    list.replaceChildren(...[['Project', val('job')], [second, val('size')], ['Town', val('town')], ['Phone', val('phone')], ['Email', val('email')]].map(([k, v]) => {
       const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = k; dd.textContent = v; row.append(dt, dd); return row;
     }));
@@ -55,18 +58,18 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!val('job')) { show(0, true); return say('Pick the kind of work first.', true); }
-    if (!val('size')) { show(1, true); return say('Pick a size. A guess is fine.', true); }
+    if (!val('size')) { show(1, true); return say(secondError, true); }
     if (!form.reportValidity()) return;
     button.disabled = true; button.textContent = 'Sending…'; say('');
     const message = [
       '[Lead from] ' + site,
-      '[Goes to] ' + (business ? person + ', ' + business : 'No contractor set yet'),
+      '[Goes to] ' + (business ? person + ', ' + business : 'No ' + who + ' set yet'),
       '[Name] ' + val('name'),
       '[Phone] ' + val('phone'),
       '[Email] ' + val('email'),
       '[Town] ' + val('town'),
       '[Project] ' + val('job'),
-      '[Size] ' + val('size'),
+      '[' + second + '] ' + val('size'),
       '[Details] ' + (val('details') || 'none'),
       '',
       '[Customer agreed to] "' + consentText + '"',
