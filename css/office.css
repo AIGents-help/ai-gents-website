@@ -773,3 +773,8 @@ form[data-proposal-decision] .btn{white-space:normal}
  .bill-row.bill-svc>.bill-tick{grid-row:1/span 3}.bill-row.bill-svc>span:last-child{justify-self:stretch}
  .bill-fig-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}.bill-fig-row>span[role=rowheader]{grid-column:1/-1;font-weight:700;color:var(--text)}
  .bill-fig-head{display:none}.bill-fig-row>span[role=cell]{font-size:16px}.bill-fig-row>span[role=cell]::before{content:attr(data-l);display:block;font-family:'DM Sans',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}
+/* Text-style buttons (Edit, Steps, Open...) match the dark Office everywhere, including the Service menu */
+.main button.link{border:0;background:none;color:var(--gold);padding:4px 6px;font-weight:600;font-size:13px;border-radius:6px}
+.main button.link:hover{background:#2a2419;text-decoration:none}
+.main button.link.danger{color:#f4b1b1}
+.svc-switch input,.svc-check input{accent-color:var(--gold)}
