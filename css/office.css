@@ -750,3 +750,26 @@ form[data-proposal-decision] .btn{white-space:normal}
 @media(max-width:700px){.crm-list .crm-row{padding:12px 16px}.crm-row-side .crm-pills{justify-content:flex-start}}
 .bill-golive{display:block;border:0;background:none;color:#9fdcb3;padding:4px 0 0;font-size:12px;font-weight:600;text-align:left}
 .bill-row [data-l="State"] small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+/* Services & billing: service, standard fee, our cost, what we charge (edit in place), how it is billed */
+.bill-row.bill-svc{grid-template-columns:26px minmax(0,2.1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr)}
+.bill-name{min-width:0;display:flex;flex-direction:column;gap:3px}.bill-name strong,.bill-name .bill-work{overflow-wrap:anywhere}
+.bill-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.bill-meta .bill-status{font-size:10px;padding:2px 7px}
+.bill-meta .bill-edit,.bill-meta .bill-golive{font-size:11px;padding:0;display:inline;border:0;background:none}.bill-meta .bill-edit{color:var(--muted)}.bill-tasks{font-size:11px;color:var(--muted)}
+.bill-std{color:var(--muted)}
+.bill-money{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#0f1114;max-width:120px}
+.bill-money input{border:0;background:none;padding:7px 0;width:100%;min-width:0;color:var(--text)}.bill-money:focus-within{border-color:var(--gold)}
+.bill-charge small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.bill-svc select{padding:7px 8px;font-size:13px;width:100%;max-width:130px}
+.bill-figs{display:grid;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+.bill-fig-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1.2fr));gap:10px;padding:10px 14px;border-top:1px solid var(--line);align-items:baseline}
+.bill-fig-row:first-child{border-top:0}.bill-fig-row>span[role=rowheader]{color:var(--muted);font-size:13px}
+.bill-fig-row>span[role=cell]{font-family:'Playfair Display',serif;font-size:19px;color:var(--text)}
+.bill-fig-row small{display:block;font-family:'DM Sans',sans-serif;font-size:11px;color:var(--muted)}
+.bill-fig-head{background:#121418}.bill-fig-head span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.bill-pos{color:#9fdcb3!important}.bill-neg{color:#f4b1b1!important}
+@media(max-width:700px){
+ .bill-row.bill-svc{grid-template-columns:26px 1fr 1fr;gap:6px 10px}.bill-row.bill-svc>.bill-name{grid-column:2/-1}
+ .bill-row.bill-svc>span:nth-child(3){grid-column:2}.bill-row.bill-svc>span:nth-child(4){grid-column:3}.bill-row.bill-svc>span:nth-child(5){grid-column:2}.bill-row.bill-svc>span:nth-child(6){grid-column:3}
+ .bill-row.bill-svc>.bill-tick{grid-row:1/span 3}.bill-row.bill-svc>span:last-child{justify-self:stretch}
+ .bill-fig-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}.bill-fig-row>span[role=rowheader]{grid-column:1/-1;font-weight:700;color:var(--text)}
+ .bill-fig-head{display:none}.bill-fig-row>span[role=cell]{font-size:16px}.bill-fig-row>span[role=cell]::before{content:attr(data-l);display:block;font-family:'DM Sans',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}}
