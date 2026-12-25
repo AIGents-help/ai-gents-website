@@ -12,6 +12,8 @@ const PERIODS = [['monthly', 'Monthly'], ['yearly', 'Yearly'], ['one_time', 'One
 const CHARGES = [['monthly', 'Covered by the monthly fee'], ['setup', 'Covered by the setup fee'], ['own', 'Charged on its own'], ['none', 'Not charged']];
 const PAY = [['unknown', 'Not set yet'], ['stripe_card', 'Stripe, card'], ['stripe_bank', 'Stripe, bank account (ACH)'], ['check', 'Check'], ['cash', 'Cash'], ['zelle', 'Zelle'], ['venmo', 'Venmo'], ['other', 'Other']];
 const AUTOPAY = [['not_set_up', 'Not set up'], ['link_sent', 'Sign-up link sent'], ['active', 'On (charges automatically)'], ['paused', 'Paused'], ['cancelled', 'Cancelled']];
+// The Service menu box on a client's record stays open, and stays put on screen, while services are ticked in it.
+const menuBox = { openFor: null, spot: null };
 const label = (list, v) => (list.find(x => x[0] === v) || [v, v])[1];
 const cash = c => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'usd' }).format((Number(c) || 0) / 100);
 const day = s => s ? new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -183,11 +185,11 @@ export function billingSection(p, rows, h, section) {
   : '<p class="tiny muted">No services ticked yet. Pick them from the service menu below.</p>';
  const stoppedHtml = stopped.length ? '<details class="bill-fold"><summary>Stopped (' + stopped.length + '): off the bill, kept for the record</summary><div class="' + cls + '" role="table">' + stopped.map(f => serviceRow(f, d, h)).join('') + '</div></details>' : '';
  const using = new Set(active.map(f => f.billable_item_id).filter(Boolean));
- // The whole menu, so it matches the Service menu page. What the client already has is ticked and locked here.
- const offered = d.menu.filter(s => s.active !== false), have = offered.filter(s => using.has(s.id)).length;
- const menuHtml = offered.length ? '<details class="bill-fold bill-menu"><summary>Service menu (' + offered.length + ')' + (have ? ': ' + have + ' already on their list, ' + (offered.length - have) + ' to add' : '') + '</summary>' + menuGroups(offered).map(([g, items]) =>
-  '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => using.has(s.id) ? '<li class="is-on"><label><input type="checkbox" checked disabled><span>' + h(s.name) + ' <em>On their list</em></span></label><small>' + h(priceText(s)) + '</small></li>' : '<li><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
-  '<p class="tiny muted">Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list. To take one off, untick it in the list above.</p></details>' : '';
+ // The whole menu, so it matches the Service menu page. What the client already has stays in place, ticked; unticking it here is the same as unticking it in the list above.
+ const offered = d.menu.filter(s => s.active !== false), have = offered.filter(s => using.has(s.id)).length, onRow = id => active.find(f => f.billable_item_id === id);
+ const menuHtml = offered.length ? '<details class="bill-fold bill-menu"' + (menuBox.openFor === p.key ? ' open' : '') + '><summary>Service menu (' + offered.length + ')' + (have ? ': ' + have + ' ticked' : '') + '</summary>' + menuGroups(offered).map(([g, items]) =>
+  '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => using.has(s.id) ? '<li class="is-on" data-menu-item="' + h(s.id) + '"><label><input type="checkbox" checked data-bill-svc-toggle="' + h(onRow(s.id).id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>' : '<li data-menu-item="' + h(s.id) + '"><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
+  '<p class="tiny muted">Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list. Untick one to take it off; it is kept under Stopped.</p></details>' : '';
  // Charge lines from before services carried their own charges.
  const fees = d.charges.length ? '<h4 class="bill-h">Other charges</h4><ul class="crm-lines bill-charges">' + d.charges.map(i => {
   const c = chargeOf(i, d.menuById), m = i.billing === 'monthly';
@@ -240,6 +242,16 @@ export function allClientsBilling(model, rows, h) {
 
 export function billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run }) {
  const d = billingData(prof, rows);
+ const box = root.querySelector('.bill-menu');
+ if (box) {
+  const itemAt = id => [...box.querySelectorAll('[data-menu-item]')].find(li => li.dataset.menuItem === id);
+  box.addEventListener('toggle', () => { if (box.isConnected) menuBox.openFor = box.open ? prof.key : null; });
+  box.addEventListener('change', e => { const li = e.target.closest('[data-menu-item]'); if (li) menuBox.spot = { id: li.dataset.menuItem, top: li.getBoundingClientRect().top }; }, true);
+  // The list above grew or shrank by a row: bring the ticked service back to where it was.
+  const li = menuBox.spot && box.open && itemAt(menuBox.spot.id);
+  if (li) window.scrollBy(0, li.getBoundingClientRect().top - menuBox.spot.top);
+ }
+ menuBox.spot = null;
  // New rows hang off the client account when there is one, so they stay put if other records are split off.
  const lead = prof.clients.find(c => c.status === 'active') || prof.clients[0];
  const anchor = lead ? 'ag_clients:' + lead.id : prof.key;
