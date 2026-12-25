@@ -89,7 +89,7 @@ export function packageSheetHtml(rows, origin) {
   '.sheet{width:11in;height:8.5in;margin:0 auto 24px;background:#fff;display:flex;flex-direction:column;overflow:hidden}' +
   'header{background:#0c0c0c;color:#f5f4f0;display:flex;align-items:center;gap:.2in;padding:.17in .45in;border-bottom:4px solid #c8a96e}' +
   '.mark{height:.78in;width:auto;flex:none}' +
-  '.brand{font:600 10pt "DM Sans",Arial,sans-serif;letter-spacing:.2em;color:#c8a96e}h1{font:500 21pt/1.15 "Playfair Display",Georgia,serif}header .for{margin-left:auto;width:2.7in;font-size:9pt;color:#c3c6cf}.for span{display:block;border-bottom:1px solid #8b8574;height:.25in}' +
+  '.brand{font:600 10pt "DM Sans",Arial,sans-serif;letter-spacing:.2em;color:#c8a96e}h1{font:500 21pt/1.15 "Playfair Display",Georgia,serif}' +
   'main{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:.17in .45in .12in}' +
   '.packs{display:grid;grid-template-columns:repeat(' + Math.max(1, packages.length) + ',1fr);gap:.12in}article{border:1px solid #cfc8b8;border-top:4px solid #c8a96e;padding:.11in .12in;display:flex;flex-direction:column}' +
   'article.full{background:#faf6ec;border-color:#c8a96e}.type{font-weight:700;font-size:10pt;color:#7a5c22}h2{white-space:nowrap;font:600 14.5pt/1.25 "Playfair Display",Georgia,serif}.price{font:700 20pt/1.2 "DM Sans",Arial,sans-serif;margin-top:.04in}.price small{font-weight:500;font-size:9.6pt;margin-left:.06in;color:#4b4945}.price.alt{font-size:14pt;margin-top:0;color:#7a5c22}.mo{color:#55534e;font-size:9pt}.best{margin:.08in 0}' +
@@ -102,7 +102,7 @@ export function packageSheetHtml(rows, origin) {
   'footer{border-top:1px solid #cfc8b8;margin:0 .45in;padding:.07in 0 .16in;display:flex;justify-content:space-between;gap:.3in;font-size:8.4pt;color:#4b4945}footer div:last-child{text-align:right;white-space:nowrap}' +
   '@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;height:8.48in}}' +
   '</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><span>One page, landscape. Prices come from your service menu.</span></div>' +
-  '<div class="sheet"><header><img class="mark" src="' + origin + '/images/gent-mark-gold.png" alt=""><div><p class="brand">AI GENTS</p><h1>Pick the package that fits your business</h1></div><div class="for">Prepared for<span></span></div></header><main>' +
+  '<div class="sheet"><header><img class="mark" src="' + origin + '/images/gent-mark-gold.png" alt=""><div><p class="brand">AI GENTS</p><h1>Pick the package that fits your business</h1></div></header><main>' +
   '<section class="packs">' + packages.map(card).join('') + '</section>' +
   (extras.length ? '<section class="extras">' + extras.map(x => '<p>' + x + '</p>').join('') + '</section>' : '') +
   (addons.length ? '<section><p class="addhead">Add what you need, now or later</p><div class="adds">' + addons.map(([g, list]) => '<div><h3>' + esc(g) + '</h3>' +
