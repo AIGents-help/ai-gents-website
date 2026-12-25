@@ -90,14 +90,27 @@ export function servicesPage({ rows, escape: h }) {
   (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (g === PACKAGE_GROUP ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines svc-list">' + head + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
 }
 
+// Text boxes in the popups are as tall as their text, so nothing has to be scrolled inside a box.
+// Boxes marked data-one-line wrap on screen but never hold a line break.
+function growBoxes(el) {
+ const fit = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
+ const all = () => el.querySelectorAll('textarea').forEach(fit);
+ el.addEventListener('input', e => { if (e.target.matches('textarea')) { if (e.target.matches('[data-one-line]') && /[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, ' '); fit(e.target); } });
+ el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('[data-one-line]')) e.preventDefault(); });
+ // The width changes with the window and when the fonts arrive, and that changes how the text wraps.
+ const again = () => { if (el.isConnected) all(); else window.removeEventListener('resize', again); };
+ window.addEventListener('resize', again); document.fonts?.ready?.then(again);
+ all(); return all;
+}
+
 export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [], wage = 4500, focus = 'name', steps = [] }) {
  const s = item || { active: true, unit: 'flat', min_quantity: 1, fulfilled_by: 'ai_gents', kind: 'service' };
  const el = document.createElement('div'); el.className = 'dialog';
  const opt = (list, v) => list.map(([k, l]) => '<option value="' + h(k) + '"' + (k === v ? ' selected' : '') + '>' + h(l) + '</option>').join('');
- el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>' + (item ? 'Edit ' + h(s.name) : 'Add a service') + '</h2><form>' +
+ el.innerHTML = '<div class="dialog-card svc-dialog" role="dialog" aria-modal="true"><h2>' + (item ? 'Edit ' + h(s.name) : 'Add a service') + '</h2><form>' +
   '<label class="form-field">Name<input name="name" maxlength="200" required value="' + h(s.name || '') + '"></label>' +
   '<label class="form-field">Group<input name="group_name" maxlength="120" list="svc-groups" value="' + h(s.group_name || '') + '"><datalist id="svc-groups">' + groups.map(g => '<option value="' + h(g) + '">').join('') + '</datalist></label>' +
-  '<label class="form-field">What the client gets<textarea name="description" maxlength="600" rows="3">' + h(s.description || '') + '</textarea></label>' +
+  '<label class="form-field svc-wide">What the client gets<textarea name="description" maxlength="600" rows="3">' + h(s.description || '') + '</textarea></label>' +
   '<label class="form-field">One-time price in dollars (blank if none)<input name="price" inputmode="decimal" value="' + h(dollars(s.price_cents)) + '"></label>' +
   '<label class="form-field">Monthly price in dollars (blank if none)<input name="monthly" inputmode="decimal" value="' + h(dollars(s.monthly_cents)) + '"></label>' +
   '<label class="form-field">Priced<select name="unit">' + opt(UNITS, s.unit || 'flat') + '</select></label>' +
@@ -109,14 +122,15 @@ export function serviceDialog({ supabase, notify, reload, h, item = null, groups
   '<label class="form-field">Our hours each month<input name="cost_hours_monthly" inputmode="decimal" value="' + h(s.cost_hours_monthly ?? '') + '"></label>' +
   '<label class="form-field">We pay others each month ($)<input name="cost_monthly" inputmode="decimal" value="' + h(dollars(s.cost_monthly_cents)) + '"></label></div>' +
   '<p>Our cost: <strong data-cost-total aria-live="polite"></strong></p>' +
-  '<label class="form-field">Where the cost comes from (optional)<input name="cost_note" maxlength="600" value="' + h(s.cost_note || '') + '"></label></fieldset>' +
+  '<label class="form-field">Where the cost comes from (optional)<textarea name="cost_note" maxlength="600" rows="1" data-one-line>' + h(s.cost_note || '') + '</textarea></label></fieldset>' +
   '<label class="form-field">Who provides it<select name="fulfilled_by">' + opt(FULFIL, s.fulfilled_by || 'ai_gents') + '</select></label>' +
   '<label class="form-field">Vendor or supplier (optional)<input name="supplier" maxlength="200" value="' + h(s.supplier || '') + '"></label>' +
-  '<label class="form-field">Note (optional)<input name="notes" maxlength="1000" value="' + h(s.notes || '') + '"></label>' +
+  '<label class="form-field svc-wide">Note (optional)<textarea name="notes" maxlength="1000" rows="1" data-one-line>' + h(s.notes || '') + '</textarea></label>' +
   '<label class="svc-switch"><input type="checkbox" name="active"' + (s.active !== false ? ' checked' : '') + '> On: show it on client checklists</label>' +
   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">' + (item ? 'Save' : 'Add service') + '</button></div></form></div>';
  document.body.appendChild(el);
  const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+ growBoxes(el);
  const first = el.querySelector('[name=' + focus + ']'); first.focus(); if (focus !== 'name') first.closest('fieldset').scrollIntoView({ block: 'center' });
  const costs = f => ({ cost_hours: toHours(f.get('cost_hours')), cost_cents: toCents(f.get('cost')), cost_hours_monthly: toHours(f.get('cost_hours_monthly')), cost_monthly_cents: toCents(f.get('cost_monthly')) });
  const showTotal = () => { const f = new FormData(el.querySelector('form')); el.querySelector('[data-cost-total]').textContent = costText({ ...costs(f), unit: f.get('unit') }, wage); };
@@ -177,20 +191,20 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
 // explanation (what it involves, how to do it, what counts as done). A step can repeat monthly.
 export function stepsDialog({ supabase, rows, notify, reload, h, item }) {
  const steps = stepsFor(rows, item.id);
- const rowHtml = (s = {}) => '<li class="step-edit"><input name="title" maxlength="300" placeholder="Step, like: Build the site and get client approval" value="' + h(s.title || '') + '">' +
-  '<textarea name="details" rows="2" maxlength="2000" placeholder="What it involves, how to do it, and what counts as done">' + h(s.details || (s.title ? STEP_DETAILS[item.name + '|' + s.title] || '' : '')) + '</textarea>' +
+ const rowHtml = (s = {}) => '<li class="step-edit"><textarea name="title" class="step-title" rows="1" maxlength="300" data-one-line aria-label="Step" placeholder="Step, like: Build the site and get client approval">' + h(s.title || '') + '</textarea>' +
+  '<textarea name="details" rows="2" aria-label="Explanation" maxlength="2000" placeholder="What it involves, how to do it, and what counts as done">' + h(s.details || (s.title ? STEP_DETAILS[item.name + '|' + s.title] || '' : '')) + '</textarea>' +
   '<span class="step-edit-foot"><label class="svc-switch"><input type="checkbox" name="monthly"' + (s.repeats === 'monthly' ? ' checked' : '') + '> Repeats every month</label> <button type="button" class="link danger" data-step-del>Remove step</button></span></li>';
  const el = document.createElement('div'); el.className = 'dialog';
  el.innerHTML = '<div class="dialog-card step-dialog" role="dialog" aria-modal="true"><h2>Steps for ' + h(item.name) + '</h2>' +
-  '<p class="tiny muted">Ticking this service on a client\u2019s profile puts these steps on their task list, in this order. The explanation shows when someone opens the task. Changes apply to every client; a client\u2019s own special instructions stay with that client.</p>' +
+  '<p class="step-intro">Ticking this service on a client\u2019s profile puts these steps on their task list, in this order. The explanation shows when someone opens the task. Changes apply to every client; a client\u2019s own special instructions stay with that client.</p>' +
   '<form><ol class="step-list">' + (steps.length ? steps.map(rowHtml).join('') : rowHtml()) + '</ol>' +
   '<button type="button" class="btn alt small" data-step-add>+ Add a step</button>' +
   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Save steps</button></div></form></div>';
  document.body.appendChild(el);
  const list = el.querySelector('.step-list');
  const wireDel = () => list.querySelectorAll('[data-step-del]').forEach(b => b.onclick = () => b.closest('li').remove());
- wireDel();
- el.querySelector('[data-step-add]').onclick = () => { list.insertAdjacentHTML('beforeend', rowHtml()); wireDel(); list.lastElementChild.querySelector('input').focus(); };
+ wireDel(); const fitAll = growBoxes(el);
+ el.querySelector('[data-step-add]').onclick = () => { list.insertAdjacentHTML('beforeend', rowHtml()); wireDel(); fitAll(); list.lastElementChild.querySelector('[name=title]').focus(); };
  const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
  el.querySelector('form').onsubmit = async e => {
   e.preventDefault(); const b = e.target.querySelector('[type=submit]'); b.disabled = true;
