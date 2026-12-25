@@ -3,7 +3,7 @@
 // Prices are never written here. They come from the service menu when the sheet is opened, and a
 // package's price is the sum of the services in it. Services are matched by id, so renaming one
 // is safe; a package or add-on whose service is off or unpriced is left off the sheet.
-import { MENU, cash, priceText } from '/js/office-services.js';
+import { MENU, cash } from '/js/office-services.js';
 
 export const PACKAGE_GROUP = 'Websites, booking and payments';
 
@@ -37,18 +37,26 @@ const ADDONS = [
   ['onsite', 'Reviews on your website', 'Your live Google reviews, shown on your site'],
   ['email', 'Email at your business name', 'Already included in The Full Suit']]],
  ['Bring customers in', [
-  ['social', 'Social media posting', 'About 12 posts a month on up to two platforms, approved by you'],
+  ['social', 'Social media posts', 'About 12 a month on up to two platforms, approved by you'],
   ['newsletter', 'Email newsletter', 'One or two emails a month to your customers'],
   ['ads', 'Local ads', 'Google and Facebook ads, set up and managed. Monthly fee is 15% of ad spend if that comes to more']]],
  ['Save yourself time', [
   ['desk', 'AI Front Desk', 'Answers common questions by text, website chat or social message'],
-  ['quotes', 'Quote & Follow-up Assistant', 'Turns job notes into quotes and drafts the follow-ups'],
+  ['quotes', 'Quote & Follow-up Assistant', 'Turns job notes into quotes and follow-ups'],
   ['automation', 'One automation', 'For example, a new lead is saved and texted to you', true]]]
 ];
 
 const CONTACTS = [['Tony', '(215) 867-9325', 'tony@aigents.help'], ['Soni', '(302) 307-2597', 'soni@aigents.help']];
 
 const has = v => v !== null && v !== undefined;
+
+// Says which part is paid once and which is monthly, so a client never has to work it out.
+const plainPrice = (s, star) => {
+ const once = Number(s.price_cents || 0), monthly = Number(s.monthly_cents || 0);
+ if (once && monthly) return cash(once) + star + ' setup, then ' + cash(monthly) + '/mo';
+ if (monthly) return cash(monthly) + star + '/mo';
+ return once ? cash(once) + star + ' one time' : 'Free';
+};
 
 export function packageSheetData(rows) {
  const menu = new Map((rows[MENU] || []).filter(s => s.active !== false && (has(s.price_cents) || has(s.monthly_cents))).map(s => [s.id, s]));
@@ -58,7 +66,7 @@ export function packageSheetData(rows) {
   once: sum(p.items), redesign: p.redesign?.every(get) ? sum(p.redesign) : null,
   monthly: p.items.reduce((n, k) => n + Number(get(k).monthly_cents || 0), p.noSite ? 0 : Number(get('upkeep')?.monthly_cents || 0))
  })).sort((a, b) => a.once - b.once);
- const addons = ADDONS.map(([group, list]) => [group, list.filter(([k]) => get(k)).map(([k, name, text, varies]) => ({ name, text, price: priceText(get(k)) + (varies ? '*' : '') }))]).filter(([, list]) => list.length);
+ const addons = ADDONS.map(([group, list]) => [group, list.filter(([k]) => get(k)).map(([k, name, text, varies]) => ({ name, text, price: plainPrice(get(k), varies ? '*' : '') }))]).filter(([, list]) => list.length);
  return { packages, addons, upkeep: get('upkeep'), redesign: get('redesign') };
 }
 
@@ -89,7 +97,7 @@ export function packageSheetHtml(rows, origin) {
   '.box{display:inline-block;width:.15in;height:.15in;border:1.4px solid #1d1d1f;background:#fff;border-radius:2px;flex:none}.pick{display:flex;align-items:center;gap:.08in;font-weight:700;border-top:1px solid #ddd5c3;margin-top:.08in;padding-top:.08in}' +
   '.extras{display:grid;grid-template-columns:repeat(' + Math.max(1, extras.length) + ',1fr);gap:.25in;font-size:9pt;color:#3c3a36}' +
   '.addhead{font:600 14pt/1.2 "Playfair Display",Georgia,serif;margin-bottom:.06in}.adds{display:grid;grid-template-columns:repeat(' + Math.max(1, addons.length) + ',1fr);gap:.25in}h3{font:700 10pt "DM Sans",Arial,sans-serif;color:#7a5c22;border-bottom:1.5px solid #c8a96e;padding-bottom:.03in}' +
-  '.add{display:flex;gap:.09in;padding-top:.065in}.add .box{margin-top:.01in}.add div{flex:1}.add .top{display:flex;justify-content:space-between;gap:.08in;font-weight:700}.add .top span:last-child{white-space:nowrap}.add small{display:block;font-size:8.6pt;line-height:1.28;color:#4b4945}' +
+  '.add{display:flex;gap:.09in;padding-top:.065in}.add .box{margin-top:.01in}.add div{flex:1}.add .top{display:flex;justify-content:space-between;gap:.08in;font-weight:700}.add .top span{white-space:nowrap}.add .top span:last-child{font-size:9.2pt}.add small{display:block;font-size:8.6pt;line-height:1.28;color:#4b4945}' +
   '.total{display:flex;align-items:flex-end;gap:.2in;font-weight:700}.total span{flex:1;display:flex;align-items:flex-end;gap:.07in;white-space:nowrap}.total span:after{content:"";flex:1;border-bottom:1px solid #1d1d1f}' +
   'footer{border-top:1px solid #cfc8b8;margin:0 .45in;padding:.07in 0 .16in;display:flex;justify-content:space-between;gap:.3in;font-size:8.4pt;color:#4b4945}footer div:last-child{text-align:right;white-space:nowrap}' +
   '@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;height:8.48in}}' +
