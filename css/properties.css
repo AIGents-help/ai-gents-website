@@ -60,6 +60,7 @@
 .dp-crumb{margin-bottom:20px}
 .dp-crumb a{color:var(--gold)}
 .dp-crumb::before{content:'←';margin-right:9px;color:var(--gold)}
+.dp-shot{padding-bottom:44px}
 .dp-browser{display:block;border:1px solid #454b58;background:var(--surface-2);transition:border-color .2s}
 .dp-browser:hover,.dp-browser:focus-visible{border-color:var(--gold)}
 .dp-browser img{display:block;width:100%;height:auto}
