@@ -156,7 +156,7 @@ def page(s, title, desc, path, nav, main):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}/{path}">{og}<meta name="theme-color" content="{s['theme']}"><link rel="icon" type="image/svg+xml" href="/img/icon.svg">{FONTS}<link href="https://fonts.googleapis.com/css2?{s['font'].replace('&', '&amp;')}&amp;display=swap" rel="stylesheet"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css"></head><body>
 <header class="top"><a class="mark" href="{home}" aria-label="{name}, home">{mark(s['icon'])}<b>{a} <i>&amp;</i> {b}</b></a><nav aria-label="Page">{links}<a class="btn" href="/#quote">Get matched</a></nav></header>
 <main id="top">{main}</main>
-<footer><b>{name}</b><p>{name} is run by AI Gents and is not a {s['who']}. We match each request with one local {s['who']}, who pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="/privacy">Privacy</a></p></footer>
+<footer><b>{name}</b><p>{name} is run by AI Gents and is not a {s['who']}. We match each request with one local {s['who']}, {'which' if s['who'] == 'repair shop' else 'who'} pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="/privacy">Privacy</a></p></footer>
 {'' if path else '<script src="/form.js" defer></script>'}</body></html>
 """
 
