@@ -10,8 +10,10 @@
     });
     links.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { links.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Open menu'); }));
   }
-  const current = location.pathname.split('/').pop() || 'index.html';
-  document.querySelectorAll('.nav-links a').forEach(a => { if (a.getAttribute('href') === current) a.setAttribute('aria-current', 'page'); });
+  // Addresses come with or without .html; pages inside a section (like /digital-properties/concrete) mark their section.
+  const clean = path => path.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
+  const current = clean(location.pathname);
+  document.querySelectorAll('.nav-links a').forEach(a => { const to = clean(a.pathname); if (a.origin === location.origin && !a.classList.contains('nav-account') && (to === current || current.startsWith(to + '/'))) a.setAttribute('aria-current', 'page'); });
   const flowExamples = {
     forms: {beforeTitle:'The form has three versions.',beforeCopy:'Staff collect the same information in different places and follow up by email.',afterTitle:'One intake. Clear ownership.',afterCopy:'A shared form routes each submission to the right person and keeps a usable record.'},
     handoff: {beforeTitle:'The request disappears between teams.',beforeCopy:'Everyone knows their part, but nobody can see who has the next step.',afterTitle:'A visible path from start to finish.',afterCopy:'Name each owner, decision, and exception so work moves without guesswork.'},
@@ -40,7 +42,7 @@
   const form = document.querySelector('#inquiry-form');
   if (!form) return;
   const choice = new URLSearchParams(location.search).get('service');
-  const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
+  const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
   if (choices[choice]) form.elements.service.value = choices[choice];
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

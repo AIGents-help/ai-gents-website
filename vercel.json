@@ -22,6 +22,11 @@
   ],
   "redirects": [
     {
+      "source": "/off-the-rack",
+      "destination": "/templates",
+      "permanent": false
+    },
+    {
       "source": "/operations",
       "destination": "/capabilities",
       "permanent": false

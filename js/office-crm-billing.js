@@ -85,6 +85,8 @@ const addMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const monthName = d => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 const asDate = s => s ? new Date(String(s).slice(0, 10) + 'T12:00:00') : null;
 
+// What a row bills now, for pages outside the billing sheet (js/office-rentals.js), so both show the same figure.
+export const feesNow = (f, info, menuById) => ownCharge({ ...f, clientSpecial: !!info?.special_case }, menuById);
 export function billingData(p, rows) {
  const keys = p.records.map(r => r.key);
  const features = (rows[FEATURES] || []).filter(f => keys.includes(f.profile_key)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at).localeCompare(String(b.created_at)));
