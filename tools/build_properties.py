@@ -36,11 +36,11 @@ CONCRETE = {
 # The customer ticks this before a request can be sent. The exact words and the time go with the request.
 CONSENT = "Share my details with one local contractor so they can contact me about my project."
 
-# Trades with no site yet. Photos are the site's own template photos.
-OPEN_TRADES = [
-    ("Plumbing and heating", "/templates/img/home-band.jpg", "House at dusk with a service van in the driveway"),
-    ("Lawn and landscaping", "/templates/img/lawn-band.jpg", "Garden and lawn in evening light"),
-    ("Auto repair", "/templates/img/auto-band.jpg", "Mechanic at work in a repair shop"),
+# The other sites that are online. They are built by tools/build_lead_sites.py.
+OTHER_SITES = [
+    ("Tap & Flame", "tapandflame.com", "Plumbing, hot water and heating", "/templates/img/home-hero.jpg", "Plumber kneeling beside a water heater"),
+    ("Mow & Mulch", "mowandmulch.com", "Lawn care and landscaping", "/templates/img/lawn-hero.jpg", "Striped lawn and flower beds in front of a house"),
+    ("Brake & Tread", "brakeandtread.com", "Brakes, tires and auto repair", "/templates/img/auto-hero.jpg", "Mechanic looking up at a red car on a lift"),
 ]
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -68,7 +68,7 @@ def shell(title, desc, body):
 
 
 def options(selected=""):
-    names = [CONCRETE["name"]] + [f"{t} (new site)" for t, _, _ in OPEN_TRADES] + ["Another trade", "Not sure yet"]
+    names = [CONCRETE["name"]] + [s[0] for s in OTHER_SITES] + ["Another trade", "Not sure yet"]
     out = '<option value="">Choose one</option>'
     for n in names:
         out += f'<option{" selected" if n == selected else ""}>{e(n)}</option>'
@@ -93,17 +93,16 @@ def form(selected="", heading="Ask about a site"):
 
 def catalog():
     c = CONCRETE
-    open_cards = "".join(
-        f"""<a class="dp-open" href="#request" data-pick="{e(t)} (new site)"><img src="{src}" alt="{e(alt)}" loading="lazy"><span class="dp-open-body"><span class="dp-tag">Not built yet</span><strong>{e(t)}</strong><span class="project-link">Ask us to build it</span></span></a>"""
-        for t, src, alt in OPEN_TRADES
+    cards = "".join(
+        f"""<article class="dp-open"><img src="{src}" alt="{e(alt)}" loading="lazy"><div class="dp-open-body"><h3>{e(name)}</h3><p>{e(trade)}</p><p class="dp-open-links"><a class="project-link" href="https://{domain}">Visit the site<span class="sr">: {e(name)}</span></a><a class="project-link" href="#request" data-pick="{e(name)}">Ask about it<span class="sr">: {e(name)}</span></a></p></div></article>"""
+        for name, domain, trade, src, alt in OTHER_SITES
     )
     body = f"""
 <header class="dp-hero"><img class="dp-hero-img" src="/images/properties/concrete-crew.jpg" alt="Two concrete finishers smoothing a new slab in front of a house" width="1200" height="906" fetchpriority="high"><div class="wrap dp-hero-copy"><p class="eyebrow">Digital Properties</p><h1>Rent the site. <em>Keep every lead.</em></h1><p class="lede">AI Gents builds and runs websites for local trades. When one is ready, a single contractor takes it over and every request goes to them.</p><div class="offer-actions"><a class="button" href="#sites">See the sites</a><a class="text-link" href="#how">How it works</a></div></div></header>
 
 <section class="section" id="sites"><div class="wrap"><p class="eyebrow">The sites</p><h2>One site. One trade. One contractor.</h2>
 <article class="dp-feature"><a class="dp-feature-img" href="/digital-properties/{c['slug']}" tabindex="-1" aria-hidden="true"><img src="/images/properties/stamped-walk.jpg" alt="" width="1280" height="851"></a><div class="dp-feature-body"><span class="dp-tag dp-tag-on">{e(c['status'])}</span><h3>{e(c['name'])}</h3><p>Driveways and patios, stamped concrete that reads as stone, and epoxy floors. Three kinds of work homeowners look up when they are ready to get a price.</p><dl class="dp-mini"><div><dt>Address</dt><dd>{e(c['domain'])}</dd></div><div><dt>Trade</dt><dd>{e(c['trade'])}</dd></div><div><dt>Area</dt><dd>{e(c['area'])}</dd></div></dl><div class="offer-actions"><a class="button" href="/digital-properties/{c['slug']}">See this site</a><a class="text-link" href="#request" data-pick="{e(c['name'])}">Ask about it</a></div></div></article>
-<h3 class="dp-sub">Next trades</h3><p class="section-lede">These are not built yet. If one is yours, tell us where you work and we will talk about building it there.</p>
-<div class="dp-open-grid">{open_cards}</div>
+<div class="dp-open-grid">{cards}</div>
 <p class="portfolio-note">Different trade? <a href="#request" data-pick="Another trade">Tell us which one.</a></p></div></section>
 
 <section class="section muted" id="how"><div class="wrap"><p class="eyebrow">How it works</p><h2>We run the site. You run the job.</h2><ol class="dp-steps"><li><b>1</b><h3>We build it</h3><p>A real website for one trade in one area, made to turn a visitor into a quote request.</p></li><li><b>2</b><h3>We get it found</h3><p>We own the site and keep working on it. This takes time, so we show you where it stands before you pay for anything.</p></li><li><b>3</b><h3>You get the leads</h3><p>One contractor takes the site. Every request goes to you and to nobody else, and the customer is told your name.</p></li></ol>
