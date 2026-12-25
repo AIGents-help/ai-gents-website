@@ -1,11 +1,11 @@
 /* Digital Properties: catalog and property pages (built by tools/build_properties.py). */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dp-hero{position:relative;isolation:isolate;min-height:min(700px,86vh);display:flex;align-items:flex-end;overflow:hidden;border-bottom:1px solid var(--rule)}
-.dp-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 40%;z-index:-2}
-.dp-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(12,12,12,.94) 0%,rgba(12,12,12,.8) 38%,rgba(12,12,12,.2) 78%),linear-gradient(0deg,rgba(12,12,12,.75),rgba(12,12,12,0) 45%)}
+.dp-hero-img{position:absolute;inset:0 0 0 auto;width:76%;height:100%;object-fit:cover;object-position:50% 45%;z-index:-2}
+.dp-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0c0c0c 24%,rgba(12,12,12,.86) 40%,rgba(12,12,12,.12) 72%),linear-gradient(0deg,rgba(12,12,12,.75),rgba(12,12,12,0) 45%)}
 .dp-hero-copy{padding-block:90px 70px}
-.dp-hero h1{max-width:13ch;margin-bottom:24px}
-.dp-hero h1 em{color:var(--gold);font-weight:400}
+.dp-hero h1{margin-bottom:24px}
+.dp-hero h1 em{display:block;color:var(--gold);font-weight:400}
 .dp-hero .lede{max-width:520px}
 .offer-actions{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;margin-top:28px}
 
@@ -45,7 +45,7 @@
 .dp-table th,.dp-table td{padding:16px 18px;border-top:1px solid var(--rule);vertical-align:top;width:25%}
 .dp-table thead th{border-top:0;font-weight:600}
 .dp-table tbody th{font-weight:500;color:var(--muted);padding-left:0}
-.dp-table th:nth-child(2),.dp-table td:nth-child(2){background:var(--surface);box-shadow:inset 0 2px 0 -0px transparent;color:var(--white)}
+.dp-table th:nth-child(2),.dp-table td:nth-child(2){background:var(--surface);color:var(--white)}
 .dp-table thead th:nth-child(2){color:var(--gold);box-shadow:inset 0 2px 0 var(--gold)}
 .faq a{color:var(--gold)}
 
@@ -80,7 +80,7 @@
 }
 @media(max-width:700px){
 .dp-hero{min-height:0;padding-top:46vw}
-.dp-hero-img{height:78vw;inset:0 0 auto}
+.dp-hero-img{width:100%;height:78vw;inset:0 0 auto}
 .dp-hero::after{background:linear-gradient(0deg,#0c0c0c calc(100% - 78vw),rgba(12,12,12,.1) 100%)}
 .dp-hero-copy{padding-block:40px 56px}
 .dp-glance div{grid-template-columns:1fr;gap:2px}
