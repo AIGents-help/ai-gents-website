@@ -2,7 +2,7 @@
 // clear totals, and who pays and how. Also the same totals across every active client.
 // Amounts only: nothing here charges, invoices or contacts anyone. No card or bank numbers are
 // ever stored (the database rejects long runs of digits in the billing text fields). Staff only.
-import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
+import { menuItems, menuGroups, priceText, toCents, dollars, costIsMonthly } from '/js/office-services.js';
 import { tasksOnTick, tasksOnUntick, monthlyTasks, serviceProgress } from '/js/office-service-tasks.js';
 
 export const FEATURES = 'ag_crm_features', BILLING = 'ag_crm_billing';
@@ -183,10 +183,11 @@ export function billingSection(p, rows, h, section) {
   : '<p class="tiny muted">No services ticked yet. Pick them from the service menu below.</p>';
  const stoppedHtml = stopped.length ? '<details class="bill-fold"><summary>Stopped (' + stopped.length + '): off the bill, kept for the record</summary><div class="' + cls + '" role="table">' + stopped.map(f => serviceRow(f, d, h)).join('') + '</div></details>' : '';
  const using = new Set(active.map(f => f.billable_item_id).filter(Boolean));
- const offered = d.menu.filter(s => s.active !== false && !using.has(s.id));
- const menuHtml = offered.length ? '<details class="bill-fold bill-menu"><summary>Add from the service menu (' + offered.length + ')</summary>' + menuGroups(offered).map(([g, items]) =>
-  '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => '<li><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
-  '<p class="tiny muted">Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list.</p></details>' : '';
+ // The whole menu, so it matches the Service menu page. What the client already has is ticked and locked here.
+ const offered = d.menu.filter(s => s.active !== false), have = offered.filter(s => using.has(s.id)).length;
+ const menuHtml = offered.length ? '<details class="bill-fold bill-menu"><summary>Service menu (' + offered.length + ')' + (have ? ': ' + have + ' already on their list, ' + (offered.length - have) + ' to add' : '') + '</summary>' + menuGroups(offered).map(([g, items]) =>
+  '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => using.has(s.id) ? '<li class="is-on"><label><input type="checkbox" checked disabled><span>' + h(s.name) + ' <em>On their list</em></span></label><small>' + h(priceText(s)) + '</small></li>' : '<li><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
+  '<p class="tiny muted">Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list. To take one off, untick it in the list above.</p></details>' : '';
  // Charge lines from before services carried their own charges.
  const fees = d.charges.length ? '<h4 class="bill-h">Other charges</h4><ul class="crm-lines bill-charges">' + d.charges.map(i => {
   const c = chargeOf(i, d.menuById), m = i.billing === 'monthly';
@@ -347,7 +348,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   if (old) { if (await run('Could not add', () => supabase.from(FEATURES).update({ status: 'to_do', updated_at: new Date().toISOString() }).eq('id', old.id))) feature = { ...old, status: 'to_do' }; }
   else {
    const res = await supabase.from(FEATURES).insert({ profile_key: anchor, label: s.name, status: 'to_do', billable_item_id: s.id, work_url: url,
-    cost_cents: has(s.cost_cents) ? Number(s.cost_cents) : null, cost_period: mo !== null && once === null ? 'monthly' : 'one_time',
+    cost_cents: has(s.cost_cents) ? Number(s.cost_cents) * (costIsMonthly(s) ? 1 : Math.max(1, Number(s.min_quantity) || 1)) : null, cost_period: costIsMonthly(s) ? 'monthly' : 'one_time',
     ...(std ? stdColumns(std) : { charge: 'own', charge_cents: 0, charge_period: 'one_time' }), sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
    if (res?.error) notify('Could not add: ' + res.error.message); else feature = res.data;
   }

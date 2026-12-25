@@ -4,7 +4,7 @@
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire, checklistCount } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
-import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
+import { costIsMonthly, menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
 import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
 import { investigatePanel, investigateWire } from '/js/office-investigate.js';
@@ -563,7 +563,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
   if (c.checked) {
    const base = { profile_key: prof.key, billable_item_id: svc.id, label: svc.name, quantity: Math.max(1, Number(svc.min_quantity) || 1), value_override: false, charged_cents: null, cost_cents: svc.cost_cents ?? null, notes: null };
    const add = [];
-   if (svc.price_cents !== null && svc.price_cents !== undefined || svc.monthly_cents === null || svc.monthly_cents === undefined) add.push({ ...base, billing: 'one_time', sort_order: nextSort() });
+   if (svc.price_cents !== null && svc.price_cents !== undefined || svc.monthly_cents === null || svc.monthly_cents === undefined) add.push({ ...base, billing: 'one_time', cost_cents: costIsMonthly(svc) ? null : base.cost_cents, sort_order: nextSort() });
    if (svc.monthly_cents !== null && svc.monthly_cents !== undefined) add.push({ ...base, billing: 'monthly', sort_order: nextSort() + 1 });
    if (await run('Could not add ' + svc.name, () => supabase.from(VALUE).insert(add))) { notify(svc.name + ' added.'); await reload(); } else { c.checked = false; c.disabled = false; }
   } else {

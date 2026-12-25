@@ -25,6 +25,12 @@ export function priceText(s) {
  return parts.join(' + ') + (Number(s.min_quantity) > 1 ? ' (min ' + s.min_quantity + ')' : '');
 }
 
+// What a service costs us (what we pay others). It is a monthly cost when the service has a monthly price,
+// otherwise it is paid once, or once per item. Staff only: never on the client package sheet.
+export const hasCost = s => s.cost_cents !== null && s.cost_cents !== undefined;
+export const costIsMonthly = s => s.monthly_cents !== null && s.monthly_cents !== undefined;
+export const costUnit = s => costIsMonthly(s) ? '/mo' : UNIT_WORD[s.unit] || '';
+
 export function menuItems(rows, { includeOff = true } = {}) {
  return (rows[MENU] || []).filter(s => includeOff || s.active !== false)
   .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name)));
@@ -36,20 +42,23 @@ export function menuGroups(items) {
 }
 
 // ---------- The Service menu page ----------
-const ui = { showOff: true, q: '' };
+const ui = { showOff: false, q: '' };
 export function servicesPage({ rows, escape: h }) {
  const all = menuItems(rows), on = all.filter(s => s.active !== false);
  const used = new Map(); for (const v of rows.ag_crm_value_items || []) if (v.billable_item_id) used.set(v.billable_item_id, (used.get(v.billable_item_id) || new Set()).add(v.profile_key));
  const shown = all;
- const row = s => '<li class="svc-row' + (s.active === false ? ' svc-off' : '') + '"><span><strong>' + h(s.name) + '</strong>' + (s.active === false ? ' <span class="crm-pill">Off</span>' : '') +
+ const row = s => '<li class="svc-row' + (s.active === false ? ' svc-off' : '') + '"><span class="svc-name"><strong>' + h(s.name) + '</strong>' + (s.active === false ? ' <span class="crm-pill">Off</span>' : '') +
   '<small>' + h(s.description || '') + (s.notes ? ' · ' + h(s.notes) : '') + (s.fulfilled_by && s.fulfilled_by !== 'ai_gents' ? ' · by ' + h(FULFIL.find(f => f[0] === s.fulfilled_by)?.[1] || s.fulfilled_by) + (s.supplier ? ' (' + h(s.supplier) + ')' : '') : '') +
-  (s.cost_cents !== null && s.cost_cents !== undefined ? ' · our cost ' + h(cash(s.cost_cents)) : '') + (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
-  '<span class="crm-line-side"><strong class="svc-price">' + h(priceText(s)) + '</strong> <label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
- const groups = menuGroups(shown);
- return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p></div>' +
+  (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
+  '<span class="svc-cost" data-l="Our cost"><span class="bill-money"><i>$</i><input type="text" inputmode="decimal" data-svc-cost="' + h(s.id) + '" value="' + h(dollars(s.cost_cents)) + '" placeholder="Not known" aria-label="' + h('Our cost for ' + s.name + ', in dollars') + '"></span><small>' + h(costUnit(s).trim()) + '</small></span>' +
+  '<strong class="svc-price" data-l="Price">' + h(priceText(s)) + '</strong>' +
+  '<span class="svc-acts"><label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
+ const groups = menuGroups(shown), unknown = on.filter(s => !hasCost(s)).length;
+ const head = '<li class="svc-row svc-head" aria-hidden="true"><span>Service</span><span>Our cost</span><span>Price</span><span></span></li>';
+ return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p><p class="tiny muted">Our cost is what we pay others to provide the service. It never prints on the client sheet. ' + (unknown ? unknown + ' of ' + on.length + ' costs are not known yet: type one in and it saves.' : 'Type over one to change it.') + ' Clients who already have the service keep the cost on their own record.</p></div>' +
   '<div class="crm-actions"><button type="button" class="btn small" data-svc-add>+ Add service</button></div></div>' +
-  '<div class="crm-toolbar"><input type="search" placeholder="Search services" value="' + h(ui.q) + '" data-svc-search aria-label="Search services"><label class="svc-switch"><input type="checkbox" data-svc-showoff' + (ui.showOff ? ' checked' : '') + '> Show services that are off</label></div>' +
-  (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (g === PACKAGE_GROUP ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines">' + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
+  '<div class="crm-toolbar svc-toolbar"><input type="search" placeholder="Search services" value="' + h(ui.q) + '" data-svc-search aria-label="Search services"><label class="svc-switch"><input type="checkbox" data-svc-showoff' + (ui.showOff ? ' checked' : '') + '> Show services that are off</label></div>' +
+  (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (g === PACKAGE_GROUP ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines svc-list">' + head + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
 }
 
 export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [] }) {
@@ -64,7 +73,7 @@ export function serviceDialog({ supabase, notify, reload, h, item = null, groups
   '<label class="form-field">Monthly price in dollars (blank if none)<input name="monthly" inputmode="decimal" value="' + h(dollars(s.monthly_cents)) + '"></label>' +
   '<label class="form-field">Priced<select name="unit">' + opt(UNITS, s.unit || 'flat') + '</select></label>' +
   '<label class="form-field">Minimum quantity<input name="min_quantity" type="number" min="1" max="9999" value="' + h(s.min_quantity || 1) + '"></label>' +
-  '<label class="form-field">Our cost each, in dollars (optional)<input name="cost" inputmode="decimal" value="' + h(dollars(s.cost_cents)) + '"></label>' +
+  '<label class="form-field">Our cost, in dollars (blank = not known). Per month if there is a monthly price, otherwise one time or per item<input name="cost" inputmode="decimal" value="' + h(dollars(s.cost_cents)) + '"></label>' +
   '<label class="form-field">Who provides it<select name="fulfilled_by">' + opt(FULFIL, s.fulfilled_by || 'ai_gents') + '</select></label>' +
   '<label class="form-field">Vendor or supplier (optional)<input name="supplier" maxlength="200" value="' + h(s.supplier || '') + '"></label>' +
   '<label class="form-field">Note (optional)<input name="notes" maxlength="1000" value="' + h(s.notes || '') + '"></label>' +
@@ -103,11 +112,21 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
   if (res?.error) { notify('Could not change ' + s.name + ': ' + res.error.message); c.checked = !c.checked; c.disabled = false; return; }
   notify(s.name + (c.checked ? ' is on.' : ' is off. Clients who already have it keep it on their sheet.')); await reload();
  });
+ // Our cost, typed right in the row. Blank means not known. Saves in place, so filling in a list of them keeps your spot.
+ root.querySelectorAll('[data-svc-cost]').forEach(inp => inp.onchange = async () => {
+  const s = all.find(x => x.id === inp.dataset.svcCost); if (!s) return;
+  const raw = inp.value.trim(), cents = toCents(raw);
+  if (raw && (cents === null || cents > 100000000)) { notify('Please enter the cost as a number, like 12 or 12.50.'); inp.value = dollars(s.cost_cents); return; }
+  const res = await supabase.from(MENU).update({ cost_cents: cents, updated_at: new Date().toISOString() }).eq('id', s.id);
+  if (res?.error) { notify('Could not save the cost: ' + res.error.message); inp.value = dollars(s.cost_cents); return; }
+  s.cost_cents = cents; inp.value = dollars(cents);
+  notify(s.name + ': our cost is ' + (cents === null ? 'not known.' : cash(cents) + costUnit(s) + '.'));
+ });
  // Search and the off switch filter in place, so typing never loses focus.
  const apply = () => {
   const term = ui.q.trim().toLowerCase();
-  root.querySelectorAll('.svc-row').forEach(li => { li.hidden = (!ui.showOff && li.classList.contains('svc-off')) || (!!term && !li.textContent.toLowerCase().includes(term)); });
-  root.querySelectorAll('.svc-group').forEach(g => { g.hidden = ![...g.querySelectorAll('.svc-row')].some(li => !li.hidden); });
+  root.querySelectorAll('.svc-row:not(.svc-head)').forEach(li => { li.hidden = (!ui.showOff && li.classList.contains('svc-off')) || (!!term && !li.textContent.toLowerCase().includes(term)); });
+  root.querySelectorAll('.svc-group').forEach(g => { const n = [...g.querySelectorAll('.svc-row:not(.svc-head)')].filter(li => !li.hidden).length; g.hidden = !n; g.querySelector('.crm-count').textContent = n; });
  };
  const q = root.querySelector('[data-svc-search]'); if (q) q.oninput = () => { ui.q = q.value; apply(); };
  const off = root.querySelector('[data-svc-showoff]'); if (off) off.onchange = () => { ui.showOff = off.checked; apply(); };
