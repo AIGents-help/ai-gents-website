@@ -659,7 +659,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.3fr) auto;gap:10px;align-items:center;padding:10px 13px;border-top:1px solid var(--line)}
 .bill-row:first-child{border-top:0}.bill-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
 .bill-head{background:#121418;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
-.bill-row.is-stopped{opacity:.55}.bill-unknown{color:#e5cf9f}
+.bill-row.is-stopped{opacity:.55}
 .bill-status{display:inline-block;border-radius:40px;padding:3px 9px;font-size:11px;white-space:nowrap;background:#2a2d33;color:var(--muted)}
 .bill-live{background:#1f3a2a;color:#9fdcb3}.bill-in_progress{background:#3b3121;color:#e7c994}.bill-planned{background:#262a3a;color:#aab6e6}
 .bill-row button.link,.bill-charges button.link{border:0;background:none;color:var(--gold);padding:4px;font-weight:600}
@@ -747,7 +747,13 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-totals dt{color:var(--muted);font-size:14px}.bill-totals dd{margin:0;font-weight:700;font-size:19px;color:var(--text)}
 .bill-table.is-standard .bill-row.bill-svc{grid-template-columns:26px minmax(0,2.1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}
 @media(max-width:700px){.bill-table.is-standard .bill-row.bill-svc{grid-template-columns:26px 1fr 1fr}.bill-totals>div{grid-template-columns:170px auto}}
-.bill-same{color:var(--text)}.bill-money+.bill-money{margin-top:5px}
+.bill-same{color:var(--text)}
+/* The price in use is highlighted: Standard price normally, Special price when Special case is ticked. Our cost never is. */
+.bill-cost{color:var(--muted)}
+.bill-table.is-standard .bill-svc:not(.bill-head):not(.is-stopped)>.bill-std,.bill-svc:not(.is-stopped)>.bill-charge{color:var(--gold);font-weight:700}
+.bill-table.is-standard .bill-svc:not(.is-stopped)>.bill-std .bill-money,.bill-svc:not(.is-stopped)>.bill-charge .bill-money{color:var(--gold);border-color:var(--gold);background:#2a2419}
+.bill-svc:not(.is-stopped)>.bill-std .bill-money input,.bill-svc:not(.is-stopped)>.bill-charge .bill-money input{color:var(--gold);font-weight:700}
+.bill-std small{font-weight:400}.bill-money+.bill-money{margin-top:5px}
 .bill-money{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#0f1114;max-width:120px}
 .bill-money input{border:0;background:none;padding:7px 0;width:100%;min-width:0;color:var(--text)}.bill-money:focus-within{border-color:var(--gold)}
 .bill-charge small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
