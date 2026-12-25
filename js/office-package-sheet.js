@@ -46,7 +46,7 @@ const ADDONS = [
   ['automation', 'One automation', 'For example, a new lead is saved and texted to you', true]]]
 ];
 
-const CONTACTS = [['Tony', '(215) 867-9325', 'tony@aigents.help'], ['Soni', '(302) 307-2597', 'soni@aigents.help']];
+const CONTACTS = [['AI Gents', '(484) 836-5191'], ['Tony', '(215) 867-9325', 'tony@aigents.help'], ['Soni', '(302) 307-2597', 'soni@aigents.help']];
 
 const has = v => v !== null && v !== undefined;
 
@@ -109,7 +109,7 @@ export function packageSheetHtml(rows, origin) {
    list.map(a => '<div class="add"><i class="box"></i><div><p class="top"><span>' + esc(a.name) + '</span><span>' + esc(a.price) + '</span></p><small>' + esc(a.text) + '</small></div></div>').join('') + '</div>').join('') + '</div></section>' : '') +
   '<section class="total"><span>One-time total $</span><span>Monthly total $</span><span>Date</span></section></main>' +
   '<footer><div>Outside costs such as your domain, mailbox, card processing, text messages and ad spend are billed to you by those companies.<br><b>*Final price depends on the size of the project. We confirm it in writing before any work starts.</b></div>' +
-  '<div>' + CONTACTS.map(c => '<b>' + esc(c[0]) + '</b> ' + esc(c[1]) + ' · ' + esc(c[2])).join('<br>') + '</div></footer></div></body></html>';
+  '<div>' + CONTACTS.map(c => '<b>' + esc(c[0]) + '</b> ' + c.slice(1).map(esc).join(' · ')).join('<br>') + '</div></footer></div></body></html>';
 }
 
 export function openPackageSheet({ rows }) {
