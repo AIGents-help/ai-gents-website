@@ -4,7 +4,7 @@
 // nothing here sends, charges or invoices anyone.
 import { STEPS, stepsFor } from '/js/office-service-tasks.js';
 import { STEP_DETAILS } from '/js/office-task-explanations.js';
-import { PACKAGE_GROUPS, openPackageSheet } from '/js/office-package-sheet.js';
+import { PACKAGE_GROUP, openPackageSheet } from '/js/office-package-sheet.js';
 export const MENU = 'ag_billable_items';
 export const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
 export const UNITS = [['flat', 'Flat price'], ['each', 'Per item'], ['hour', 'Per hour'], ['article', 'Per article']];
@@ -49,7 +49,7 @@ export function servicesPage({ rows, escape: h }) {
  return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p></div>' +
   '<div class="crm-actions"><button type="button" class="btn small" data-svc-add>+ Add service</button></div></div>' +
   '<div class="crm-toolbar"><input type="search" placeholder="Search services" value="' + h(ui.q) + '" data-svc-search aria-label="Search services"><label class="svc-switch"><input type="checkbox" data-svc-showoff' + (ui.showOff ? ' checked' : '') + '> Show services that are off</label></div>' +
-  (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (PACKAGE_GROUPS.includes(g) ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines">' + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
+  (groups.length ? groups.map(([g, items]) => '<section class="card svc-group"><div class="svc-group-head"><h3>' + h(g) + ' <span class="crm-count">' + items.length + '</span></h3>' + (g === PACKAGE_GROUP ? '<button type="button" class="btn small" data-svc-packages title="One-page package sheet to hand to a client">Print client packages</button>' : '') + '</div><ul class="crm-lines">' + items.map(row).join('') + '</ul></section>').join('') : '<section class="card"><p class="tiny muted">No services match.</p></section>') + '</div>';
 }
 
 export function serviceDialog({ supabase, notify, reload, h, item = null, groups = [] }) {
@@ -94,7 +94,7 @@ export function serviceDialog({ supabase, notify, reload, h, item = null, groups
 export function servicesWire({ root, supabase, rows, escape: h, notify, reload }) {
  const all = menuItems(rows), groups = [...new Set(all.map(s => s.group_name).filter(Boolean))];
  root.querySelector('[data-svc-add]')?.addEventListener('click', () => serviceDialog({ supabase, notify, reload, h, groups }));
- root.querySelectorAll('[data-svc-packages]').forEach(b => b.onclick = () => { if (!openPackageSheet({ rows })) notify('Allow pop-ups for this site to open the printable sheet.'); });
+ root.querySelector('[data-svc-packages]')?.addEventListener('click', () => { if (!openPackageSheet({ rows })) notify('Allow pop-ups for this site to open the printable sheet.'); });
  root.querySelectorAll('[data-svc-edit]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcEdit); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups }); });
  root.querySelectorAll('[data-svc-steps]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcSteps); if (s) stepsDialog({ supabase, rows, notify, reload, h, item: s }); });
  root.querySelectorAll('[data-svc-toggle]').forEach(c => c.onchange = async () => {
