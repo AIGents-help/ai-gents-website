@@ -44,3 +44,4 @@
 .otr-other p{margin:0}
 @media(max-width:900px){.otr-order{grid-template-columns:1fr;gap:36px}}
 @media(max-width:760px){.otr-hero{padding:52px 0 30px}.otr-pair,.otr-plans{grid-template-columns:1fr}.otr-pair{padding-bottom:60px}.otr-plan{padding:26px 22px}.otr-pick div{grid-template-columns:1fr}}
+.otr-tax{margin-top:18px}
