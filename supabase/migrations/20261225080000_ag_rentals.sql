@@ -33,11 +33,11 @@ alter table public.ag_crm_features
 create unique index if not exists ag_crm_features_one_renter_uq on public.ag_crm_features(lead_site_id)
  where lead_site_id is not null and status <> 'stopped';
 
-insert into public.ag_lead_sites(name, domain, trade, status, domain_cost_cents, lead_source, notes) values
- ('Stamp & Pour','stampandpour.com','Concrete, stamping and epoxy','live',1190,'Stamp & Pour lead',null),
- ('Tap & Flame','tapandflame.com','Plumbing and heating','live',1190,'Tap & Flame lead',null),
- ('Mow & Mulch','mowandmulch.com','Lawn care and landscaping','live',1190,'Mow & Mulch lead',null),
- ('Brake & Tread','brakeandtread.com','Auto repair','live',1190,'Brake & Tread lead',null)
+insert into public.ag_lead_sites(name, domain, trade, area, status, domain_cost_cents, lead_source, notes) values
+ ('Stamp & Pour','stampandpour.com','Concrete, stamping and epoxy',null,'live',1190,'Stamp & Pour lead',null),
+ ('Tap & Flame','tapandflame.com','Plumbing and heating','Delaware County, PA','live',1190,'Tap & Flame lead',null),
+ ('Mow & Mulch','mowandmulch.com','Lawn care and landscaping','Delaware County, PA','live',1190,'Mow & Mulch lead',null),
+ ('Brake & Tread','brakeandtread.com','Auto repair','Delaware County, PA','live',1190,'Brake & Tread lead',null)
 on conflict do nothing;
 
 -- Service menu: Tony's prices, Dec 25 2026. The Command Center is included.
