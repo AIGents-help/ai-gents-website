@@ -147,8 +147,8 @@
       document.body.insertBefore(bar, document.body.firstChild);
     }
 
-    // One invite per visitor every 14 days, after real interest (scroll or time). Never on the course, contact or account pages.
-    var skipModal = onMastery || /^\/(contact|office|privacy|terms)/.test(path) || ls.get('obm_subscribed') === '1' ||
+    // One invite per visitor every 14 days, after real interest (scroll or time). Never on the course, contact, account or Digital Properties pages.
+    var skipModal = onMastery || /^\/(contact|office|privacy|terms|digital-properties)/.test(path) || ls.get('obm_subscribed') === '1' ||
       Date.now() - Number(ls.get('obm_modal_at') || 0) < 14 * 864e5 || !window.HTMLDialogElement;
     if (!skipModal) {
       var shown = false;
