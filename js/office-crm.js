@@ -160,6 +160,8 @@ function profileFrom(members, rows, settingsRows) {
  const internal = members.every(m => looksInternal(normName(m.name || m.person)) || (!m.name && !m.matchEmail && m.email));
  const paidScan = scans.some(s => s.paid_at);
  const openProjects = projects.filter(p => !CLOSED_PROJECT.includes(String(p.status || '').toLowerCase()));
+ // Anyone without a client account, open project or payment is a prospect. That includes people who
+ // found the site on their own and signed up for the course; team and test records are kept out as internal.
  let auto = 'prospect';
  if (internal) auto = 'internal';
  else if (clients.some(c => !c.status || c.status === 'active' || c.status === 'paused') || openProjects.length || paidScan || subs.some(s => s.status === 'customer') || prospects.some(x => x.status === 'won')) auto = 'active';
@@ -233,12 +235,20 @@ const SORTS = {
 };
 const SORT_LABELS = [['recent', 'Last activity'], ['name', 'Name A–Z'], ['owner', 'Owner'], ['category', 'Category'], ['brand', 'Our brand'], ['status', 'Status'], ['due', 'Next step due']];
 
+// The list shows only status, plus the course when they signed up for it. Everything else
+// (documents, brand library, projects, checks...) stays inside the profile and in the Any activity filter.
+function courseLabel(course) {
+ if (course.some(c => c.completed_at)) return 'Course · finished';
+ const pct = Math.max(0, ...course.map(c => Number(c.progress_pct) || 0));
+ return pct > 0 ? 'Course · ' + pct + '% done' : 'Course · signed up';
+}
+
 function rowHtml(p, h) {
  const sub = uniq([p.category, p.brand && p.brand !== p.name ? 'for ' + p.brand : '', p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
  const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
- return '<li><button type="button" class="crm-row" data-crm-open="' + h(p.key) + '">' +
+ return '<li><button type="button" class="crm-row' + (p.status === 'active' ? ' is-active' : '') + '" data-crm-open="' + h(p.key) + '">' +
   '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
-  '<span class="crm-row-side">' + statusBadge(p.status, h) + '<span class="crm-pills">' + p.pills.map(x => pillHtml(x, h)).join('') + '</span>' +
+  '<span class="crm-row-side"><span class="crm-pills">' + statusBadge(p.status, h) + (p.course.length ? pillHtml([courseLabel(p.course), 'course'], h) : '') + '</span>' +
   '<small class="muted">' + (p.settings?.owner ? 'Owner: ' + h(p.settings.owner) + ' · ' : '') + (p.last ? 'Last activity ' + h(day(p.last)) : '') + '</small></span></button></li>';
 }
 
