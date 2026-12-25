@@ -2,7 +2,7 @@
 // clear totals, and who pays and how. Also the same totals across every active client.
 // Amounts only: nothing here charges, invoices or contacts anyone. No card or bank numbers are
 // ever stored (the database rejects long runs of digits in the billing text fields). Staff only.
-import { menuItems, menuGroups, priceText, toCents, dollars, costIsMonthly } from '/js/office-services.js';
+import { menuItems, menuGroups, priceText, toCents, dollars, toHours, hoursText, costOf, wageCents } from '/js/office-services.js';
 import { tasksOnTick, tasksOnUntick, monthlyTasks, serviceProgress } from '/js/office-service-tasks.js';
 
 export const FEATURES = 'ag_crm_features', BILLING = 'ag_crm_billing';
@@ -69,6 +69,17 @@ function ownCharge(f, menuById) {
  if (has(f.monthly_charge_cents)) o.monthly += Number(f.monthly_charge_cents);
  return o;
 }
+// What a service costs us for this client: { once, monthly, yearly, hours, hoursMonthly, known }. Hours and outside costs
+// follow the Service menu until this client has their own. An outside cost typed here replaces the menu's.
+function ownCost(f, menuById, wage) {
+ const s = (f.billable_item_id && menuById.get(f.billable_item_id)) || {}, qty = Math.max(1, Number(s.min_quantity) || 1);
+ const times = v => has(v) ? Number(v) * qty : null;
+ const hours = has(f.cost_hours) ? Number(f.cost_hours) : times(s.cost_hours), hoursMonthly = has(f.cost_hours_monthly) ? Number(f.cost_hours_monthly) : has(s.cost_hours_monthly) ? Number(s.cost_hours_monthly) : null;
+ const typed = has(f.cost_cents), at = p => f.cost_period === p ? Number(f.cost_cents) : null;
+ const c = costOf({ cost_hours: hours, cost_hours_monthly: hoursMonthly, cost_cents: typed ? at('one_time') : times(s.cost_cents), cost_monthly_cents: typed ? at('monthly') : s.cost_monthly_cents }, wage);
+ const yearly = typed ? at('yearly') : null;
+ return { once: c.once || 0, monthly: c.monthly || 0, yearly: yearly || 0, hours: hours || 0, hoursMonthly: hoursMonthly || 0, known: [c.once, c.monthly, yearly].some(has) };
+}
 const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const addMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const monthName = d => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -78,17 +89,17 @@ export function billingData(p, rows) {
  const keys = p.records.map(r => r.key);
  const features = (rows[FEATURES] || []).filter(f => keys.includes(f.profile_key)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.created_at).localeCompare(String(b.created_at)));
  const info = (rows[BILLING] || []).filter(b => keys.includes(b.profile_key)).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0] || null;
- const menu = menuItems(rows), menuById = new Map(menu.map(s => [s.id, s]));
+ const menu = menuItems(rows), menuById = new Map(menu.map(s => [s.id, s])), wage = wageCents(rows);
  const special = !!info?.special_case; features.forEach((f, i) => { features[i] = { ...f, clientSpecial: special }; });
  // Old charge lines that now sit on a service are shown there, not again as their own lines.
  const copied = new Set(features.map(f => f.source_value_item_id).filter(Boolean));
  const charges = (p.valueItems || []).filter(i => !copied.has(i.id));
- return { rows, features, info, special, charges, menu, menuById, totals: billingTotals(features, charges, menuById, info) };
+ return { rows, features, info, special, charges, menu, menuById, wage, totals: billingTotals(features, charges, menuById, info, wage) };
 }
 
 // Totals: what we charge, what it costs us and the profit, for one-time, monthly, yearly and the first year.
-// Every ticked service counts; stopped ones do not. Money in and out only: our own time is not counted.
-export function billingTotals(features, charges, menuById = new Map(), info = null, today = new Date()) {
+// Every ticked service counts; stopped ones do not. Our cost is our own time at the hourly wage, plus what we pay others.
+export function billingTotals(features, charges, menuById = new Map(), info = null, wage = 4500, today = new Date()) {
  const t = { charge: { once: 0, monthly: 0, yearly: 0 }, cost: { once: 0, monthly: 0, yearly: 0 }, std: { once: 0, monthly: 0 }, unknown: 0, unk: { once: 0, monthly: 0, yearly: 0 }, services: 0 };
  for (const i of charges) {
   const c = chargeOf(i, menuById), v = valueOf(i, menuById), k = i.billing === 'monthly' ? 'monthly' : 'once';
@@ -100,9 +111,9 @@ export function billingTotals(features, charges, menuById = new Map(), info = nu
   t.services++;
   const o = ownCharge(f, menuById); for (const k of ['once', 'monthly', 'yearly']) t.charge[k] += o[k];
   const std = stdFee(f, menuById); t.std.once += std ? std.once || 0 : o.once; t.std.monthly += std ? std.monthly || 0 : o.monthly;
-  const ck = f.cost_period === 'monthly' ? 'monthly' : f.cost_period === 'yearly' ? 'yearly' : 'once';
-  if (!has(f.cost_cents)) { t.unknown++; t.unk[ck]++; continue; }
-  t.cost[f.cost_period === 'monthly' ? 'monthly' : f.cost_period === 'yearly' ? 'yearly' : 'once'] += Number(f.cost_cents);
+  const c = ownCost(f, menuById, wage);
+  if (!c.known) { t.unknown++; t.unk[f.cost_period === 'monthly' ? 'monthly' : f.cost_period === 'yearly' ? 'yearly' : 'once']++; continue; }
+  for (const k of ['once', 'monthly', 'yearly']) t.cost[k] += c[k];
  }
  // First year: 12 months from when billing started (setup paid, or the first monthly fee), else this month.
  const start = monthStart([asDate(info?.setup_paid_on), asDate(info?.monthly_starts), today].filter(Boolean).sort((a, b) => a - b)[0]);
@@ -125,7 +136,13 @@ const BILLED = [['one_time', 'One time'], ['monthly', 'Monthly'], ['yearly', 'An
 const safeUrl = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) || /^\/office[^\s"'<>]*$/.test(String(u || '')) ? String(u) : '';
 const stdPrice = std => [std.once !== null ? cash(std.once) : '', std.monthly !== null ? cash(std.monthly) + '/mo' : ''].filter(Boolean).join(' + ');
 const stdBilled = std => std.once === null ? 'Monthly' : std.monthly === null ? 'One time' : BOTH;
-function costText(f) { if (!has(f.cost_cents)) return 'Not known'; if (Number(f.cost_cents) === 0) return '$0'; return cash(f.cost_cents) + per(f.cost_period); }
+function costHtml(f, d, h) {
+ const c = ownCost(f, d.menuById, d.wage);
+ if (!c.known) return 'Not known';
+ const sum = [c.once || !(c.monthly || c.yearly) ? cash(c.once) : '', c.monthly ? cash(c.monthly) + '/mo' : '', c.yearly ? cash(c.yearly) + '/yr' : ''].filter(Boolean).join(' + ');
+ const time = [c.hours ? hoursText(c.hours) : '', c.hoursMonthly ? hoursText(c.hoursMonthly) + ' a month' : ''].filter(Boolean).join(', then ');
+ return h(sum) + (time ? '<small>' + h(time) + '</small>' : '');
+}
 
 // When every task for a service is done, offer to mark it Live. Never set on its own: Live means someone confirmed it.
 function liveHint(f, d, h) {
@@ -150,13 +167,13 @@ function serviceRow(f, d, h) {
   '<span role="cell" class="bill-tick"><input type="checkbox" data-bill-svc-toggle="' + h(f.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + h((on ? 'Providing and billing ' : 'Start again: ') + f.label) + '"></span>' +
   '<span role="cell" class="bill-name">' + name + '<span class="bill-meta"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span>' + liveHint(f, d, h) +
    ' <button type="button" class="link bill-edit" data-bill-feature-edit="' + h(f.id) + '">Edit</button></span></span>' +
-  '<span role="cell" data-l="Our cost" class="bill-cost">' + h(costText(f)) + '</span>' +
+  '<span role="cell" data-l="Our cost" class="bill-cost">' + costHtml(f, d, h) + '</span>' +
   '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
   (d.special ? '<span role="cell" data-l="Special price" class="bill-charge">' + price + '</span>' : '') +
   '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + choices.map(([v, l]) => '<option value="' + v + '"' + (v === billed ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span></div>';
 }
 
-function figuresHtml(t, h) {
+function figuresHtml(t, wageText, h) {
  const unk = n => n ? ' <small>before ' + n + ' unknown cost' + (n > 1 ? 's' : '') + '</small>' : '';
  const line = (k, c, o, p, sfx, n) => '<div class="bill-fig-row" role="row"><span role="rowheader">' + k + '</span><span role="cell" data-l="We charge">' + h(c + sfx) + '</span><span role="cell" data-l="Our cost">' + h(o + sfx) + '</span><span role="cell" data-l="Profit" class="' + (p < 0 ? 'bill-neg' : 'bill-pos') + '">' + h(cash(p) + sfx) + unk(n) + '</span></div>';
  const rows = [
@@ -165,7 +182,7 @@ function figuresHtml(t, h) {
   ...(t.charge.yearly || t.cost.yearly || t.unk.yearly ? [line('Annually', cash(t.charge.yearly), cash(t.cost.yearly), t.yearlyProfit, '/yr', t.unk.yearly)] : []),
   line('First year', cash(t.year.charge), cash(t.year.cost), t.year.profit, '', t.unknown)
  ].join('');
- const yearNote = 'First year is ' + t.year.label + (t.charge.monthly ? ': the monthly fees for ' + t.year.billedMonths + ' month' + (t.year.billedMonths === 1 ? '' : 's') + ' of it' : '') + (t.charge.once ? ', plus the one-time charges' : '') + (t.charge.yearly ? ' and annual charges' : '') + '. Costs count all 12 months. Our own time is not counted.';
+ const yearNote = 'First year is ' + t.year.label + (t.charge.monthly ? ': the monthly fees for ' + t.year.billedMonths + ' month' + (t.year.billedMonths === 1 ? '' : 's') + ' of it' : '') + (t.charge.once ? ', plus the one-time charges' : '') + (t.charge.yearly ? ' and annual charges' : '') + '. Costs count all 12 months. Our cost includes our own time at ' + wageText + ' an hour.';
  return '<div class="bill-figs" role="table" aria-label="Totals"><div class="bill-fig-row bill-fig-head" role="row"><span></span><span role="columnheader">We charge</span><span role="columnheader">Our cost</span><span role="columnheader">Profit</span></div>' + rows + '</div><p class="tiny muted">' + h(yearNote) + '</p>';
 }
 
@@ -177,7 +194,7 @@ export function billingSection(p, rows, h, section) {
 
  const active = d.features.filter(f => f.status !== 'stopped').sort((a, b) => (ORDER[a.status] ?? 5) - (ORDER[b.status] ?? 5) || (a.sort_order || 0) - (b.sort_order || 0));
  const stopped = d.features.filter(f => f.status === 'stopped');
- const head = '<div class="bill-row bill-svc bill-head" role="row"><span></span><span role="columnheader">Service</span><span role="columnheader">Our cost<small>what we pay others</small></span><span role="columnheader">Standard price</span>' + (d.special ? '<span role="columnheader">Special price</span>' : '') + '<span role="columnheader">Billed</span></div>';
+ const head = '<div class="bill-row bill-svc bill-head" role="row"><span></span><span role="columnheader">Service</span><span role="columnheader">Our cost<small>our time + what we pay others</small></span><span role="columnheader">Standard price</span>' + (d.special ? '<span role="columnheader">Special price</span>' : '') + '<span role="columnheader">Billed</span></div>';
  const cls = 'bill-table' + (d.special ? '' : ' is-standard');
  // What this client pays in total, right under the list.
  const totals = '<dl class="bill-totals"><div><dt>Total one-time payment</dt><dd>' + h(cash(t.charge.once)) + '</dd></div><div><dt>Total monthly payment</dt><dd>' + h(cash(t.charge.monthly)) + '/mo</dd></div>' + (t.charge.yearly ? '<div><dt>Total yearly payment</dt><dd>' + h(cash(t.charge.yearly)) + '/yr</dd></div>' : '') + '</dl>';
@@ -208,9 +225,9 @@ export function billingSection(p, rows, h, section) {
  return section('services', 'Services they want', t.services ? t.services + ' service' + (t.services === 1 ? '' : 's') : 'none yet',
   '<div class="bill-svc-head"><label class="bill-special"><input type="checkbox" data-bill-special' + (d.special ? ' checked' : '') + '> Special case</label></div>' + list + stoppedHtml + menuHtml +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-feature-add>+ Add a service just for this client</button></div>' +
-  '<p class="tiny muted">A tick means we provide it and it is on their bill. Untick to take it off; it is kept under Stopped. Standard prices come from the Service menu and follow it when it changes. Tick Special case above the list to type prices just for this client; untick it to put them back on standard prices. Typed prices are kept in case you tick it again. Clear a special price to use the standard one. Our cost is what we pay other companies to provide the service, not what the client pays. Tap a service name to open the work.</p>', { open: true }, h) +
+  '<p class="tiny muted">A tick means we provide it and it is on their bill. Untick to take it off; it is kept under Stopped. Standard prices come from the Service menu and follow it when it changes. Tick Special case above the list to type prices just for this client; untick it to put them back on standard prices. Typed prices are kept in case you tick it again. Clear a special price to use the standard one. Our cost is our hours at the hourly wage, plus what we pay others. It follows the Service menu; use Edit to change it for this client. It is not what the client pays. Tap a service name to open the work.</p>', { open: true }, h) +
  section('billing', 'Services & billing', count,
-  figuresHtml(t, h) + gift +
+  figuresHtml(t, cash(d.wage).replace(/\.00$/, ''), h) + gift +
   fees + (fees ? '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-value-custom>+ Add a charge</button></div>' : '') +
   '<h4 class="bill-h">Billing details</h4>' + infoHtml +
   '<p class="tiny muted">Amounts only. Nothing here charges or invoices anyone. Never type card or bank numbers into The Office.</p>', { open: true }, h);
@@ -237,7 +254,7 @@ export function allClientsBilling(model, rows, h) {
   '<div class="bill-figs" role="table"><div class="bill-fig-row bill-fig-head" role="row"><span></span><span role="columnheader">We charge</span><span role="columnheader">Our cost</span><span role="columnheader">Profit</span></div>' +
   fig('One time', sum.chargeOnce, sum.costOnce) + fig('Monthly', sum.chargeMonthly, sum.costMonthly, '/mo') + fig('First year', sum.yearCharge, sum.yearCost) + '</div>' +
   '<ul class="crm-lines">' + lines.map(({ p, t }) => '<li><span><button type="button" class="link" data-crm-open="' + h(p.key) + '"><strong>' + h(p.name) + '</strong></button><small>first year ' + h(cash(t.year.charge)) + ' charged, ' + h(cash(t.year.cost)) + ' cost' + (t.unknown ? ', ' + h(t.unknown) + ' unknown' : '') + '</small></span><span class="crm-line-side"><strong>' + h(both(t.charge.once, t.charge.monthly)) + '</strong></span></li>').join('') + '</ul>' +
-  '<p class="tiny muted">Each client\u2019s first year runs 12 months from when their billing started. Profit is money in and out only' + (sum.unknown ? ', before the costs we do not know yet' : '') + '.</p></details>';
+  '<p class="tiny muted">Each client\u2019s first year runs 12 months from when their billing started. Our cost includes our own time at the hourly wage set on the Service menu page' + (sum.unknown ? ', before the costs we do not know yet' : '') + '.</p></details>';
 }
 
 export function billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run }) {
@@ -260,11 +277,14 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
  const featureDialog = f => {
   const isNew = !f; f = f || {};
   const std = isNew ? null : stdFee(f, d.menuById), cur = isNew ? f : billedAs(f, d.menuById), typed = !std || d.special;
+  const item = std?.item, menuHint = v => has(v) ? ' (blank = ' + hoursText(v) + ' from the menu)' : '';
+  const hoursOf = k => !item || !has(item[k]) ? null : Number(item[k]) * (k === 'cost_hours' ? Math.max(1, Number(item.min_quantity) || 1) : 1);
   formDialog({ title: isNew ? 'Add a service for ' + prof.name : f.label, submit: isNew ? 'Add' : 'Save', h,
-   note: (std ? 'Standard price on the Service menu: ' + stdPrice(std) + '. ' + (typed ? '' : 'To type a different price, tick Special case above the list first. ') : '') + 'Leave our cost blank if you do not know it yet; it shows as "not known yet" and stays out of the totals.',
+   note: (std ? 'Standard price on the Service menu: ' + stdPrice(std) + '. ' + (typed ? '' : 'To type a different price, tick Special case above the list first. ') : '') + (std ? 'Leave the cost fields blank to use the Service menu\u2019s estimate.' : 'Our cost is our hours at the hourly wage, plus what we pay others.'),
    fields: [['label', 'Service', { required: true, value: f.label }], ['status', 'State', { options: STATUS, value: f.status || 'to_do' }],
     ['work_url', 'Where the work is (web address, optional)', { max: 500, value: f.work_url }], ['vendor', 'Who we pay (optional)', { max: 120, value: f.vendor }],
-    ['cost', 'Our cost, in dollars (blank = not known)', { value: dollars(f.cost_cents) }], ['cost_period', 'Our cost is', { options: PERIODS, value: f.cost_period || 'monthly' }], ['cost_note', 'Where the cost comes from (optional)', { max: 600, value: f.cost_note }],
+    ['cost_hours', 'Our hours, one time' + menuHint(hoursOf('cost_hours')), { value: String(f.cost_hours ?? '') }], ['cost_hours_monthly', 'Our hours each month' + menuHint(hoursOf('cost_hours_monthly')), { value: String(f.cost_hours_monthly ?? '') }],
+    ['cost', 'What we pay others, in dollars' + (std ? ' (blank = the menu\u2019s estimate)' : ''), { value: dollars(f.cost_cents) }], ['cost_period', 'What we pay others is', { options: PERIODS, value: f.cost_period || 'monthly' }], ['cost_note', 'Where the cost comes from (optional)', { max: 600, value: f.cost_note }],
     ...(typed ? [['charge_amt', 'What we charge this client, in dollars (0 for free)', { value: cur.charge === 'own' ? dollars(cur.charge_cents) : '0' }], ['charge_period', 'Billed', { options: BILLED, value: cur.charge === 'own' && cur.charge_period ? cur.charge_period : 'one_time' }],
     ['monthly_amt', 'Plus a monthly amount (optional, for services with a setup and a monthly fee)', { value: dollars(cur.monthly_charge_cents) }]] : []),
     ['notes', 'Note (optional)', { type: 'textarea', max: 1000, value: f.notes }]],
@@ -272,7 +292,8 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
     if (!v.label) return false;
     const cost = money(v.cost, 'our cost'), amt = money(v.charge_amt, 'the charge'), mo = money(v.monthly_amt, 'the monthly amount'), link = normUrl(v.work_url);
     if (!cost.ok || !amt.ok || !mo.ok || !link.ok) return false;
-    const row = { label: String(v.label).slice(0, 200), status: v.status || 'to_do', work_url: link.url, vendor: v.vendor, cost_cents: cost.cents, cost_period: v.cost_period || 'monthly', cost_note: v.cost_note, ...(typed ? typedPrice(f, d.menuById, { charge_cents: amt.cents === null ? 0 : amt.cents, charge_period: v.charge_period || 'one_time', monthly_charge_cents: mo.cents }) : {}), notes: v.notes, updated_at: new Date().toISOString() };
+    if (['cost_hours', 'cost_hours_monthly'].some(k => v[k] && toHours(v[k]) === null)) { notify('Please enter hours as a number, like 2 or 1.5.'); return false; }
+    const row = { label: String(v.label).slice(0, 200), status: v.status || 'to_do', work_url: link.url, vendor: v.vendor, cost_hours: toHours(v.cost_hours), cost_hours_monthly: toHours(v.cost_hours_monthly), cost_cents: cost.cents, cost_period: v.cost_period || 'monthly', cost_note: v.cost_note, ...(typed ? typedPrice(f, d.menuById, { charge_cents: amt.cents === null ? 0 : amt.cents, charge_period: v.charge_period || 'one_time', monthly_charge_cents: mo.cents }) : {}), notes: v.notes, updated_at: new Date().toISOString() };
     const ok = isNew ? await run('Could not add', () => supabase.from(FEATURES).insert({ ...row, profile_key: anchor, sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }))
      : await run('Could not save', () => supabase.from(FEATURES).update(row).eq('id', f.id));
     if (!ok) return false; notify(isNew ? 'Service added.' : 'Saved.'); await reload(); return true;
@@ -360,7 +381,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   if (old) { if (await run('Could not add', () => supabase.from(FEATURES).update({ status: 'to_do', updated_at: new Date().toISOString() }).eq('id', old.id))) feature = { ...old, status: 'to_do' }; }
   else {
    const res = await supabase.from(FEATURES).insert({ profile_key: anchor, label: s.name, status: 'to_do', billable_item_id: s.id, work_url: url,
-    cost_cents: has(s.cost_cents) ? Number(s.cost_cents) * (costIsMonthly(s) ? 1 : Math.max(1, Number(s.min_quantity) || 1)) : null, cost_period: costIsMonthly(s) ? 'monthly' : 'one_time',
+    cost_period: has(s.price_cents) || !has(s.monthly_cents) ? 'one_time' : 'monthly',
     ...(std ? stdColumns(std) : { charge: 'own', charge_cents: 0, charge_period: 'one_time' }), sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
    if (res?.error) notify('Could not add: ' + res.error.message); else feature = res.data;
   }
