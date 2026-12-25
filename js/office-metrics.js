@@ -1,6 +1,7 @@
 // AI Gents business metrics for staff (owners, admins and managers). Every figure is counted
 // from records already in The Office; nothing is estimated. Sections with no records say so.
-import { buildProfiles, valueTotals } from '/js/office-crm.js';
+import { buildProfiles } from '/js/office-crm.js';
+import { billingData } from '/js/office-crm-billing.js';
 
 const DAY = 86400000;
 const cash = (cents, cur = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'usd', maximumFractionDigits: 0 }).format((Number(cents) || 0) / 100);
@@ -28,9 +29,15 @@ export function businessMetrics(rows, staffEmail) {
 // Service value across client sheets (Services & billing on each profile): full value of what
 // clients have, what is charged, and what is given away on trials. Planning amounts, not money in.
 function serviceValueBlock(model, rows, h) {
- const menuById = new Map((rows.ag_billable_items || []).map(s => [s.id, s]));
- const per = model.profiles.filter(p => !['internal', 'brand'].includes(p.status) && (p.valueItems || []).length)
-  .map(p => ({ p, t: valueTotals(p.valueItems, menuById) })).sort((a, b) => b.t.firstYearValue - a.t.firstYearValue);
+ // The same prices and special cases as each client's Services & billing section.
+ const totals = p => {
+  const d = billingData(p, rows), t = d.totals;
+  if (!d.features.length && !d.charges.length) return null;
+  const v = { valueOnce: t.std.once, valueMonthly: t.std.monthly, chargedOnce: t.charge.once, chargedMonthly: t.charge.monthly, giftOnce: t.giftOnce, giftMonthly: t.giftMonthly };
+  return { ...v, firstYearValue: v.valueOnce + 12 * v.valueMonthly, firstYearCharged: v.chargedOnce + 12 * v.chargedMonthly + t.charge.yearly, firstYearGift: v.giftOnce + 12 * v.giftMonthly };
+ };
+ const per = model.profiles.filter(p => !['internal', 'brand'].includes(p.status))
+  .map(p => ({ p, t: totals(p) })).filter(x => x.t).sort((a, b) => b.t.firstYearValue - a.t.firstYearValue);
  if (!per.length) return block('service-value', 'Service value', 'no sheets yet', '<p class="tiny muted">No client has services ticked on their Services & billing sheet yet.</p>', h);
  const tot = per.reduce((a, { t }) => { for (const k of ['valueOnce', 'valueMonthly', 'chargedOnce', 'chargedMonthly', 'giftOnce', 'giftMonthly', 'firstYearValue', 'firstYearCharged', 'firstYearGift']) a[k] = (a[k] || 0) + t[k]; return a; }, {});
  const both = (o, m) => [o || !m ? cash(o) : '', m ? cash(m) + '/mo' : ''].filter(Boolean).join(' + ');
