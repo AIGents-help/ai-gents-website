@@ -738,7 +738,9 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-name{min-width:0;display:flex;flex-direction:column;gap:3px}.bill-name strong,.bill-name .bill-work{overflow-wrap:anywhere}
 .bill-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.bill-meta .bill-status{font-size:10px;padding:2px 7px}
 .bill-meta .bill-edit,.bill-meta .bill-golive{font-size:11px;padding:0;display:inline;border:0;background:none}.bill-meta .bill-edit{color:var(--muted)}.bill-tasks{font-size:11px;color:var(--muted)}
-.bill-std{color:var(--muted)}
+.bill-std{color:var(--muted)}.bill-std small{margin:0}
+.bill-special{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap}.bill-special input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--gold);cursor:pointer}
+.bill-money{white-space:nowrap}.bill-same{color:var(--text)}.bill-charge .bill-money+.bill-money{margin-top:5px}
 .bill-money{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:#0f1114;max-width:120px}
 .bill-money input{border:0;background:none;padding:7px 0;width:100%;min-width:0;color:var(--text)}.bill-money:focus-within{border-color:var(--gold)}
 .bill-charge small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
