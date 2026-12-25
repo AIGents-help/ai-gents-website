@@ -145,10 +145,10 @@ function serviceRow(f, d, h) {
   '<span role="cell" class="bill-tick"><input type="checkbox" data-bill-svc-toggle="' + h(f.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + h((on ? 'Providing and billing ' : 'Start again: ') + f.label) + '"></span>' +
   '<span role="cell" class="bill-name">' + name + '<span class="bill-meta"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span>' + liveHint(f, d, h) +
    ' <button type="button" class="link bill-edit" data-bill-feature-edit="' + h(f.id) + '">Edit</button></span></span>' +
+  '<span role="cell" data-l="Our cost"' + (has(f.cost_cents) ? '' : ' class="bill-unknown"') + '>' + h(costText(f)) + '</span>' +
   '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
   (d.special ? '<span role="cell" data-l="Special price" class="bill-charge">' + price + '</span>' : '') +
-  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + BILLED.map(([v, l]) => '<option value="' + v + '"' + (v === period ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span>' +
-  '<span role="cell" data-l="Our cost"' + (has(f.cost_cents) ? '' : ' class="bill-unknown"') + '>' + h(costText(f)) + '</span></div>';
+  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + BILLED.map(([v, l]) => '<option value="' + v + '"' + (v === period ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span></div>';
 }
 
 function figuresHtml(t, h) {
@@ -172,7 +172,7 @@ export function billingSection(p, rows, h, section) {
 
  const active = d.features.filter(f => f.status !== 'stopped').sort((a, b) => (ORDER[a.status] ?? 5) - (ORDER[b.status] ?? 5) || (a.sort_order || 0) - (b.sort_order || 0));
  const stopped = d.features.filter(f => f.status === 'stopped');
- const head = '<div class="bill-row bill-svc bill-head" role="row"><span></span><span role="columnheader">Service</span><span role="columnheader">Standard price</span>' + (d.special ? '<span role="columnheader">Special price</span>' : '') + '<span role="columnheader">Billed</span><span role="columnheader">Our cost<small>what we pay others</small></span></div>';
+ const head = '<div class="bill-row bill-svc bill-head" role="row"><span></span><span role="columnheader">Service</span><span role="columnheader">Our cost<small>what we pay others</small></span><span role="columnheader">Standard price</span>' + (d.special ? '<span role="columnheader">Special price</span>' : '') + '<span role="columnheader">Billed</span></div>';
  const cls = 'bill-table' + (d.special ? '' : ' is-standard');
  // What this client pays in total, right under the list.
  const totals = '<dl class="bill-totals"><div><dt>Total one-time payment</dt><dd>' + h(cash(t.charge.once)) + '</dd></div><div><dt>Total monthly payment</dt><dd>' + h(cash(t.charge.monthly)) + '/mo</dd></div>' + (t.charge.yearly ? '<div><dt>Total yearly payment</dt><dd>' + h(cash(t.charge.yearly)) + '/yr</dd></div>' : '') + '</dl>';
