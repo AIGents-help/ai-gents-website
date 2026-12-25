@@ -414,7 +414,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // Investigation toolkit: in the main column for prospects, under More for clients so their layout stays as it is.
  if (!xmode && !p.clients.length) out.push(toolkit);
 
- more.push(valueSection(p, rows, h));
+ // The old service menu checklist is now the Services & billing list above.
  if (p.clients.length) {
   const ids = p.clients.map(c => c.id), by = k => (rows[k] || []).filter(r => ids.includes(r.client_id));
   const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [] };
@@ -466,7 +466,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
   '<div class="crm-pills">' + statusBadge(p.status, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
-  out.join('') + (more.length ? '<details class="crm-more"><summary>More: ' + h(more.length) + ' other section' + (more.length > 1 ? 's' : '') + ' <span class="muted">(service menu checklist, portal login, projects, records…)</span></summary>' + more.join('') + '</details>' : '') + '</div>';
+  out.join('') + (more.length ? '<details class="crm-more"><summary>More: ' + h(more.length) + ' other section' + (more.length > 1 ? 's' : '') + ' <span class="muted">(portal login, projects, records…)</span></summary>' + more.join('') + '</details>' : '') + '</div>';
 }
 
 // Services & billing: the AI Gents service menu as a checklist on this profile. Ticking a service
