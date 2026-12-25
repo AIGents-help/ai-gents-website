@@ -748,3 +748,5 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-list .crm-row.is-active{background:linear-gradient(90deg,#1f3a2a66,#1f3a2a1f 60%,transparent);box-shadow:inset 4px 0 0 #4cbb7a}
 .crm-list .crm-row.is-active:hover{background:linear-gradient(90deg,#1f3a2a99,#1f3a2a33 60%,var(--raised))}
 @media(max-width:700px){.crm-list .crm-row{padding:12px 16px}.crm-row-side .crm-pills{justify-content:flex-start}}
+.bill-golive{display:block;border:0;background:none;color:#9fdcb3;padding:4px 0 0;font-size:12px;font-weight:600;text-align:left}
+.bill-row [data-l="State"] small{display:block;color:var(--muted);font-size:11px;margin-top:3px}

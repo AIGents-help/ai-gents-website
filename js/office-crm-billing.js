@@ -3,6 +3,7 @@
 // Amounts only: nothing here charges, invoices or contacts anyone. No card or bank numbers are
 // ever stored (the database rejects long runs of digits in the billing text fields). Staff only.
 import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
+import { tasksOnTick, tasksOnUntick, monthlyTasks, serviceProgress } from '/js/office-service-tasks.js';
 
 export const FEATURES = 'ag_crm_features', BILLING = 'ag_crm_billing';
 const STATUS = [['live', 'Live / done'], ['in_progress', 'In progress'], ['to_do', 'Not started'], ['planned', 'Planned'], ['unconfirmed', 'Not checked yet'], ['stopped', 'Stopped']];
@@ -55,7 +56,7 @@ export function billingData(p, rows) {
  // Old service-sheet lines that have been copied into the service list are shown there, not as fees.
  const copied = new Set(features.map(f => f.source_value_item_id).filter(Boolean));
  const charges = (p.valueItems || []).filter(i => !copied.has(i.id));
- return { features, info, charges, menu, menuById, totals: billingTotals(features, charges, menuById) };
+ return { rows, features, info, charges, menu, menuById, totals: billingTotals(features, charges, menuById) };
 }
 
 export function billingTotals(features, charges, menuById = new Map()) {
@@ -102,6 +103,14 @@ function costText(f) {
 }
 const safeUrl = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) || /^\/office[^\s"'<>]*$/.test(String(u || '')) ? String(u) : '';
 
+// When every task for a service is done, offer to mark it Live. Never set on its own: Live means someone confirmed it.
+function liveHint(f, d, h) {
+ if (f.status === 'live' || f.status === 'stopped') return '';
+ const pr = serviceProgress(d.rows, f);
+ if (!pr.total) return '';
+ return pr.done === pr.total ? '<button type="button" class="link bill-golive" data-bill-svc-live="' + h(f.id) + '">All ' + pr.total + ' tasks done · Mark live?</button>' : '<small>' + pr.done + ' of ' + pr.total + ' tasks done</small>';
+}
+
 function serviceRow(f, d, h) {
  const on = f.status !== 'stopped', url = safeUrl(f.work_url);
  const name = url ? '<a href="' + h(url) + '" target="_blank" rel="noopener" class="bill-work">' + h(f.label) + ' ↗</a>' : '<strong>' + h(f.label) + '</strong>';
@@ -109,7 +118,7 @@ function serviceRow(f, d, h) {
  return '<div class="bill-row bill-svc' + (on ? '' : ' is-stopped') + '" role="row">' +
   '<span role="cell" class="bill-tick"><input type="checkbox" data-bill-svc-toggle="' + h(f.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + h((on ? 'Providing and billing ' : 'Start again: ') + f.label) + '"></span>' +
   '<span role="cell" data-l="Service">' + name + (sub ? '<small>' + h(sub) + '</small>' : '') + '</span>' +
-  '<span role="cell" data-l="State"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span></span>' +
+  '<span role="cell" data-l="State"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span>' + liveHint(f, d, h) + '</span>' +
   '<span role="cell" data-l="Our cost"' + (has(f.cost_cents) ? '' : ' class="bill-unknown"') + '>' + h(costText(f)) + '</span>' +
   '<span role="cell" data-l="We charge">' + h(feeText(f, d.menuById)) + '</span>' +
   '<span role="cell"><button type="button" class="link" data-bill-feature-edit="' + h(f.id) + '">Edit</button></span></div>';
@@ -226,13 +235,29 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
  root.querySelector('[data-bill-feature-add]')?.addEventListener('click', () => featureDialog(null));
  root.querySelectorAll('[data-bill-feature-edit]').forEach(b => b.onclick = () => { const f = d.features.find(x => x.id === b.dataset.billFeatureEdit); if (f) featureDialog(f); });
  // Untick: off the bill, kept under Stopped. Tick a stopped one: back on, as not started.
+ const clientId = lead ? lead.id : null;
+ const syncTasks = async (feature, on) => {
+  try {
+   if (on) { const r = await tasksOnTick({ supabase, rows, feature, clientId, info: d.info, userId: null }); return r.skipped ? ' Its tasks were already on the list, so none were added.' : r.added || r.back ? ' ' + (r.added + r.back) + ' task' + (r.added + r.back === 1 ? '' : 's') + ' on the task list.' : ''; }
+   const n = await tasksOnUntick({ supabase, rows, feature }); return n ? ' ' + n + ' unfinished task' + (n === 1 ? '' : 's') + ' taken off the task list.' : '';
+  } catch (e) { return ' The task list could not be updated: ' + (e.message || e) + '.'; }
+ };
  root.querySelectorAll('[data-bill-svc-toggle]').forEach(c => c.onchange = async () => {
   const f = d.features.find(x => x.id === c.dataset.billSvcToggle); if (!f) return;
   c.disabled = true;
   const status = c.checked ? 'to_do' : 'stopped';
-  if (await run('Could not save', () => supabase.from(FEATURES).update({ status, updated_at: new Date().toISOString() }).eq('id', f.id))) { notify(c.checked ? f.label + ' is back on the bill, marked not started.' : f.label + ' is off the bill. It is kept under Stopped.'); await reload(); }
-  else { c.checked = !c.checked; c.disabled = false; }
+  if (await run('Could not save', () => supabase.from(FEATURES).update({ status, updated_at: new Date().toISOString() }).eq('id', f.id))) {
+   const extra = await syncTasks({ ...f, status }, c.checked);
+   notify((c.checked ? f.label + ' is back on the bill, marked not started.' : f.label + ' is off the bill. It is kept under Stopped.') + extra); await reload();
+  } else { c.checked = !c.checked; c.disabled = false; }
  });
+ root.querySelectorAll('[data-bill-svc-live]').forEach(b => b.onclick = async () => {
+  const f = d.features.find(x => x.id === b.dataset.billSvcLive); if (!f) return;
+  b.disabled = true;
+  if (await run('Could not save', () => supabase.from(FEATURES).update({ status: 'live', updated_at: new Date().toISOString() }).eq('id', f.id))) { notify(f.label + ' is marked live.'); await reload(); } else b.disabled = false;
+ });
+ // This month's tasks for running monthly services.
+ monthlyTasks({ supabase, rows, features: d.features, clientId, info: d.info, userId: null }).then(n => { if (n) { notify(n + ' task' + (n === 1 ? '' : 's') + ' for this month added to the task list.'); reload(); } });
  // Tick a service from the menu: covered by the package fee when there is one for that kind of charge, otherwise billed at the menu price.
  root.querySelectorAll('[data-bill-svc-add]').forEach(c => c.onchange = async () => {
   if (!c.checked) return;
@@ -243,12 +268,16 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   const site = (prof.websites || []).find(Boolean);
   const url = site && /website|hosting|demo/i.test(s.name) ? normUrl(site).url : null;
   const old = d.features.find(f => f.status === 'stopped' && f.billable_item_id === s.id);
-  const ok = old ? await run('Could not add', () => supabase.from(FEATURES).update({ status: 'to_do', updated_at: new Date().toISOString() }).eq('id', old.id))
-   : await run('Could not add', () => supabase.from(FEATURES).insert({ profile_key: anchor, label: s.name, status: 'to_do', billable_item_id: s.id, work_url: url,
+  let feature = null;
+  if (old) { if (await run('Could not add', () => supabase.from(FEATURES).update({ status: 'to_do', updated_at: new Date().toISOString() }).eq('id', old.id))) feature = { ...old, status: 'to_do' }; }
+  else {
+   const res = await supabase.from(FEATURES).insert({ profile_key: anchor, label: s.name, status: 'to_do', billable_item_id: s.id, work_url: url,
     cost_cents: has(s.cost_cents) ? Number(s.cost_cents) : null, cost_period: mo !== null && once === null ? 'monthly' : 'one_time',
     charge, charge_cents: charge === 'own' ? (once !== null ? once * Math.max(1, Number(s.min_quantity) || 1) : mo) : null, charge_period: charge === 'own' ? (once !== null ? 'one_time' : 'monthly') : null,
-    monthly_charge_cents: charge === 'own' && once !== null && mo !== null ? mo : null, sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }));
-  if (ok) { notify(s.name + ' added, ' + (charge === 'own' ? 'billed at ' + priceText(s) : label(CHARGES, charge).toLowerCase()) + '. Use Edit to change it.'); await reload(); }
+    monthly_charge_cents: charge === 'own' && once !== null && mo !== null ? mo : null, sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
+   if (res?.error) notify('Could not add: ' + res.error.message); else feature = res.data;
+  }
+  if (feature) { const extra = await syncTasks(feature, true); notify(s.name + ' added, billed at ' + priceText(s) + '.' + extra + ' Use Edit to change it.'); await reload(); }
   else { c.checked = false; c.disabled = false; }
  });
  root.querySelector('[data-bill-info-edit]')?.addEventListener('click', () => {

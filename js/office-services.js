@@ -2,6 +2,7 @@
 // description and an on/off switch. Each client's checklist in the CRM pulls from this list,
 // and a client's price can be overridden on their own profile. Staff only. Amounts only:
 // nothing here sends, charges or invoices anyone.
+import { STEPS, stepsFor } from '/js/office-service-tasks.js';
 export const MENU = 'ag_billable_items';
 export const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
 export const UNITS = [['flat', 'Flat price'], ['each', 'Per item'], ['hour', 'Per hour'], ['article', 'Per article']];
@@ -41,7 +42,7 @@ export function servicesPage({ rows, escape: h }) {
  const row = s => '<li class="svc-row' + (s.active === false ? ' svc-off' : '') + '"><span><strong>' + h(s.name) + '</strong>' + (s.active === false ? ' <span class="crm-pill">Off</span>' : '') +
   '<small>' + h(s.description || '') + (s.notes ? ' · ' + h(s.notes) : '') + (s.fulfilled_by && s.fulfilled_by !== 'ai_gents' ? ' · by ' + h(FULFIL.find(f => f[0] === s.fulfilled_by)?.[1] || s.fulfilled_by) + (s.supplier ? ' (' + h(s.supplier) + ')' : '') : '') +
   (s.cost_cents !== null && s.cost_cents !== undefined ? ' · our cost ' + h(cash(s.cost_cents)) : '') + (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
-  '<span class="crm-line-side"><strong class="svc-price">' + h(priceText(s)) + '</strong> <label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
+  '<span class="crm-line-side"><strong class="svc-price">' + h(priceText(s)) + '</strong> <label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
  const groups = menuGroups(shown);
  return '<div class="crm svc"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Service menu</h2><p class="tiny muted">' + on.length + ' services on, ' + (all.length - on.length) + ' off. Each client\u2019s checklist in the CRM pulls from this list, and you can change a price for one client on their profile. Amounts only: nothing here bills anyone.</p></div>' +
   '<div class="crm-actions"><button type="button" class="btn small" data-svc-add>+ Add service</button></div></div>' +
@@ -92,6 +93,7 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
  const all = menuItems(rows), groups = [...new Set(all.map(s => s.group_name).filter(Boolean))];
  root.querySelector('[data-svc-add]')?.addEventListener('click', () => serviceDialog({ supabase, notify, reload, h, groups }));
  root.querySelectorAll('[data-svc-edit]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcEdit); if (s) serviceDialog({ supabase, notify, reload, h, item: s, groups }); });
+ root.querySelectorAll('[data-svc-steps]').forEach(b => b.onclick = () => { const s = all.find(x => x.id === b.dataset.svcSteps); if (s) stepsDialog({ supabase, rows, notify, reload, h, item: s }); });
  root.querySelectorAll('[data-svc-toggle]').forEach(c => c.onchange = async () => {
   const s = all.find(x => x.id === c.dataset.svcToggle); if (!s) return; c.disabled = true;
   const res = await supabase.from(MENU).update({ active: c.checked, updated_at: new Date().toISOString() }).eq('id', s.id);
@@ -107,4 +109,35 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
  const q = root.querySelector('[data-svc-search]'); if (q) q.oninput = () => { ui.q = q.value; apply(); };
  const off = root.querySelector('[data-svc-showoff]'); if (off) off.onchange = () => { ui.showOff = off.checked; apply(); };
  apply();
+}
+
+// The steps a service puts on a client's task list when it is ticked. One step per line;
+// "Monthly:" in front of a line makes it come round every month while the service is running.
+export function stepsDialog({ supabase, rows, notify, reload, h, item }) {
+ const steps = stepsFor(rows, item.id);
+ const text = steps.map(s => (s.repeats === 'monthly' ? 'Monthly: ' : '') + s.title).join('\n');
+ const el = document.createElement('div'); el.className = 'dialog';
+ el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Steps for ' + h(item.name) + '</h2>' +
+  '<p class="tiny muted">Ticking this service on a client\u2019s profile puts these steps on their task list, in this order. One step per line. Start a line with "Monthly:" for a step that comes round every month. Changes apply to clients who get this service from now on.</p>' +
+  '<form><label class="form-field">Steps<textarea name="steps" rows="8" maxlength="4000">' + h(text) + '</textarea></label>' +
+  '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Save steps</button></div></form></div>';
+ document.body.appendChild(el);
+ const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
+ el.querySelector('textarea').focus();
+ el.querySelector('form').onsubmit = async e => {
+  e.preventDefault(); const b = e.target.querySelector('[type=submit]'); b.disabled = true;
+  const lines = String(new FormData(e.target).get('steps') || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 25)
+   .map(l => { const m = /^monthly\s*:\s*/i.test(l); return { title: l.replace(/^monthly\s*:\s*/i, '').slice(0, 300), repeats: m ? 'monthly' : 'once' }; }).filter(x => x.title);
+  // Keep each step's identity where its place in the list stays, so tasks already made stay matched.
+  const now = new Date().toISOString(); let err = null;
+  for (let i = 0; i < lines.length && !err; i++) {
+   const old = steps[i], row = { title: lines[i].title, repeats: lines[i].repeats, sort_order: i + 1, updated_at: now };
+   const res = old ? await supabase.from(STEPS).update(row).eq('id', old.id) : await supabase.from(STEPS).insert({ ...row, billable_item_id: item.id });
+   if (res?.error) err = res.error;
+  }
+  const gone = steps.slice(lines.length).map(s => s.id);
+  if (!err && gone.length) { const res = await supabase.from(STEPS).delete().in('id', gone); if (res?.error) err = res.error; }
+  if (err) { notify('Could not save the steps: ' + err.message); b.disabled = false; return; }
+  close(); notify('Saved ' + lines.length + ' step' + (lines.length === 1 ? '' : 's') + ' for ' + item.name + '.'); await reload();
+ };
 }

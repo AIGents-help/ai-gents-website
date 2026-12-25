@@ -43,7 +43,10 @@ const day = s => s ? new Date(s).toLocaleDateString('en-US', { month: 'short', d
 const inputDay = s => { if (!s) return ''; const d = new Date(s); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // Noon local time so the saved date never shifts a day across time zones.
 const fromInputDay = v => v ? new Date(v + 'T12:00:00').toISOString() : null;
-const itemsFor = (rows, clientId) => (rows[TABLE] || []).filter(i => i.client_id === clientId).sort(sortItems);
+// Tasks of a service that was unticked are kept but hidden; they come back if it is ticked again.
+const itemsFor = (rows, clientId) => (rows[TABLE] || []).filter(i => i.client_id === clientId && !i.hidden_at).sort(sortItems);
+const serviceName = (rows, i) => (i.feature_id && (rows.ag_crm_features || []).find(f => f.id === i.feature_id)?.label) || i.service || 'General';
+const monthName = p => p ? ' · ' + new Date(p + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
 
 export function checklistPanel({ rows, clientId, escape }) {
  const h = escape, items = itemsFor(rows, clientId);
@@ -51,7 +54,7 @@ export function checklistPanel({ rows, clientId, escape }) {
  const pct = items.length ? Math.round(done.length / items.length * 100) : 0;
  const row = i => '<li class="checklist-item' + (i.done_at ? ' is-done' : '') + '">' +
   '<label class="checklist-check"><input type="checkbox" data-checklist-toggle="' + h(i.id) + '"' + (i.done_at ? ' checked' : '') + ' aria-label="Mark ' + h(i.title) + (i.done_at ? ' not done' : ' done') + '">' +
-  '<span><strong>' + h(i.title) + '</strong><small>' + h(i.service || 'General') + (i.done_at ? ' · Done ' + h(day(i.done_at)) : '') + (i.notes ? ' · ' + h(i.notes) : '') + '</small></span></label>' +
+  '<span><strong>' + h(i.title) + '</strong><small>' + h(serviceName(rows, i) + monthName(i.period)) + (i.done_at ? ' · Done ' + h(day(i.done_at)) : '') + (i.notes ? ' · ' + h(i.notes) : '') + '</small></span></label>' +
   '<span class="checklist-item-actions"><button type="button" class="link" data-checklist-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-checklist-remove="' + h(i.id) + '">Remove</button></span></li>';
  const options = Object.keys(CHECKLIST_TEMPLATES).map(k => '<option value="' + h(k) + '">' + h(k) + '</option>').join('');
  return '<div class="office-client-checklist" data-checklist-client="' + h(clientId) + '">' +
