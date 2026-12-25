@@ -4,7 +4,7 @@
     python3 tools/build_properties.py
 
 Writes digital-properties.html, digital-properties/<slug>.html and
-digital-properties/<slug>-site.html (the preview), plus the standalone
+the standalone
 homeowner site in sites/<folder>/, which is its own Vercel project. Edit the data below, run it, commit the result.
 
 House rules for this page:
@@ -26,7 +26,7 @@ CONCRETE = {
     "domain": "stampandpour.com",
     "folder": "stamp-and-pour",
     "trade": "Concrete, stamping and epoxy",
-    "status": "In the works",
+    "status": "Online, open to one contractor",
     "area": "Not set yet",
     # Who gets the requests. Leave as None until a contractor has signed up and agreed.
     # Then: {"person": "First name", "business": "Business name"}. One contractor at a time.
@@ -120,11 +120,11 @@ def catalog():
 def detail():
     c = CONCRETE
     body = f"""
-<header class="page-head wrap dp-detail-head"><p class="dp-crumb"><a href="/digital-properties">Digital Properties</a></p><h1>{e(c['name'])}</h1><p class="lede">A website that brings homeowners who want concrete, stamping or epoxy floors to one local contractor.</p><div class="offer-actions"><a class="button" href="#request">Ask about this site</a><a class="text-link" href="/digital-properties/{c['slug']}-site">Open the preview</a></div></header>
+<header class="page-head wrap dp-detail-head"><p class="dp-crumb"><a href="/digital-properties">Digital Properties</a></p><h1>{e(c['name'])}</h1><p class="lede">A website that brings homeowners who want concrete, stamping or epoxy floors to one local contractor.</p><div class="offer-actions"><a class="button" href="#request">Ask about this site</a><a class="text-link" href="https://{c['domain']}">Visit the site</a></div></header>
 
-<section class="dp-shot"><div class="wrap"><a class="dp-browser" href="/digital-properties/{c['slug']}-site"><span class="dp-bar" aria-hidden="true"><i></i><i></i><i></i><b>{e(c['domain'])}</b></span><img src="/images/properties/concrete-site-shot.jpg" alt="Home page of the {e(c['name'])} website" width="1384" height="759"></a><p class="portfolio-note">Open it and try the request form the way a homeowner would.</p></div></section>
+<section class="dp-shot"><div class="wrap"><a class="dp-browser" href="https://{c['domain']}"><span class="dp-bar" aria-hidden="true"><i></i><i></i><i></i><b>{e(c['domain'])}</b></span><img src="/images/properties/concrete-site-shot.jpg" alt="Home page of the {e(c['name'])} website" width="1384" height="759"></a><p class="portfolio-note">This is what a homeowner sees.</p></div></section>
 
-<section class="section"><div class="wrap dp-two"><div><p class="eyebrow">At a glance</p><h2>What it is today.</h2><dl class="dp-glance"><div><dt>Status</dt><dd>{e(c['status'])}. Not online yet.</dd></div><div><dt>Web address</dt><dd>{e(c['domain'])}</dd></div><div><dt>Trade</dt><dd>{e(c['trade'])}</dd></div><div><dt>Area</dt><dd>{e(c['area'])}</dd></div><div><dt>Open to</dt><dd>One contractor</dd></div><div><dt>Search and lead numbers</dt><dd>None yet. We will show them here when they are real.</dd></div><div><dt>Price</dt><dd>Ask us. You get it in writing before you decide.</dd></div></dl></div>
+<section class="section"><div class="wrap dp-two"><div><p class="eyebrow">At a glance</p><h2>What it is today.</h2><dl class="dp-glance"><div><dt>Status</dt><dd>{e(c['status'])}</dd></div><div><dt>Web address</dt><dd>{e(c['domain'])}</dd></div><div><dt>Trade</dt><dd>{e(c['trade'])}</dd></div><div><dt>Area</dt><dd>{e(c['area'])}</dd></div><div><dt>Open to</dt><dd>One contractor</dd></div><div><dt>Search and lead numbers</dt><dd>None yet. We will show them here when they are real.</dd></div><div><dt>Price</dt><dd>Ask us. You get it in writing before you decide.</dd></div></dl></div>
 <div><p class="eyebrow">A good fit if</p><h2>You want the better jobs.</h2><ul class="dp-list"><li>You pour driveways, patios, walks or steps</li><li>You stamp and color concrete, or want more of that work</li><li>You coat garage, basement or shop floors</li><li>You call people back the same day</li></ul></div></div></section>
 
 <section class="section muted"><div class="wrap"><p class="eyebrow">What a lead looks like</p><h2>A customer who expects your call.</h2><div class="dp-two dp-lead"><ul class="dp-list"><li>Their name, phone number, email and town</li><li>What they want done, about how big it is, and anything else they told us</li><li>Their OK to be contacted by one contractor, with the date and time they gave it</li></ul><div><p>Homeowners see that {e(c['name'])} matches them with a local pro, and they agree to it before they send anything. Then we tell them your name, so your call is not a surprise.</p><p>Each request goes to you and to no other contractor. If you take over the whole site, your business name goes on it from the start.</p></div></div></div></section>
@@ -211,7 +211,6 @@ def main():
     out.mkdir(exist_ok=True)
     (ROOT / "digital-properties.html").write_text(catalog())
     (out / f"{CONCRETE['slug']}.html").write_text(detail())
-    (out / f"{CONCRETE['slug']}-site.html").write_text(sample())
     standalone()
 
 

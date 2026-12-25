@@ -22,6 +22,11 @@
   ],
   "redirects": [
     {
+      "source": "/digital-properties/concrete-site",
+      "destination": "https://stampandpour.com",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {
