@@ -3,6 +3,7 @@
 // and a client's price can be overridden on their own profile. Staff only. Amounts only:
 // nothing here sends, charges or invoices anyone.
 import { STEPS, stepsFor } from '/js/office-service-tasks.js';
+import { STEP_DETAILS } from '/js/office-task-explanations.js';
 export const MENU = 'ag_billable_items';
 export const FULFIL = [['ai_gents', 'AI Gents'], ['vendor', 'Outside vendor'], ['alongside', 'AlongSide']];
 export const UNITS = [['flat', 'Flat price'], ['each', 'Per item'], ['hour', 'Per hour'], ['article', 'Per article']];
@@ -111,27 +112,32 @@ export function servicesWire({ root, supabase, rows, escape: h, notify, reload }
  apply();
 }
 
-// The steps a service puts on a client's task list when it is ticked. One step per line;
-// "Monthly:" in front of a line makes it come round every month while the service is running.
+// The steps a service puts on a client's task list when it is ticked, each with its standard
+// explanation (what it involves, how to do it, what counts as done). A step can repeat monthly.
 export function stepsDialog({ supabase, rows, notify, reload, h, item }) {
  const steps = stepsFor(rows, item.id);
- const text = steps.map(s => (s.repeats === 'monthly' ? 'Monthly: ' : '') + s.title).join('\n');
+ const rowHtml = (s = {}) => '<li class="step-edit"><input name="title" maxlength="300" placeholder="Step, like: Build the site and get client approval" value="' + h(s.title || '') + '">' +
+  '<textarea name="details" rows="2" maxlength="2000" placeholder="What it involves, how to do it, and what counts as done">' + h(s.details || (s.title ? STEP_DETAILS[item.name + '|' + s.title] || '' : '')) + '</textarea>' +
+  '<span class="step-edit-foot"><label class="svc-switch"><input type="checkbox" name="monthly"' + (s.repeats === 'monthly' ? ' checked' : '') + '> Repeats every month</label> <button type="button" class="link danger" data-step-del>Remove step</button></span></li>';
  const el = document.createElement('div'); el.className = 'dialog';
- el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Steps for ' + h(item.name) + '</h2>' +
-  '<p class="tiny muted">Ticking this service on a client\u2019s profile puts these steps on their task list, in this order. One step per line. Start a line with "Monthly:" for a step that comes round every month. Changes apply to clients who get this service from now on.</p>' +
-  '<form><label class="form-field">Steps<textarea name="steps" rows="8" maxlength="4000">' + h(text) + '</textarea></label>' +
+ el.innerHTML = '<div class="dialog-card step-dialog" role="dialog" aria-modal="true"><h2>Steps for ' + h(item.name) + '</h2>' +
+  '<p class="tiny muted">Ticking this service on a client\u2019s profile puts these steps on their task list, in this order. The explanation shows when someone opens the task. Changes apply to every client; a client\u2019s own special instructions stay with that client.</p>' +
+  '<form><ol class="step-list">' + (steps.length ? steps.map(rowHtml).join('') : rowHtml()) + '</ol>' +
+  '<button type="button" class="btn alt small" data-step-add>+ Add a step</button>' +
   '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Save steps</button></div></form></div>';
  document.body.appendChild(el);
+ const list = el.querySelector('.step-list');
+ const wireDel = () => list.querySelectorAll('[data-step-del]').forEach(b => b.onclick = () => b.closest('li').remove());
+ wireDel();
+ el.querySelector('[data-step-add]').onclick = () => { list.insertAdjacentHTML('beforeend', rowHtml()); wireDel(); list.lastElementChild.querySelector('input').focus(); };
  const close = () => el.remove(); el.querySelector('[data-cancel]').onclick = close; el.addEventListener('click', e => { if (e.target === el) close(); });
- el.querySelector('textarea').focus();
  el.querySelector('form').onsubmit = async e => {
   e.preventDefault(); const b = e.target.querySelector('[type=submit]'); b.disabled = true;
-  const lines = String(new FormData(e.target).get('steps') || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 25)
-   .map(l => { const m = /^monthly\s*:\s*/i.test(l); return { title: l.replace(/^monthly\s*:\s*/i, '').slice(0, 300), repeats: m ? 'monthly' : 'once' }; }).filter(x => x.title);
+  const lines = [...list.querySelectorAll('li')].map(li => ({ title: li.querySelector('[name=title]').value.trim().slice(0, 300), details: li.querySelector('[name=details]').value.trim().slice(0, 2000) || null, repeats: li.querySelector('[name=monthly]').checked ? 'monthly' : 'once' })).filter(x => x.title).slice(0, 25);
   // Keep each step's identity where its place in the list stays, so tasks already made stay matched.
   const now = new Date().toISOString(); let err = null;
   for (let i = 0; i < lines.length && !err; i++) {
-   const old = steps[i], row = { title: lines[i].title, repeats: lines[i].repeats, sort_order: i + 1, updated_at: now };
+   const old = steps[i], row = { ...lines[i], sort_order: i + 1, updated_at: now };
    const res = old ? await supabase.from(STEPS).update(row).eq('id', old.id) : await supabase.from(STEPS).insert({ ...row, billable_item_id: item.id });
    if (res?.error) err = res.error;
   }

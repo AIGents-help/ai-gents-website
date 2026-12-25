@@ -779,3 +779,23 @@ form[data-proposal-decision] .btn{white-space:normal}
 .main button.link.danger{color:#f4b1b1}
 .svc-switch input,.svc-check input{accent-color:var(--gold)}
 .main .bill-all button.link{color:var(--text);padding:0}.main .brand-lib button.link{padding:6px 0}.main .bill-meta button.link{padding:0;font-size:11px}.main .bill-meta .bill-edit{color:var(--muted)}
+/* Task list: each task opens to show what it involves and this client's special instructions */
+.task-row{display:flex;align-items:flex-start;gap:12px;width:100%}
+.task-tick{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--gold);cursor:pointer}
+.task-more{flex:1;min-width:0}.task-more>summary{cursor:pointer;list-style:none}.task-more>summary::-webkit-details-marker{display:none}
+.task-more>summary strong{display:block}.task-more>summary strong::after{content:' ▸';color:var(--muted);font-weight:400;font-size:12px}.task-more[open]>summary strong::after{content:' ▾'}
+.task-more>summary small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.task-body{margin:10px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#121418}
+.task-what{color:var(--text);margin:0 0 8px;font-size:14px}.task-notes{margin:8px 0}.task-notes textarea{min-height:64px}
+.task-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.checklist-item .task-row{padding:2px 0}.checklist-item.is-done .task-more>summary strong{text-decoration:line-through;color:var(--muted)}
+.checklist-done[disabled]>summary{cursor:default;opacity:.6}.checklist-print{margin-top:12px}
+.step-dialog{width:min(100%,680px)}.step-list{margin:0 0 12px;padding-left:22px;display:grid;gap:12px}
+.step-edit{display:grid;gap:6px}.step-edit textarea{min-height:56px}.step-edit-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+/* The tick box is its own tap target, set apart from the task name so a tap on the name only opens it */
+.task-tick-wrap{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:-8px 4px -8px -10px;border-radius:8px;cursor:pointer}
+.task-tick-wrap:hover{background:rgba(200,169,110,.08)}
+.task-tick{margin:0}
+.task-undo{display:flex;align-items:center;gap:10px;margin:8px 0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#121418}
+.task-undo .link{color:var(--gold);font-weight:600}
+@media (max-width:640px){.task-tick-wrap{width:44px;height:44px;margin-right:8px}.task-tick{width:22px;height:22px}}

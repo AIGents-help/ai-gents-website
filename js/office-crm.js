@@ -2,7 +2,7 @@
 // (clients, prospects, inquiries, AI Checks, subscribers) plus everything linked to them
 // (projects, proposals, tasks, invoices, checklist). Nothing here changes or deletes those
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
-import { checklistPanel, checklistWire } from '/js/office-client-checklist.js';
+import { checklistPanel, checklistWire, checklistCount } from '/js/office-client-checklist.js';
 import { clientAccessPage, clientAccessWire } from '/js/office-client-access.js';
 import { menuItems, menuGroups, priceText, toCents, dollars } from '/js/office-services.js';
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
@@ -407,13 +407,13 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // shows when it has something in it.
  const more = [];
  // Tasks: the client checklist (check off, finished items fold away, printable sign-off).
- const taskClients = p.clients.filter(c => p.checklist.some(i => i.client_id === c.id));
+ const taskClients = p.clients.filter(c => p.checklist.some(i => i.client_id === c.id && !i.hidden_at));
  const shownClients = taskClients.length ? taskClients : p.clients.filter(c => c.status === 'active').slice(0, 1).concat(p.clients.filter(c => c.status === 'active').length ? [] : p.clients.slice(0, 1));
  if (xmode) out.push(explorationSection(p, h), toolkit);
  if (p.clients.length) {
   const open = p.checklist.filter(i => !i.done_at).length;
-  out.push(section('checklist', 'Tasks', p.checklist.length ? open + ' to do · ' + (p.checklist.length - open) + ' done' : 'none yet',
-   shownClients.map(c => (shownClients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h })).join(''), { open: true }, h));
+  out.push(section('checklist', 'Tasks', checklistCount(rows, shownClients.map(c => c.id)).text,
+   shownClients.map(c => (shownClients.length > 1 ? '<p class="eyebrow">' + h(c.company) + '</p>' : '') + checklistPanel({ rows, clientId: c.id, escape: h, me: ctx.userId })).join(''), { open: true }, h));
  } else {
   (xmode ? more : out).push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
  }

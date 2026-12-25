@@ -2,6 +2,7 @@
 // Prints as a one-page client sign-off / receipt (native Print → Save as PDF).
 // Staff only. Database RLS (ag_client_checklist_items) is authoritative.
 
+import { STEP_DETAILS, TASK_DETAILS } from '/js/office-task-explanations.js';
 const TABLE = 'ag_client_checklist_items';
 
 // Editable starting points only. Wording follows the service pages on aigents.help.
@@ -48,24 +49,59 @@ const itemsFor = (rows, clientId) => (rows[TABLE] || []).filter(i => i.client_id
 const serviceName = (rows, i) => (i.feature_id && (rows.ag_crm_features || []).find(f => f.id === i.feature_id)?.label) || i.service || 'General';
 const monthName = p => p ? ' · ' + new Date(p + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
 
-export function checklistPanel({ rows, clientId, escape }) {
+// What a task involves. A service step's text is the standard one for every client (edited on the
+// Service menu); other tasks carry their own. Either falls back to the built-in standard text.
+export function taskDetails(rows, i) {
+ if (i.step_id) {
+  const st = (rows.ag_service_steps || []).find(x => x.id === i.step_id);
+  const menu = st && (rows.ag_billable_items || []).find(b => b.id === st.billable_item_id);
+  return (st?.details || (st && menu && STEP_DETAILS[menu.name + '|' + st.title]) || '').trim();
+ }
+ return (i.details || TASK_DETAILS[i.title] || '').trim();
+}
+const safeHref = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) || /^\/office[^\s"'<>]*$/.test(String(u || '')) ? String(u) : '';
+// Who ticked a task off: "you", or the team member's name from their email.
+function whoDid(rows, id, me) {
+ if (!id) return '';
+ if (me && id === me) return 'you';
+ const t = (rows.ag_team_members || []).find(m => m.user_id === id), email = String(t?.email || '').toLowerCase();
+ const known = { 'tonykates@gmail.com': 'Tony', 'akates@aigents.help': 'Tony', 'tony@aigents.help': 'Tony', 'vijayalakshmi0618@gmail.com': 'Soni', 'contact@aigents.help': 'the AI Gents admin login' };
+ return known[email] || email || 'a staff login';
+}
+// One count for the Tasks heading and the list: the tasks on the list now (unticked services' tasks are kept out).
+export function checklistCount(rows, clientIds) {
+ const items = clientIds.flatMap(id => itemsFor(rows, id));
+ const done = items.filter(i => i.done_at).length;
+ return { total: items.length, done, open: items.length - done, text: items.length ? (items.length - done) + ' to do · ' + done + ' done' : 'none yet' };
+}
+
+export function checklistPanel({ rows, clientId, escape, me = null }) {
  const h = escape, items = itemsFor(rows, clientId);
  const done = items.filter(i => i.done_at), open = items.filter(i => !i.done_at);
  const pct = items.length ? Math.round(done.length / items.length * 100) : 0;
- const row = i => '<li class="checklist-item' + (i.done_at ? ' is-done' : '') + '">' +
-  '<label class="checklist-check"><input type="checkbox" data-checklist-toggle="' + h(i.id) + '"' + (i.done_at ? ' checked' : '') + ' aria-label="Mark ' + h(i.title) + (i.done_at ? ' not done' : ' done') + '">' +
-  '<span><strong>' + h(i.title) + '</strong><small>' + h(serviceName(rows, i) + monthName(i.period)) + (i.done_at ? ' · Done ' + h(day(i.done_at)) : '') + (i.notes ? ' · ' + h(i.notes) : '') + '</small></span></label>' +
-  '<span class="checklist-item-actions"><button type="button" class="link" data-checklist-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-checklist-remove="' + h(i.id) + '">Remove</button></span></li>';
- const options = Object.keys(CHECKLIST_TEMPLATES).map(k => '<option value="' + h(k) + '">' + h(k) + '</option>').join('');
+ const row = i => {
+  const what = taskDetails(rows, i), f = i.feature_id && (rows.ag_crm_features || []).find(x => x.id === i.feature_id), href = safeHref(f?.work_url);
+  const meta = serviceName(rows, i) + monthName(i.period) + (i.done_at ? ' · Done ' + day(i.done_at) + (i.done_by ? ' by ' + whoDid(rows, i.done_by, me) : '') : '') + (i.notes ? ' · has special instructions' : '');
+  return '<li class="checklist-item' + (i.done_at ? ' is-done' : '') + '"><div class="task-row">' +
+   '<label class="task-tick-wrap" title="' + (i.done_at ? 'Mark as not done' : 'Mark as done') + '"><input type="checkbox" class="task-tick" data-checklist-toggle="' + h(i.id) + '"' + (i.done_at ? ' checked' : '') + ' aria-label="Mark ' + h(i.title) + (i.done_at ? ' not done' : ' done') + '"></label>' +
+   '<details class="task-more" data-task="' + h(i.id) + '"><summary><strong>' + h(i.title) + '</strong><small>' + h(meta) + '</small></summary><div class="task-body">' +
+   '<p class="task-what">' + (what ? h(what) : '<span class="muted">No explanation yet. Use Edit to add one.</span>') + '</p>' +
+   (href ? '<p class="tiny"><a href="' + h(href) + '" target="_blank" rel="noopener">Open the work: ' + h(f.label) + ' ↗</a></p>' : '') +
+   '<label class="form-field task-notes">Special instructions for this client<textarea rows="3" maxlength="2000" data-task-notes="' + h(i.id) + '" placeholder="Anything Tony or Soni should know for this client">' + h(i.notes || '') + '</textarea></label>' +
+   '<div class="task-actions"><button type="button" class="btn alt small" data-task-notes-save="' + h(i.id) + '">Save instructions</button>' +
+   '<button type="button" class="link" data-checklist-edit="' + h(i.id) + '">Edit</button><button type="button" class="link danger" data-checklist-remove="' + h(i.id) + '">Remove</button></div>' +
+   '</div></details></div></li>';
+ };
+ const doneSorted = done.slice().sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
  return '<div class="office-client-checklist" data-checklist-client="' + h(clientId) + '">' +
-  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? done.length + ' of ' + items.length + ' done · ' + open.length + ' still to do' : 'No items yet. Add your own or start from a service list.') + '</p></div>' +
+  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? open.length + ' to do · ' + done.length + ' done' : 'No tasks yet. Tick a service under Services & billing, or add your own.') + '</p></div>' +
   '<div class="action-area"><button type="button" class="btn alt small" data-checklist-add="' + h(clientId) + '">+ Add item</button>' +
-  '<select class="checklist-template" aria-label="Add starter items" data-checklist-template="' + h(clientId) + '"><option value="">Add starter items…</option>' + options + '</select>' +
-  '<button type="button" class="btn small" data-checklist-print="' + h(clientId) + '"' + (items.length ? '' : ' disabled') + '>Print sign-off</button></div></div>' +
+  (items.length ? '<button type="button" class="link" data-checklist-openall>Open all</button><button type="button" class="link" data-checklist-closeall>Close all</button>' : '') + '</div></div>' +
   (items.length ? '<div class="progress checklist-progress" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
-   // Still-to-do items first; finished items fold away underneath (newest first) and open with a tap.
    (open.length ? '<ul class="checklist-list">' + open.map(row).join('') + '</ul>' : '<p class="tiny muted">Nothing left to do.</p>') +
-   (done.length ? '<details class="checklist-done"><summary>Completed (' + done.length + ')</summary><ul class="checklist-list">' + done.slice().sort((a, b) => String(b.done_at).localeCompare(String(a.done_at))).map(row).join('') + '</ul></details>' : '') : '') +
+   '<details class="checklist-done"' + (done.length ? '' : ' disabled') + '><summary>Completed (' + done.length + ')' + (done.length ? ' <span class="muted">tap to see, newest first</span>' : '') + '</summary>' +
+   (done.length ? '<ul class="checklist-list">' + doneSorted.map(row).join('') + '</ul>' : '') + '</details>' +
+   '<p class="tiny checklist-print"><button type="button" class="link" data-checklist-print="' + h(clientId) + '">Print this list</button> <span class="muted">A one-page sheet of what is done and what is left, with lines for you and the client to sign.</span></p>' : '') +
   '</div>';
 }
 
@@ -77,18 +113,28 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
  const refresh = clientId => {
   const panel = root.querySelector('[data-checklist-client="' + CSS.escape(clientId) + '"]');
   if (!panel) return;
-  panel.outerHTML = checklistPanel({ rows, clientId, escape });
-  wirePanel(root.querySelector('[data-checklist-client="' + CSS.escape(clientId) + '"]'));
+  const openIds = [...panel.querySelectorAll('details.task-more[open]')].map(d => d.dataset.task), doneOpen = panel.querySelector('.checklist-done')?.open;
+  panel.outerHTML = checklistPanel({ rows, clientId, escape, me: userId });
+  const fresh = root.querySelector('[data-checklist-client="' + CSS.escape(clientId) + '"]');
+  openIds.forEach(id => { const d = fresh?.querySelector('details.task-more[data-task="' + CSS.escape(id) + '"]'); if (d) d.open = true; });
+  if (doneOpen && fresh?.querySelector('.checklist-done')) fresh.querySelector('.checklist-done').open = true;
+  // Keep the Tasks heading's count in step with the list.
+  const sec = fresh?.closest('[data-crm-section="checklist"]'), pill = sec?.querySelector(':scope > summary .crm-count');
+  if (pill) pill.textContent = checklistCount(rows, [...sec.querySelectorAll('[data-checklist-client]')].map(x => x.dataset.checklistClient)).text;
+  wirePanel(fresh);
  };
  const nextOrder = clientId => itemsFor(rows, clientId).reduce((m, i) => Math.max(m, Number(i.sort_order) || 0), 0) + 1;
 
  function itemDialog(clientId, item) {
-  const services = [...new Set(['General', ...Object.keys(CHECKLIST_TEMPLATES), ...itemsFor(rows, clientId).map(i => i.service).filter(Boolean)])];
+  const services = [...new Set(['General', ...itemsFor(rows, clientId).map(i => i.service).filter(Boolean)])];
   const el = document.createElement('div'); el.className = 'dialog';
-  el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>' + (item ? 'Edit checklist item' : 'Add checklist item') + '</h2>' +
+  const fromStep = !!item?.step_id;
+  el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>' + (item ? 'Edit task' : 'Add a task') + '</h2>' +
    '<form><label class="form-field">Item<input name="title" maxlength="300" required value="' + h(item?.title || '') + '"></label>' +
    '<label class="form-field">Service<input name="service" maxlength="120" list="checklist-services" value="' + h(item?.service || 'General') + '"><datalist id="checklist-services">' + services.map(s => '<option value="' + h(s) + '">').join('') + '</datalist></label>' +
-   '<label class="form-field">Notes (optional, prints on the sign-off)<textarea name="notes" maxlength="2000">' + h(item?.notes || '') + '</textarea></label>' +
+   (fromStep ? '<p class="tiny muted">What this task involves is the standard text for this service step. Change it on the Service menu, under Steps, and it changes for every client.</p>'
+    : '<label class="form-field">What this task involves (how to do it, and what counts as done)<textarea name="details" maxlength="2000" rows="4">' + h(item ? taskDetails(rows, item) : '') + '</textarea></label>') +
+   '<label class="form-field">Special instructions for this client (optional, prints on the sheet)<textarea name="notes" maxlength="2000">' + h(item?.notes || '') + '</textarea></label>' +
    '<label class="form-field">Date done (leave blank if still to do)<input type="date" name="done_on" value="' + h(inputDay(item?.done_at)) + '"></label>' +
    '<div class="dialog-buttons"><button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">Save</button></div></form></div>';
   document.body.appendChild(el);
@@ -100,10 +146,11 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
    e.preventDefault();
    const b = e.target.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(e.target));
    const title = String(v.title || '').trim(), service = String(v.service || '').trim() || 'General', notes = String(v.notes || '').trim() || null;
+   const details = fromStep ? undefined : (String(v.details || '').trim() || null);
    if (!title) return;
    const done_at = v.done_on ? fromInputDay(String(v.done_on)) : null;
    b.disabled = true;
-   const payload = { title, service, notes, done_at, done_by: done_at ? (item?.done_at && item.done_by ? item.done_by : userId) : null, updated_at: new Date().toISOString() };
+   const payload = { title, service, notes, ...(details !== undefined ? { details } : {}), done_at, done_by: done_at ? (item?.done_at && item.done_by ? item.done_by : userId) : null, updated_at: new Date().toISOString() };
    const res = item
     ? await supabase.from(TABLE).update(payload).eq('id', item.id).select().single()
     : await supabase.from(TABLE).insert({ ...payload, client_id: clientId, sort_order: nextOrder(clientId), created_by: userId }).select().single();
@@ -146,7 +193,22 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
    box.disabled = true;
    const res = await supabase.from(TABLE).update({ done_at, done_by: done_at ? userId : null, updated_at: new Date().toISOString() }).eq('id', item.id).select().single();
    if (res.error || !res.data) { notify(res.error?.message || 'Unable to update the item.'); box.checked = !box.checked; box.disabled = false; return; }
+   const wasTicked = !!done_at;
    Object.assign(item, res.data); refresh(clientId);
+   if (!wasTicked) return;
+   // Only the box marks a task done. A short Undo follows in case it was a slip.
+   const now = root.querySelector('[data-checklist-client="' + CSS.escape(clientId) + '"]'); if (!now) return;
+   now.querySelector('.task-undo')?.remove();
+   const bar = document.createElement('p'); bar.className = 'task-undo tiny'; bar.setAttribute('role', 'status');
+   bar.innerHTML = '<span>Marked done: ' + h(item.title) + '</span> <button type="button" class="link">Undo</button>';
+   now.querySelector('.checklist-progress')?.after(bar);
+   const t = setTimeout(() => bar.remove(), 10000);
+   bar.querySelector('button').onclick = async () => {
+    clearTimeout(t); bar.remove();
+    const back = await supabase.from(TABLE).update({ done_at: null, done_by: null, updated_at: new Date().toISOString() }).eq('id', item.id).select().single();
+    if (back.error || !back.data) { notify(back.error?.message || 'Unable to undo.'); return; }
+    Object.assign(item, back.data); refresh(clientId);
+   };
   });
   panel.querySelectorAll('[data-checklist-edit]').forEach(b => b.onclick = () => { const item = findItem(b.dataset.checklistEdit); if (item) itemDialog(clientId, item); });
   panel.querySelectorAll('[data-checklist-remove]').forEach(b => b.onclick = async () => {
@@ -159,20 +221,17 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
   });
   panel.querySelector('[data-checklist-add]')?.addEventListener('click', () => itemDialog(clientId, null));
   panel.querySelector('[data-checklist-print]')?.addEventListener('click', () => printDialog(clientId));
-  const tpl = panel.querySelector('[data-checklist-template]');
-  if (tpl) tpl.onchange = async () => {
-   const service = tpl.value; tpl.value = '';
-   const titles = CHECKLIST_TEMPLATES[service]; if (!titles) return;
-   const have = new Set(itemsFor(rows, clientId).filter(i => i.service === service).map(i => i.title.toLowerCase()));
-   const add = titles.filter(t => !have.has(t.toLowerCase()));
-   if (!add.length) { notify('The ' + service + ' starter items are already on this checklist.'); return; }
-   let order = nextOrder(clientId);
-   tpl.disabled = true;
-   const res = await supabase.from(TABLE).insert(add.map(title => ({ client_id: clientId, service, title, sort_order: order++, created_by: userId }))).select();
-   if (res.error) { notify(res.error.message); tpl.disabled = false; return; }
-   rows[TABLE].push(...(res.data || [])); refresh(clientId);
-   notify('Added ' + add.length + ' ' + service + ' items. Edit or remove any that don’t apply.');
-  };
+  panel.querySelector('[data-checklist-openall]')?.addEventListener('click', () => { panel.querySelectorAll('details.task-more, .checklist-done').forEach(d => { if (!d.hasAttribute('disabled')) d.open = true; }); });
+  panel.querySelector('[data-checklist-closeall]')?.addEventListener('click', () => { panel.querySelectorAll('details.task-more, .checklist-done').forEach(d => { d.open = false; }); });
+  panel.querySelectorAll('[data-task-notes-save]').forEach(b => b.onclick = async () => {
+   const item = findItem(b.dataset.taskNotesSave); if (!item) return;
+   const box = panel.querySelector('[data-task-notes="' + CSS.escape(item.id) + '"]');
+   const notes = String(box?.value || '').trim() || null;
+   b.disabled = true;
+   const res = await supabase.from(TABLE).update({ notes, updated_at: new Date().toISOString() }).eq('id', item.id).select().single();
+   if (res.error || !res.data) { notify(res.error?.message || 'Unable to save the instructions.'); b.disabled = false; return; }
+   Object.assign(item, res.data); notify(notes ? 'Special instructions saved for this client.' : 'Special instructions cleared.'); refresh(clientId);
+  });
  }
 
  root.querySelectorAll('[data-checklist-client]').forEach(wirePanel);
