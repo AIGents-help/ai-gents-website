@@ -22,7 +22,7 @@ function eventRow(e,h,compact){
 
 export function eventsOverviewCard({rows,escape}){
  const soon=upcoming(rows).filter(e=>e.status!=='skipped'&&new Date(e.starts_at)<=new Date(Date.now()+21*864e5)).slice(0,4);
- return '<section class="card" style="margin-top:20px"><div class="section-head"><div><h2>Events to work</h2><p>Networking and rapport-building in the next three weeks.</p></div><button class="btn alt small" type="button" data-view="events">All events →</button></div>'+
+ return '<section class="card" style="margin-top:20px"><div class="section-head"><div><h2>Networking Events to Attend</h2><p>Networking and rapport-building in the next three weeks.</p></div><button class="btn alt small" type="button" data-view="events">All events →</button></div>'+
   (soon.length?soon.map(e=>eventRow(e,escape,true)).join(''):'<div class="empty">Nothing in the next three weeks. The scan adds new events on the 1st and 15th of each month.</div>')+'</section>';
 }
 

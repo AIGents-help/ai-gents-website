@@ -2,6 +2,7 @@
 // from records already in The Office; nothing is estimated. Sections with no records say so.
 import { buildProfiles } from '/js/office-crm.js';
 import { billingData } from '/js/office-crm-billing.js';
+import { checklistCount } from '/js/office-client-checklist.js';
 
 const DAY = 86400000;
 const cash = (cents, cur = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'usd', maximumFractionDigits: 0 }).format((Number(cents) || 0) / 100);
@@ -109,6 +110,16 @@ export function metricsPage({ rows, escape, staffEmail }) {
   block('delivery', 'Delivery', openProjects.length + ' open projects', delivery, h) +
   block('marketing', 'Marketing', posts.length + ' posts', marketing, h) +
   block('team', 'Owners & workload', Object.keys(owners).length + ' owners', team, h) + '</div>';
+}
+
+// The two numbers at the top of the Overview. Clients = the CRM's active clients (same figure as the
+// Business metrics card). Open tasks = what is still to do on client profiles, plus open project tasks.
+export function overviewCounts({ rows, staffEmail }) {
+ const profiles = businessMetrics(rows, staffEmail).model.profiles.filter(p => !['internal', 'brand'].includes(p.status));
+ return {
+  clients: profiles.filter(p => p.status === 'active').length,
+  openTasks: checklistCount(rows, profiles.flatMap(p => p.clients.map(c => c.id))).open + profiles.flatMap(p => p.tasks).filter(t => t.status !== 'done').length
+ };
 }
 
 export function metricsOverviewCard({ rows, escape, staffEmail }) {
