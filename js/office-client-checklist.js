@@ -94,7 +94,7 @@ export function checklistPanel({ rows, clientId, escape, me = null }) {
  };
  const doneSorted = done.slice().sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
  return '<div class="office-client-checklist" data-checklist-client="' + h(clientId) + '">' +
-  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? open.length + ' to do · ' + done.length + ' done' : 'No tasks yet. Tick a service under Services & billing, or add your own.') + '</p></div>' +
+  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? open.length + ' to do · ' + done.length + ' done' : 'No tasks yet. Tick a service under Services they want, or add your own.') + '</p></div>' +
   '<div class="action-area"><button type="button" class="btn alt small" data-checklist-add="' + h(clientId) + '">+ Add item</button>' +
   (items.length ? '<button type="button" class="link" data-checklist-openall>Open all</button><button type="button" class="link" data-checklist-closeall>Close all</button>' : '') + '</div></div>' +
   (items.length ? '<div class="progress checklist-progress" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +

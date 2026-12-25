@@ -741,7 +741,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .bill-std{color:var(--muted)}.bill-std small{margin:0}
 .bill-special{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap}.bill-special input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--gold);cursor:pointer}
 .bill-money{white-space:nowrap}
-.bill-svc-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin:20px 0 8px}.bill-svc-head .bill-h{margin:0}
+.bill-svc-head{display:flex;align-items:center;justify-content:flex-end;margin:0 0 8px}
 .bill-head small{text-transform:none;letter-spacing:0;font-size:11px;margin-top:1px}.bill-std .bill-money{color:var(--text)}.bill-std .bill-money+small{margin-top:4px}
 .bill-totals{margin:14px 0 18px;padding:0 13px;display:grid;gap:6px;justify-content:start}.bill-totals>div{display:grid;grid-template-columns:210px auto;gap:14px;align-items:baseline}
 .bill-totals dt{color:var(--muted);font-size:14px}.bill-totals dd{margin:0;font-weight:700;font-size:19px;color:var(--text)}

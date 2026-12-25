@@ -349,7 +349,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // Investigation toolkit: in the main column for prospects, under More for clients so their layout stays as it is.
  if (!p.clients.length) out.push(toolkit);
 
- // The old service menu checklist is now the Services & billing list above.
+ // The old service menu checklist is now the Services they want list above.
  if (p.clients.length) {
   const ids = p.clients.map(c => c.id), by = k => (rows[k] || []).filter(r => ids.includes(r.client_id));
   const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [] };

@@ -38,7 +38,7 @@ function serviceValueBlock(model, rows, h) {
  };
  const per = model.profiles.filter(p => !['internal', 'brand'].includes(p.status))
   .map(p => ({ p, t: totals(p) })).filter(x => x.t).sort((a, b) => b.t.firstYearValue - a.t.firstYearValue);
- if (!per.length) return block('service-value', 'Service value', 'no sheets yet', '<p class="tiny muted">No client has services ticked on their Services & billing sheet yet.</p>', h);
+ if (!per.length) return block('service-value', 'Service value', 'no sheets yet', '<p class="tiny muted">No client has services ticked under Services they want yet.</p>', h);
  const tot = per.reduce((a, { t }) => { for (const k of ['valueOnce', 'valueMonthly', 'chargedOnce', 'chargedMonthly', 'giftOnce', 'giftMonthly', 'firstYearValue', 'firstYearCharged', 'firstYearGift']) a[k] = (a[k] || 0) + t[k]; return a; }, {});
  const both = (o, m) => [o || !m ? cash(o) : '', m ? cash(m) + '/mo' : ''].filter(Boolean).join(' + ');
  const body = tiles([['Full value', both(tot.valueOnce, tot.valueMonthly)], ['Charging', both(tot.chargedOnce, tot.chargedMonthly)], ['Giving away', both(tot.giftOnce, tot.giftMonthly)], ['First-year value', cash(tot.firstYearValue)], ['First-year charged', cash(tot.firstYearCharged)], ['First-year given away', cash(tot.firstYearGift)]], h) +
