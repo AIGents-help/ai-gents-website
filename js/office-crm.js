@@ -685,7 +685,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  statusSelect('data-crm-task-status', 'ag_tasks', 'Could not update the task');
  statusSelect('data-crm-sub-status', 'subscribers', 'Could not update the email list status');
  statusSelect('data-crm-prospect-status', 'ag_prospects', 'Could not update the prospect');
- scanWire({ root, supabase, escape: h });
+ scanWire({ root, supabase, escape: h, notify });
  root.querySelectorAll('[data-crm-aic-copy]').forEach(b => b.onclick = async () => { const url = REPORT + b.dataset.crmAicCopy; try { await navigator.clipboard.writeText(url); notify('Report link copied.'); } catch { window.prompt('Copy this link', url); } });
  root.querySelectorAll('[data-crm-aic-resend]').forEach(b => b.onclick = async () => {
   const email = window.prompt('Email the AI Scan report to:', b.dataset.email || ''); if (email === null) return;

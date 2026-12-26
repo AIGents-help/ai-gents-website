@@ -184,7 +184,7 @@
     // Save and share
     var shareUrl = location.origin + location.pathname + '?r=' + encodeURIComponent(scanId || '');
     html += '<div class="aic-share" role="group" aria-label="Save and share this report">' +
-      '<button type="button" class="aic-share-btn" data-share="pdf">Save as PDF</button>' +
+      '<button type="button" class="aic-share-btn" data-share="pdf">Download PDF</button>' +
       '<button type="button" class="aic-share-btn" data-share="copy">Copy link</button>' +
       '<button type="button" class="aic-share-btn" data-share="share">Share</button>' +
       '<button type="button" class="aic-share-btn" data-share="email">Email</button>' +
@@ -244,14 +244,30 @@
     };
     var uf = document.getElementById('aic-unlock');
     if (uf) uf.addEventListener('submit', unlockSubmit);
-    wireShare(r, shareUrl);
+    wireShare(r, shareUrl, unlocked);
   }
 
-  function wireShare(r, url) {
+  function loadPdf() {
+    if (window.ScanPdf) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = '/js/scan-pdf.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  }
+
+  function wireShare(r, url, unlocked) {
     var note = reportBox.querySelector('.aic-share-note');
     var b = r.business || {};
     var title = 'AI visibility report: ' + (b.name || 'my business') + ' scored ' + r.grade + ' (' + r.score + '/100)';
     var say = function (t) { if (note) { note.textContent = t; setTimeout(function () { note.textContent = ''; }, 4000); } };
+    // A real PDF file. If the PDF tool can't load, the print window still offers Save as PDF.
+    var pdf = function () {
+      say('Making your PDF…');
+      loadPdf().then(function () { return window.ScanPdf.download(r, 'https://aigents.help/ai-check?r=' + encodeURIComponent(scanId || '')); })
+        .then(function () { say('PDF downloaded.'); }, function () { window.print(); });
+    };
+    // The results email links here with &pdf=1.
+    if (unlocked && new URLSearchParams(location.search).get('pdf') === '1') {
+      try { history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(scanId || '')); } catch (e) {}
+      pdf();
+    }
     var copy = function () {
       if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(url).then(function () { say('Link copied.'); }, function () { window.prompt('Copy this link:', url); });
       window.prompt('Copy this link:', url);
@@ -260,7 +276,10 @@
       btn.addEventListener('click', function () {
         var kind = btn.getAttribute('data-share');
         track('ai_check_share', { method: kind, grade: r.grade });
-        if (kind === 'pdf') { window.print(); return; }
+        if (kind === 'pdf') {
+          if (!unlocked) { var gate = document.getElementById('aic-gate'); if (gate) gate.scrollIntoView({ behavior: 'smooth' }); say('Unlock the full report first.'); return; }
+          pdf(); return;
+        }
         if (kind === 'copy') { copy(); return; }
         if (kind === 'email') { location.href = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(title + '\n\nSee the full report: ' + url); return; }
         if (navigator.share) navigator.share({ title: title, text: title, url: url }).catch(function () {});
@@ -319,7 +338,7 @@
       (r.fixes || []).map(function (f) {
         return '<li><div><h4>' + esc(f.title) + '</h4><p>' + esc(f.why) + '</p></div><a class="aic-fix-link" href="' + esc(f.url) + '">' + esc(f.service) + ' &rarr;</a></li>';
       }).join('') + '</ol>' +
-      '<div class="aic-cta"><div><h3>Want us to fix it for you?</h3><p>Tell us what you saw and we will walk through your report with you. No obligation.</p></div><div class="aic-cta-actions"><a class="button" href="/contact?service=reviews">Talk to an AI Gent <span aria-hidden="true">&#8599;</span></a><a class="text-link" href="tel:+14848365191">Or call (484) 836-5191</a></div></div></section>';
+      '<div class="aic-cta"><div><h3>Want us to fix it for you?</h3><p>Tell us what you saw and we will walk through your report with you. No obligation.</p></div><div class="aic-cta-actions"><a class="button" href="/contact?service=scan&amp;business=' + encodeURIComponent((r.business || {}).name || '') + '&amp;scan=' + encodeURIComponent(scanId || '') + '">Set up a time to go over it <span aria-hidden="true">&#8599;</span></a><a class="text-link" href="tel:+14848365191">Or call (484) 836-5191</a></div></div></section>';
     return html;
   }
 
