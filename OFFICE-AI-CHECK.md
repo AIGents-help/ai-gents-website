@@ -13,7 +13,7 @@ Grade: A 85+, B 70+, C 55+, D 40+, F below 40. Fixes are rule-based and each lin
 
 The grade, headline, section scores, the first question and three competitor names show without an email. Everything else unlocks with an email (`action: unlock`), which also:
 - adds or tags the contact in `public.subscribers` (source `AI Check`, tag `ai-check`, consent stored),
-- emails the visitor a link to the report (`/ai-check?r=<scan id>`),
+- emails the visitor their results, a link to the report (`/ai-check?r=<scan id>`), a PDF link (`&pdf=1` downloads it on open) and a letter from Tony inviting them to set up a time to go over it (`letter()` in both `ai-check` and `ai-check-resend`; it never promises a score). The button opens `/contact?service=scan`, which prefills the contact form,
 - emails contact@aigents.help a lead brief,
 - posts an Office notification (category `scan`) through the `ai_scans_notify` trigger.
 
@@ -78,7 +78,7 @@ alter table public.ai_visibility_scans enable row level security; -- staff read/
 There is no separate scans page (Tony, Dec 25 2026). Code: `js/office-ai-scan.js`.
 
 - **CRM pill**: "AI Scan" with the latest grade, beside Status and Course.
-- **Profile, AI Scan report**: scores, who AI picked instead, top fixes, first scan against latest. **Copy link** and **Email report** are here.
+- **Profile, AI Scan report**: scores, who AI picked instead, top fixes, first scan against latest. **Download PDF**, **Share**, **Copy link** and **Email report** are here. The PDF is built in the browser by `js/scan-pdf.js` (jsPDF 4.2.1 in `js/vendor/`), the same file the public report uses.
 - **Profile, Documents**: a link to each finished report.
 - **Profile, Tasks**: every active client has two required tasks, a scan before the work and one after. They are worked out from the scans (no rows in `ag_client_checklist_items`), so nobody can tick or remove them. The first scan on file completes "before", with a note if work had already started. A later scan, taken after every other one-off task is done, completes "after". They print on the sign-off sheet.
 - **Run the AI Scan** opens `/ai-check?office=1&...` filled in for the client, with the report going to contact@aigents.help. Keep the business name as it is so the scan joins the right profile. It counts toward the normal limits (3 a day per connection).

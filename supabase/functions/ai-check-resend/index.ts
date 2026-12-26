@@ -1,4 +1,4 @@
-// Staff only (The Office → AI Checks): email an AI Check report link again.
+// Staff only (The Office → CRM profile → AI Scan report): email a report link again.
 // Prospects cannot resend their own report. Tony wants them to contact him, as a chance to resell,
 // so this is reachable only by signed-in ag_staff. It also unlocks the report if it was still gated.
 import { createClient } from 'npm:@supabase/supabase-js@2.80.0'
@@ -10,6 +10,24 @@ const origins = new Set(['https://aigents.help', 'https://www.aigents.help'])
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+// The note from Tony that closes the results email: encourage, then set up a time to go over it. Never promises a score.
+function letter(o: { first_name: string; business: string; grade: string; id: string }) {
+  const book = `https://aigents.help/contact?service=scan&business=${encodeURIComponent(o.business)}&scan=${o.id}`
+  const open = 'AB'.includes(o.grade)
+    ? 'That is a strong result, and you should be proud of it. AI answers change often, so the goal now is to stay the business it picks.'
+    : o.grade === 'C'
+    ? 'You have a real start here. AI knows you exist. The work now is giving it more reasons to pick you.'
+    : 'Please don\'t let the grade discourage you. It is not a judgment of your work. It shows what AI can find about you today, and the fixes in your report are a clear place to start.'
+  return `<div style="margin:28px 0 0;padding:20px 22px;background:#f7f4ed;border-left:3px solid #C8A96E;">
+          <p style="margin:0 0 12px;">Hi ${esc(o.first_name || 'there')},</p>
+          <p style="margin:0 0 12px;">Thank you for running the scan for ${esc(o.business)}. ${open}</p>
+          <p style="margin:0 0 12px;">I would like to go over it with you. In one short talk we can look at what the results mean for your business, which fixes to do first, and a plan that fits your budget. There is no cost for that talk and no obligation.</p>
+          <p style="margin:18px 0;"><a href="${esc(book)}" style="background:#0c0c0c;color:#f1cf8c;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block;">Set up a time to talk</a></p>
+          <p style="margin:0 0 12px;">You can also reply to this email with a day and time that suits you, or call (484) 836-5191.</p>
+          <p style="margin:0;">Tony Kates<br><span style="color:#777;font-size:13px;">AI Gents &middot; <a href="https://aigents.help" style="color:#9a7b3f;">aigents.help</a></span></p>
+        </div>`
+}
 
 function result(code: number, value: object, origin: string) {
   return new Response(JSON.stringify(value), { status: code, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'authorization,apikey,content-type,x-client-info', 'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Vary': 'Origin' } })
@@ -55,9 +73,8 @@ Deno.serve(async (req) => {
         </div>
         <div style="padding:22px 26px;border:1px solid #e5e5e5;border-top:0;">
           <p style="margin:0 0 16px;">${hello} is the link to your AI visibility report again.${scan.report?.headline ? ' ' + esc(scan.report.headline) : ''}</p>
-          <p style="margin:24px 0;"><a href="${link}" style="background:#C8A96E;color:#0c0c0c;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block;">Open your full report</a></p>
-          <p style="margin:0 0 6px;">Want us to fix it for you? Reply to this email or call (484) 836-5191.</p>
-          <p style="margin:24px 0 0;">&mdash; Tony Kates<br><span style="color:#888;font-size:13px;">AI Gents &middot; <a href="https://aigents.help" style="color:#9a7b3f;">aigents.help</a></span></p>
+          <p style="margin:24px 0;"><a href="${link}" style="background:#C8A96E;color:#0c0c0c;padding:12px 20px;text-decoration:none;font-weight:bold;display:inline-block;">Open your full report</a> &nbsp; <a href="${link}&pdf=1" style="color:#7a5f2a;font-weight:bold;">Download the PDF</a></p>
+          ${letter({ first_name: scan.first_name || '', business: scan.business_name, grade: scan.grade, id: scan.id })}
         </div></div>`,
     }),
   })

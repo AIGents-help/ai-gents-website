@@ -44,8 +44,14 @@ document.head.append(Object.assign(document.createElement('script'), { src: '/js
   const form = document.querySelector('#inquiry-form');
   if (!form) return;
   const choice = new URLSearchParams(location.search).get('service');
-  const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
+  const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', scan:'Go over my AI Scan results', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
   if (choices[choice]) form.elements.service.value = choices[choice];
+  // From an AI Scan report or its email: start the note so the visitor only adds times that suit them.
+  if (choice === 'scan') {
+    const from = new URLSearchParams(location.search), business = (from.get('business') || '').slice(0, 120), scan = from.get('scan') || '';
+    if (business) form.elements.company.value = business;
+    form.elements.message.value = 'I ran the free AI Scan' + (business ? ' for ' + business : '') + ' and would like to go over the results and a plan.' + (/^[0-9a-f-]{36}$/i.test(scan) ? '\nReport: https://aigents.help/ai-check?r=' + scan : '') + '\n\nDays and times that work for me: ';
+  }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;

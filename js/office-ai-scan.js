@@ -65,7 +65,7 @@ export function scanSection(p, section, h, canRun) {
   '<p class="tiny muted">' + h(day(s.created_at)) + ': ' + (s.status === 'running' ? 'scan still running' : 'the scan did not finish, so there is no report') + '</p>' :
   '<details class="scan-report" data-scan-report="' + h(s.id) + '"' + (s === last ? ' open' : '') + '><summary><strong>' + h(gradeText(s)) + '</strong> <span class="muted">' + h([day(s.created_at), s.business_name, s.resend_count ? 'emailed again ' + s.resend_count + '×' : ''].filter(Boolean).join(' · ')) + '</span></summary>' +
   '<div data-scan-body><p class="tiny muted">Loading the report…</p></div>' +
-  '<div class="crm-actions"><a class="btn small" href="' + h(reportUrl(s)) + '" target="_blank" rel="noopener">Open full report ↗</a><button type="button" class="btn alt small" data-crm-aic-copy="' + h(s.id) + '">Copy link</button><button type="button" class="btn alt small" data-crm-aic-resend="' + h(s.id) + '" data-email="' + h(s.email || '') + '">Email report</button></div></details>').join('') :
+  '<div class="crm-actions"><a class="btn small" href="' + h(reportUrl(s)) + '" target="_blank" rel="noopener">Open full report ↗</a><button type="button" class="btn alt small" data-scan-pdf="' + h(s.id) + '">Download PDF</button><button type="button" class="btn alt small" data-scan-share="' + h(s.id) + '">Share</button><button type="button" class="btn alt small" data-crm-aic-copy="' + h(s.id) + '">Copy link</button><button type="button" class="btn alt small" data-crm-aic-resend="' + h(s.id) + '" data-email="' + h(s.email || '') + '">Email report</button></div></details>').join('') :
   '<p class="tiny muted">No AI Scan yet. Run the first one from Tasks, before any work starts.</p>';
  return section('aiscan', 'AI Scan report', last ? gradeText(last) : 'not done yet', body, { open: !!last }, h);
 }
@@ -79,17 +79,36 @@ export function reportSummary(r, h) {
   (qs.length ? '<p>Named in <strong>' + h(named) + ' of ' + h(qs.length) + '</strong> customer searches.' + (rivals.length ? ' AI picked instead: ' + h(rivals.join(', ')) + '.' : '') + '</p>' : '') +
   (fixes.length ? '<p class="eyebrow">Top fixes</p><ol class="scan-fixes">' + fixes.map(f => '<li><strong>' + h(f.title) + '</strong><small>' + h(f.why) + '</small></li>').join('') + '</ol>' : '');
 }
-export function scanWire({ root, supabase, escape }) {
+const loadPdf = () => window.ScanPdf ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/js/scan-pdf.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+export function scanWire({ root, supabase, escape, notify = () => {} }) {
+ const report = async id => {
+  if (!cache.has(id)) {
+   const { data, error } = await supabase.from(TABLE).select('report').eq('id', id).maybeSingle();
+   if (!error && data?.report) cache.set(id, data.report);
+  }
+  return cache.get(id);
+ };
  const load = async d => {
   const id = d.dataset.scanReport, body = d.querySelector('[data-scan-body]');
   if (!d.open || !body || d.dataset.loaded) return;
   d.dataset.loaded = '1';
-  if (!cache.has(id)) {
-   const { data, error } = await supabase.from(TABLE).select('report').eq('id', id).maybeSingle();
-   if (!error && data?.report) cache.set(id, data.report); else delete d.dataset.loaded;
-  }
-  body.innerHTML = reportSummary(cache.get(id), escape);
+  const r = await report(id);
+  if (!r) delete d.dataset.loaded;
+  body.innerHTML = reportSummary(r, escape);
  };
+ root.querySelectorAll('[data-scan-pdf]').forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  try {
+   const r = await report(b.dataset.scanPdf); if (!r) throw new Error('no report');
+   await loadPdf(); await window.ScanPdf.download(r, REPORT + b.dataset.scanPdf); notify('PDF downloaded.');
+  } catch { notify('Could not make the PDF. Use Open full report and try there.'); }
+  b.disabled = false;
+ });
+ root.querySelectorAll('[data-scan-share]').forEach(b => b.onclick = async () => {
+  const url = REPORT + b.dataset.scanShare;
+  if (navigator.share) { try { await navigator.share({ title: 'AI visibility report', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); notify('Report link copied. Paste it anywhere to share it.'); } catch { window.prompt('Copy this link', url); }
+ });
  root.querySelectorAll('[data-scan-report]').forEach(d => { d.addEventListener('toggle', () => load(d)); load(d); });
 }
 
