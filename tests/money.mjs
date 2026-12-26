@@ -58,6 +58,7 @@ await ok(`insert into ag_merch_moves(item_id, kind, quantity, total_cents) value
 await ok(`insert into ag_merch_moves(item_id, kind, quantity) values (${item}, 'used', -1)`); await ok(`insert into ag_merch_moves(item_id, kind, quantity) values (${item}, 'count', 3)`);
 await no(`insert into ag_merch_moves(item_id, kind, quantity, total_cents) values (${item}, 'sold', 2, 600)`, 'a sale takes stock out'); await no(`insert into ag_merch_moves(item_id, kind, quantity) values (${item}, 'bought', 2)`, 'bought needs a cost');
 const order = "'0ff7e4ac-0000-4000-8000-0000000000aa'"; await ok(`insert into ag_merch_moves(item_id, kind, quantity, total_cents, order_id) values (${item}, 'bought', 3, 100, ${order}), (${item}, 'sold', -3, 300, ${order})`); await no(`insert into ag_merch_moves(item_id, kind, quantity, order_id) values (${item}, 'count', 3, ${order})`, 'only an order has an order id');
+await db.exec(read('supabase/migrations/20261226090000_ag_merch_variants.sql')); await ok(`insert into ag_merch_moves(item_id, kind, quantity, variant) values (${item}, 'count', 3, 'White')`); await no(`insert into ag_merch_moves(item_id, kind, quantity, variant) values (${item}, 'count', 3, '')`, 'a color has a name');
 await no(`delete from ag_billable_items`, 'an item with history stays');
 for (const t of ['ag_payments', 'ag_expenses', 'ag_merch_moves']) {
  await db.exec("set role authenticated; set app.staff = 'no'"); assert.equal((await ok('select * from ' + t)).rows.length, 0, t + ' is hidden from non-staff');

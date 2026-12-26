@@ -46,6 +46,7 @@ document.head.append(Object.assign(document.createElement('script'), { src: '/js
   const choice = new URLSearchParams(location.search).get('service');
   const choices = {platform:'Proprietary business platform', workflow:'Workflow and documents', documents:'Workflow and documents', advisory:'Workflow and documents', language:'Corporate language development', website:'Website or portal', template:'Off the Rack website and Command Center', reviews:'Google Review Kick-Start', 'review-cards':'Google review cards', 'review-management':'Monthly review management', assistant:'Custom AI assistant', 'front-desk':'AI Front Desk', quote:'Quote & Follow-up Assistant', scan:'Go over my AI Scan results', marketing:'Marketing funnels and customer flows', data:'Data and decision dashboard'};
   if (choices[choice]) form.elements.service.value = choices[choice];
+  if (choice === 'review-cards') form.elements.message.value = 'I would like tap-to-review cards.\n\nHow many: \nWhite, black or some of each: ';
   // From an AI Scan report or its email: start the note so the visitor only adds times that suit them.
   if (choice === 'scan') {
     const from = new URLSearchParams(location.search), business = (from.get('business') || '').slice(0, 120), scan = from.get('scan') || '';
