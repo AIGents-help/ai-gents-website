@@ -94,7 +94,7 @@ def form(selected="", heading="Ask about a site"):
 def catalog():
     c = CONCRETE
     cards = "".join(
-        f"""<article class="dp-open"><img src="{src}" alt="{e(alt)}" loading="lazy"><div class="dp-open-body"><h3>{e(name)}</h3><p>{e(trade)}<br>Delaware County, PA</p><p class="dp-open-links"><a class="project-link" href="https://{domain}">Visit the site<span class="sr">: {e(name)}</span></a><a class="project-link" href="#request" data-pick="{e(name)}">Ask about it<span class="sr">: {e(name)}</span></a></p></div></article>"""
+        f"""<article class="dp-open"><img src="{src}" alt="{e(alt)}" loading="lazy"><div class="dp-open-body"><h3>{e(name)}</h3><p>{e(trade)}<br>Delaware County and Philadelphia</p><p class="dp-open-links"><a class="project-link" href="https://{domain}">Visit the site<span class="sr">: {e(name)}</span></a><a class="project-link" href="#request" data-pick="{e(name)}">Ask about it<span class="sr">: {e(name)}</span></a></p></div></article>"""
         for name, domain, trade, src, alt in OTHER_SITES
     )
     body = f"""
