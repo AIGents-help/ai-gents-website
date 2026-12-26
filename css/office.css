@@ -511,6 +511,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-status-internal{background:#2b2222;border-color:#4d3636;color:#d9a9a9}
 .crm-pill-course{background:#2c2236;border-color:#4b3a5e;color:#d3b9ef}
 .crm-pill-aicheck{background:#1f2e33;border-color:#335057;color:#9fd5e0}
+.scan-report{border-top:1px solid var(--line);padding:12px 0}.scan-report:first-child{border-top:0}.scan-report>summary{cursor:pointer;margin-bottom:10px}.scan-fixes{margin:6px 0 14px;padding-left:20px}.scan-fixes li{margin-bottom:8px}.scan-fixes small{display:block;color:var(--muted)}.task-tick:disabled{cursor:default}
 .crm-match-card{margin-bottom:16px}
 .crm-matches li,.crm-lines li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);padding:11px 0;flex-wrap:wrap}
 .crm-matches li:first-child,.crm-lines li:first-child{border-top:0}

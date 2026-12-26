@@ -15,11 +15,11 @@ export function siteStatsSection(p, rows, h, section) {
  const live = METRICS.map(([k, name]) => ({ name, s: byMetric.get(k) })).filter(x => x.s && x.s.last_30 !== null && x.s.last_30 !== undefined);
  const gaps = METRICS.map(([k, name]) => ({ name, s: byMetric.get(k) })).filter(x => !live.some(l => l.name === x.name));
  const tile = ({ name, s }) => '<div><span>' + h(name) + '</span><strong>' + h(num(s.last_30)) + '</strong><small>last 30 days' + (s.all_time !== null && s.all_time !== undefined ? ' · ' + h(num(s.all_time)) + ' in all' : '') + '</small>' + (s.note ? '<small>' + h(s.note) + '</small>' : '') + '<small>' + h(s.source) + ', ' + h(day(s.as_of)) + '</small></div>';
- // The website check and the AI Check already in The Office.
+ // The website check and the AI Scan already in The Office.
  const check = (p.runs || [])[0], scan = [...(p.scans || [])].filter(x => x.grade).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
  const checks = '<ul class="crm-lines">' +
   '<li><span><strong>Website check</strong><small>' + (check ? 'Last run ' + h(day(check.created_at)) : 'Not run yet') + '</small></span><span class="crm-line-side"><button type="button" class="link" data-stats-check>' + (check ? 'Open it' : 'Run it') + ' →</button></span></li>' +
-  (scan ? '<li><span><strong>AI Check</strong><small>Grade ' + h(scan.grade) + (scan.score != null ? ', score ' + h(scan.score) : '') + ' · ' + h(day(scan.created_at)) + '</small></span></li>' : '') + '</ul>';
+  (scan ? '<li><span><strong>AI Scan</strong><small>Grade ' + h(scan.grade) + (scan.score != null ? ', score ' + h(scan.score) : '') + ' · ' + h(day(scan.created_at)) + '</small></span></li>' : '') + '</ul>';
  return section('stats', 'Website numbers', live.length ? live.length + ' of ' + METRICS.length + ' connected' : 'nothing connected yet',
   (live.length ? '<div class="crm-figures stats-figures">' + live.map(tile).join('') + '</div>' : '') +
   (gaps.length ? '<h4 class="bill-h">Not connected yet</h4><ul class="stats-gaps">' + gaps.map(({ name, s }) => '<li><strong>' + h(name) + ':</strong> ' + h(s?.missing || 'no source connected yet') + '</li>').join('') + '</ul>' : '') + checks, { open: true }, h);

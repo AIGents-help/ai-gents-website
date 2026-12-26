@@ -1,5 +1,5 @@
 // The Office CRM: one profile per person or business, built from the existing tables
-// (clients, prospects, inquiries, AI Checks, subscribers) plus everything linked to them
+// (clients, prospects, inquiries, AI Scans, subscribers) plus everything linked to them
 // (projects, proposals, tasks, invoices, checklist). Nothing here changes or deletes those
 // records. People's decisions live in ag_crm_profile_settings and ag_crm_links. Staff only.
 import { checklistPanel, checklistWire, checklistCount } from '/js/office-client-checklist.js';
@@ -9,6 +9,7 @@ import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-
 import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
 import { investigatePanel, investigateWire } from '/js/office-investigate.js';
 import { accountsSection, accountsWire } from '/js/office-crm-accounts.js';
+import { finishedScans, gradeText, reportUrl, scanSection, scanWire } from '/js/office-ai-scan.js';
 import { siteStatsSection, siteStatsWire } from '/js/office-site-stats.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links', INV = 'ag_crm_investigations';
@@ -18,7 +19,7 @@ const SOURCES = [
  { table: 'ag_clients', label: 'Client account', tab: 'clients', fields: r => ({ name: r.company, email: r.contact_email, person: r.contact_name, phone: r.phone }) },
  { table: 'ag_prospects', label: 'Prospect list', tab: 'prospects', fields: r => ({ name: r.business_name, person: r.contact_name, phone: r.phone, website: r.website, city: r.city }) },
  { table: 'inquiries', label: 'Website inquiry', tab: null, fields: r => ({ name: r.company, email: r.email, person: [r.first_name, r.last_name].filter(Boolean).join(' ') }) },
- { table: 'ai_visibility_scans', label: 'AI Check', tab: 'aichecks', fields: r => ({ name: r.business_name, email: r.email, person: r.first_name, phone: r.phone, website: r.website, city: [r.city, r.state].filter(Boolean).join(', ') }) },
+ { table: 'ai_visibility_scans', label: 'AI Scan', tab: null, fields: r => ({ name: r.business_name, email: r.email, person: r.first_name, phone: r.phone, website: r.website, city: [r.city, r.state].filter(Boolean).join(', ') }) },
  { table: 'subscribers', label: 'Subscriber', tab: 'subscribers', fields: r => ({ name: r.company, email: r.email, person: [r.first_name, r.last_name].filter(Boolean).join(' '), city: r.town }) }
 ];
 const SOURCE = Object.fromEntries(SOURCES.map((s, i) => [s.table, { ...s, rank: i }]));
@@ -123,6 +124,7 @@ export function buildProfiles(rows, { staffEmail = '' } = {}) {
  const clusters = new Map();
  for (const r of records) { const root = find(r.key); (clusters.get(root) || clusters.set(root, []).get(root)).push(r); }
  const settingsRows = rows[SETTINGS] || [];
+ rows.__aiScans = {};
  const profiles = [...clusters.values()].map(members => profileFrom(members, rows, settingsRows));
  const profileOf = new Map(); profiles.forEach(p => p.records.forEach(r => profileOf.set(r.key, p)));
 
@@ -185,16 +187,20 @@ function profileFrom(members, rows, settingsRows) {
  if (openTasks.length) pills.push([openTasks.length + ' open task' + (openTasks.length > 1 ? 's' : ''), 'task']);
  if (checklist.length) pills.push(['Checklist ' + doneItems + '/' + checklist.length, 'checklist']);
  if (invoices.length) pills.push([invoices.length > 1 ? invoices.length + ' invoices' : 'Invoice', 'invoice']);
- if (scans.length) pills.push([paidScan ? 'AI Check · paid' : scans.length > 1 ? scans.length + ' AI Checks' : 'AI Check', 'aicheck']);
+ if (scans.length) pills.push([scanLabel(scans), 'aicheck']);
  if (course.length) pills.push(['Course', 'course']);
  if (listSubs.length) pills.push(['Email list', 'subscriber']);
  if (inquiries.length) pills.push(['Inquiry', 'inquiry']);
  if (prospects.length) pills.push(['Prospect list', 'prospect']);
+ // Active clients owe an AI Scan before and after the work. It goes on the one list their tasks are on.
+ const websites = uniq([...members.map(m => m.website), settings?.website]), cities = uniq(members.map(m => m.city));
+ const taskClient = status !== 'active' ? null : clients.find(c => checklist.some(i => i.client_id === c.id && !i.hidden_at)) || clients.find(c => c.status === 'active') || clients[0];
+ if (taskClient) rows.__aiScans[taskClient.id] = { scans, name: taskClient.company, category, city: cities[0] || '', website: websites[0] || '' };
  const last = latest([...members.map(m => m.row), ...projects, ...proposals, ...tasks, ...invoices, ...checklist, ...docs, settings].filter(Boolean));
  return {
   key: lead.key, records: members, lead, name, names, status, autoStatus: auto, settings, pills, last, category, brand, brandLib, docs, valueItems, runs,
   people: uniq(members.map(m => m.person)), emails: uniq(members.map(m => m.email)), phones: uniq(members.map(m => m.phone)),
-  websites: uniq([...members.map(m => m.website), settings?.website]), cities: uniq(members.map(m => m.city)),
+  websites, cities,
   clients, projects, openProjects, proposals, tasks, invoices, checklist, scans, subs, course, inquiries, prospects
  };
 }
@@ -233,20 +239,25 @@ const SORTS = {
 };
 const SORT_LABELS = [['recent', 'Last activity'], ['name', 'Name A–Z'], ['owner', 'Owner'], ['category', 'Category'], ['brand', 'Our brand'], ['status', 'Status'], ['due', 'Next step due']];
 
-// The list shows only status, plus the course when they signed up for it. Everything else
+// The list shows only status, the course and the AI Scan (Tony's three pills). Everything else
 // (documents, brand library, projects, checks...) stays inside the profile and in the Any activity filter.
+function scanLabel(scans) {
+ const last = finishedScans(scans).pop();
+ return last ? 'AI Scan · ' + (last.grade || '?') + ' ' + (last.score ?? '') : 'AI Scan · not finished';
+}
 function courseLabel(course) {
  if (course.some(c => c.completed_at)) return 'Course · finished';
  const pct = Math.max(0, ...course.map(c => Number(c.progress_pct) || 0));
  return pct > 0 ? 'Course · ' + pct + '% done' : 'Course · signed up';
 }
 
+const extraPills = (p, h) => (p.course.length ? pillHtml([courseLabel(p.course), 'course'], h) : '') + (p.scans.length ? pillHtml([scanLabel(p.scans), 'aicheck'], h) : '');
 function rowHtml(p, h) {
  const sub = uniq([p.status === 'brand' ? String(p.websites[0] || '').replace(/^https?:\/\//i, '').replace(/\/$/, '') : '', p.category, p.brand && p.brand !== p.name ? 'for ' + p.brand : '', p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
  const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
  return '<li><button type="button" class="crm-row' + (p.status === 'active' ? ' is-active' : '') + '" data-crm-open="' + h(p.key) + '">' +
   '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
-  '<span class="crm-row-side"><span class="crm-pills">' + statusBadge(p.status, h) + (p.course.length ? pillHtml([courseLabel(p.course), 'course'], h) : '') + '</span>' +
+  '<span class="crm-row-side"><span class="crm-pills">' + statusBadge(p.status, h) + extraPills(p, h) + '</span>' +
   '<small class="muted">' + (p.settings?.owner ? 'Owner: ' + h(p.settings.owner) + ' · ' : '') + (p.last ? 'Last activity ' + h(day(p.last)) : '') + '</small></span></button></li>';
 }
 
@@ -271,7 +282,7 @@ export function crmPage({ rows, escape, staffEmail, pretty = s => String(s || ''
  }
  const count = s => model.profiles.filter(p => s === 'everyone' ? !['internal', 'brand'].includes(p.status) : s === 'all' || p.status === s).length;
  const tabs = [['everyone', 'Clients & prospects'], ['active', 'Active'], ['prospect', 'Prospects'], ['past', 'Past clients'], ['brand', 'Our brands'], ['internal', 'Team & internal'], ['all', 'All']];
- const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['brandlib', 'Brand library'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Check'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
+ const pillKinds = [['', 'Any activity'], ['client', 'Client account'], ['brandlib', 'Brand library'], ['project', 'Project'], ['proposal', 'Proposal'], ['task', 'Open tasks'], ['checklist', 'Checklist'], ['invoice', 'Invoice'], ['aicheck', 'AI Scan'], ['course', 'Course'], ['subscriber', 'Email list'], ['inquiry', 'Inquiry'], ['prospect', 'Prospect list']];
  const owners = uniq(model.profiles.map(p => p.settings?.owner)), cats = uniq(model.profiles.map(p => p.category)).sort(), brands = uniq(model.profiles.map(p => p.brand)).sort();
  const pick = (attr, label, any, list, cur) => '<select ' + attr + ' aria-label="' + label + '"><option value="">' + any + '</option>' + list.map(o => '<option' + (cur === o ? ' selected' : '') + '>' + h(o) + '</option>').join('') + '</select>';
  return '<div class="crm">' +
@@ -332,12 +343,10 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const out = [];
  const edits = [...p.clients.map(c => '<button type="button" class="btn alt small" data-crm-edit-client="' + h(c.id) + '">Edit client details' + (p.clients.length > 1 ? ' (' + h(c.company) + ')' : '') + '</button>'),
   ...p.prospects.map(x => '<button type="button" class="btn alt small" data-crm-edit-prospect="' + h(x.id) + '">Edit prospect details' + (p.prospects.length > 1 ? ' (' + h(x.business_name) + ')' : '') + '</button>')].join('');
- // Finished AI Check reports show here by themselves, read live from the scan (no second copy to keep in step).
- const reports = p.scans.filter(x => x.status === 'done').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
- const docCount = p.docs.length + reports.length;
- const reportLines = reports.map(x => line('AI visibility report' + (x.grade ? ' · grade ' + h(x.grade) + ' (' + h(x.score) + '/100)' : ''),
-   'doesaipromoteme.com scan · ' + h(day(x.created_at)) + (x.unlocked_at ? '' : ' · no email given, so the link opens the short version'),
-   '<a class="link" href="' + REPORT + h(x.id) + '" target="_blank" rel="noopener">Open</a>')).join('');
+ // Finished AI Scan reports show here by themselves, read live from the scan (no second copy to keep in step).
+ const reports = finishedScans(p.scans).reverse(), docCount = p.docs.length + reports.length;
+ const reportLines = reports.map(x => line('AI Scan report · ' + h(gradeText(x)), 'doesaipromoteme.com · ' + h(day(x.created_at)) + (x.unlocked_at ? '' : ' · no email given, so the link opens the short version'),
+   '<a class="link" href="' + h(reportUrl(x)) + '" target="_blank" rel="noopener">Open</a>')).join('');
  const docsHtml = (docCount ? '<ul class="crm-lines">' + reportLines + p.docs.map(d => line(h(d.file_name), h(kb(d.size_bytes)) + ' · added ' + h(day(d.created_at)) + (d.notes ? ' · ' + h(d.notes) : ''),
    '<button type="button" class="link" data-crm-doc-open="' + h(d.id) + '">Open</button><button type="button" class="link danger" data-crm-doc-remove="' + h(d.id) + '">Remove</button>')).join('') + '</ul>' : '<p class="tiny muted">No documents yet.</p>') +
   '<form class="crm-doc-upload" data-crm-doc-upload><label class="form-field">Add a document (up to 10 MB)<input type="file" name="file" required></label><label class="form-field">Note (optional)<input name="notes" maxlength="1000" placeholder="e.g. Signed scope, Dec 19"></label><button type="submit" class="btn small">Upload</button></form>' +
@@ -358,6 +367,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  } else {
   out.push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
  }
+ out.push(scanSection(p, section, h, p.clients.length > 0 && p.status === 'active'));
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
  // The website's numbers and the accounts we work in: the same two panels for clients and our own sites.
  out.push(siteStatsSection(p, rows, h, section), accountsSection(p, rows, h, section));
@@ -369,7 +379,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  // The old service menu checklist is now the Services they want list above.
  if (p.clients.length) {
   const ids = p.clients.map(c => c.id), by = k => (rows[k] || []).filter(r => ids.includes(r.client_id));
-  const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [] };
+  const scoped = { ...rows, ag_clients: p.clients, ag_projects: p.projects, ag_client_invitations: by('ag_client_invitations'), ag_client_member_access: by('ag_client_member_access'), ag_client_users: by('ag_client_users'), ag_client_approvers: by('ag_client_approvers'), ag_team_client_assignments: by('ag_team_client_assignments'), ag_client_checklist_items: [], __aiScans: {} };
   const people = scoped.ag_client_users.length;
   more.push(section('access', 'Client portal login', people ? people + ' client login' + (people > 1 ? 's' : '') : 'no logins yet', '<div class="crm-access">' + clientAccessPage({ rows: scoped, escape: h, pretty: ctx.pretty || (x => x), owner: !!ctx.owner, userId: ctx.userId }) + '</div>', {}, h));
   more.push(section('projects', 'Projects', p.projects.length, (p.projects.length ? '<ul class="crm-lines">' + p.projects.map(x =>
@@ -392,8 +402,6 @@ function profilePage(p, model, rows, h, ctx = {}) {
    line(h(i.invoice_number || i.description || 'Invoice') + (i.project_id ? ' · ' + h(p.projects.find(x => x.id === i.project_id)?.title || '') : ''), h(i.status || 'draft') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : '') + ' · created ' + h(day(i.created_at)) + (i.stripe_livemode === false ? ' · test mode' : ''),
     h(cash(i.amount_cents, i.currency)) + (/^https:\/\//.test(i.hosted_invoice_url || '') ? ' <a class="link" href="' + h(i.hosted_invoice_url) + '" target="_blank" rel="noopener">View</a>' : ''))).join('') + '</ul>', { open: overdue.length > 0, tab: 'invoices', tabLabel: 'Billing' }, h));
  }
- if (p.scans.length) more.push(section('aichecks', 'AI Checks', p.scans.length, '<ul class="crm-lines">' + p.scans.map(x =>
-  line(h(x.business_name || 'AI Check') + (x.grade ? ' · grade ' + h(x.grade) : ''), h(day(x.created_at)) + (x.score != null ? ' · score ' + h(x.score) : '') + ' · ' + h(x.status || '') + (x.unlocked_at ? ' · report unlocked' : '') + (x.contacted_at ? ' · contacted ' + h(day(x.contacted_at)) : ''), (x.paid_at ? 'Paid ' + h(cash(x.paid_amount_cents)) + ' ' : '') + (x.status === 'done' ? '<button type="button" class="link" data-crm-aic-copy="' + h(x.id) + '">Copy link</button><button type="button" class="link" data-crm-aic-resend="' + h(x.id) + '" data-email="' + h(x.email || '') + '">Email report</button>' : ''))).join('') + '</ul>', {}, h));
  if (p.course.length) more.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
   line(h([c.first_name, c.last_name].filter(Boolean).join(' ') || c.email), h(c.lead_magnet || 'Course') + ' · ' + h(c.progress_pct || 0) + '% done' + ((c.modules_completed || []).length ? ' · ' + h(c.modules_completed.length) + ' modules' : '') + (c.completed_at ? ' · finished ' + h(day(c.completed_at)) : '') + (c.last_active_at ? ' · last active ' + h(day(c.last_active_at)) : '') + ' · ' + h(c.email || ''), (c.certificate_id ? 'Certificate ' : '') + select('data-crm-sub-status', c.id, SUB_STATUSES, c.status, 'Email list status', h))).join('') + '</ul>', {}, h));
  const listSubs = p.subs.filter(x => !p.course.includes(x));
@@ -415,7 +423,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
   '<div class="crm-contact card"><div class="crm-profile-head"><div><h2>' + h(p.name) + '</h2>' +
-  '<div class="crm-pills">' + statusBadge(p.status, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
+  '<div class="crm-pills">' + statusBadge(p.status, h) + extraPills(p, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
   contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') +
@@ -533,7 +541,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  root.querySelectorAll('.crm-access').forEach(box => { box.querySelector(':scope > .section-head')?.remove(); box.querySelectorAll('.office-client-checklist').forEach(x => x.remove()); });
  if (prof.clients.length) clientAccessWire({ root, supabase, rows, userId, escape, reload, notify, owner, focusClientId: null });
  // Checklist panels inside the profile use the checklist module's own wiring.
- checklistWire({ root, supabase, rows, escape, notify, userId });
+ checklistWire({ root, supabase, rows, escape, notify, userId, reload });
 
  brandWire({ root, supabase, prof, h, notify, userId });
  billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run });
@@ -677,9 +685,10 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  statusSelect('data-crm-task-status', 'ag_tasks', 'Could not update the task');
  statusSelect('data-crm-sub-status', 'subscribers', 'Could not update the email list status');
  statusSelect('data-crm-prospect-status', 'ag_prospects', 'Could not update the prospect');
+ scanWire({ root, supabase, escape: h });
  root.querySelectorAll('[data-crm-aic-copy]').forEach(b => b.onclick = async () => { const url = REPORT + b.dataset.crmAicCopy; try { await navigator.clipboard.writeText(url); notify('Report link copied.'); } catch { window.prompt('Copy this link', url); } });
  root.querySelectorAll('[data-crm-aic-resend]').forEach(b => b.onclick = async () => {
-  const email = window.prompt('Email the AI Check report to:', b.dataset.email || ''); if (email === null) return;
+  const email = window.prompt('Email the AI Scan report to:', b.dataset.email || ''); if (email === null) return;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) { notify('Please enter a valid email address.'); return; }
   b.disabled = true;
   const { data: out, error } = await supabase.functions.invoke('ai-check-resend', { body: { id: b.dataset.crmAicResend, email: email.trim() } });

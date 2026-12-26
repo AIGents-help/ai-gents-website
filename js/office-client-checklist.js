@@ -2,6 +2,7 @@
 // Prints as a one-page client sign-off / receipt (native Print → Save as PDF).
 // Staff only. Database RLS (ag_client_checklist_items) is authoritative.
 
+import { scanTasks, scanTaskRow, scanPrintItems, coveredByScan } from '/js/office-ai-scan.js';
 import { STEP_DETAILS, TASK_DETAILS } from '/js/office-task-explanations.js';
 const TABLE = 'ag_client_checklist_items';
 
@@ -45,7 +46,9 @@ const inputDay = s => { if (!s) return ''; const d = new Date(s); return d.getFu
 // Noon local time so the saved date never shifts a day across time zones.
 const fromInputDay = v => v ? new Date(v + 'T12:00:00').toISOString() : null;
 // Tasks of a service that was unticked are kept but hidden; they come back if it is ticked again.
-const itemsFor = (rows, clientId) => (rows[TABLE] || []).filter(i => i.client_id === clientId && !i.hidden_at).sort(sortItems);
+const itemsFor = (rows, clientId) => (rows[TABLE] || []).filter(i => i.client_id === clientId && !i.hidden_at && !coveredByScan(rows.__aiScans?.[clientId], i)).sort(sortItems);
+// Active clients' required AI Scans, before and after the work (js/office-ai-scan.js). The CRM sets who owes them.
+const scansFor = (rows, clientId) => scanTasks(rows.__aiScans?.[clientId], itemsFor(rows, clientId));
 const serviceName = (rows, i) => (i.feature_id && (rows.ag_crm_features || []).find(f => f.id === i.feature_id)?.label) || i.service || 'General';
 const monthName = p => p ? ' · ' + new Date(p + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
 
@@ -70,15 +73,18 @@ function whoDid(rows, id, me) {
 }
 // One count for the Tasks heading and the list: the tasks on the list now (unticked services' tasks are kept out).
 export function checklistCount(rows, clientIds) {
- const items = clientIds.flatMap(id => itemsFor(rows, id));
- const done = items.filter(i => i.done_at).length;
- return { total: items.length, done, open: items.length - done, text: items.length ? (items.length - done) + ' to do · ' + done + ' done' : 'none yet' };
+ const items = clientIds.flatMap(id => itemsFor(rows, id)), scans = clientIds.flatMap(id => scansFor(rows, id));
+ const total = items.length + scans.length, done = items.filter(i => i.done_at).length + scans.filter(t => t.scan).length;
+ return { total, done, open: total - done, text: total ? (total - done) + ' to do · ' + done + ' done' : 'none yet' };
 }
 
 export function checklistPanel({ rows, clientId, escape, me = null }) {
  const h = escape, items = itemsFor(rows, clientId);
  const done = items.filter(i => i.done_at), open = items.filter(i => !i.done_at);
- const pct = items.length ? Math.round(done.length / items.length * 100) : 0;
+ const info = rows.__aiScans?.[clientId], scans = scansFor(rows, clientId), scanRow = t => scanTaskRow(t, info, h);
+ const total = items.length + scans.length, doneCount = done.length + scans.filter(t => t.scan).length;
+ const openScans = key => scans.filter(t => t.key === key && !t.scan).map(scanRow).join('');
+ const pct = total ? Math.round(doneCount / total * 100) : 0;
  const row = i => {
   const what = taskDetails(rows, i), f = i.feature_id && (rows.ag_crm_features || []).find(x => x.id === i.feature_id), href = safeHref(f?.work_url);
   const meta = serviceName(rows, i) + monthName(i.period) + (i.done_at ? ' · Done ' + day(i.done_at) + (i.done_by ? ' by ' + whoDid(rows, i.done_by, me) : '') : '') + (i.notes ? ' · has special instructions' : '');
@@ -94,18 +100,18 @@ export function checklistPanel({ rows, clientId, escape, me = null }) {
  };
  const doneSorted = done.slice().sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
  return '<div class="office-client-checklist" data-checklist-client="' + h(clientId) + '">' +
-  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (items.length ? open.length + ' to do · ' + done.length + ' done' : 'No tasks yet. Tick a service under Services they want, or add your own.') + '</p></div>' +
+  '<div class="section-head checklist-head"><div><strong>To do</strong><p class="tiny muted">' + (total ? (total - doneCount) + ' to do · ' + doneCount + ' done' : 'No tasks yet. Tick a service under Services they want, or add your own.') + '</p></div>' +
   '<div class="action-area"><button type="button" class="btn alt small" data-checklist-add="' + h(clientId) + '">+ Add item</button>' +
-  (items.length ? '<button type="button" class="link" data-checklist-openall>Open all</button><button type="button" class="link" data-checklist-closeall>Close all</button>' : '') + '</div></div>' +
-  (items.length ? '<div class="progress checklist-progress" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
-   (open.length ? '<ul class="checklist-list">' + open.map(row).join('') + '</ul>' : '<p class="tiny muted">Nothing left to do.</p>') +
-   '<details class="checklist-done"' + (done.length ? '' : ' disabled') + '><summary>Completed (' + done.length + ')' + (done.length ? ' <span class="muted">tap to see, newest first</span>' : '') + '</summary>' +
-   (done.length ? '<ul class="checklist-list">' + doneSorted.map(row).join('') + '</ul>' : '') + '</details>' +
+  (total ? '<button type="button" class="link" data-checklist-openall>Open all</button><button type="button" class="link" data-checklist-closeall>Close all</button>' : '') + '</div></div>' +
+  (total ? '<div class="progress checklist-progress" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+   (total > doneCount ? '<ul class="checklist-list">' + openScans('before') + open.map(row).join('') + openScans('after') + '</ul>' : '<p class="tiny muted">Nothing left to do.</p>') +
+   '<details class="checklist-done"' + (doneCount ? '' : ' disabled') + '><summary>Completed (' + doneCount + ')' + (doneCount ? ' <span class="muted">tap to see, newest first</span>' : '') + '</summary>' +
+   (doneCount ? '<ul class="checklist-list">' + scans.filter(t => t.scan).reverse().map(scanRow).join('') + doneSorted.map(row).join('') + '</ul>' : '') + '</details>' +
    '<p class="tiny checklist-print"><button type="button" class="link" data-checklist-print="' + h(clientId) + '">Print this list</button> <span class="muted">A one-page sheet of what is done and what is left, with lines for you and the client to sign.</span></p>' : '') +
   '</div>';
 }
 
-export function checklistWire({ root, supabase, rows, escape, notify, userId }) {
+export function checklistWire({ root, supabase, rows, escape, notify, userId, reload }) {
  const h = escape;
  if (!rows[TABLE]) rows[TABLE] = [];
  const clients = rows.ag_clients || [];
@@ -162,7 +168,7 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
 
  function printDialog(clientId) {
   const client = clients.find(c => c.id === clientId); if (!client) return;
-  const items = itemsFor(rows, clientId);
+  const items = [...itemsFor(rows, clientId), ...scanPrintItems(scansFor(rows, clientId))];
   const services = [...new Set(items.map(i => i.service || 'General'))];
   const el = document.createElement('div'); el.className = 'dialog';
   el.innerHTML = '<div class="dialog-card" role="dialog" aria-modal="true"><h2>Print sign-off</h2><p>Opens a one-page sheet you can print or save as a PDF.</p>' +
@@ -219,6 +225,7 @@ export function checklistWire({ root, supabase, rows, escape, notify, userId }) 
    if (res.error || !res.data) { notify(res.error?.message || 'Unable to remove the item.'); b.disabled = false; return; }
    rows[TABLE] = rows[TABLE].filter(i => i.id !== item.id); refresh(clientId);
   });
+  panel.querySelectorAll('[data-scan-refresh]').forEach(b => b.onclick = async () => { b.disabled = true; await reload?.(); });
   panel.querySelector('[data-checklist-add]')?.addEventListener('click', () => itemDialog(clientId, null));
   panel.querySelector('[data-checklist-print]')?.addEventListener('click', () => printDialog(clientId));
   panel.querySelector('[data-checklist-openall]')?.addEventListener('click', () => { panel.querySelectorAll('details.task-more, .checklist-done').forEach(d => { if (!d.hasAttribute('disabled')) d.open = true; }); });
