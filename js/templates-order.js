@@ -32,12 +32,13 @@
   paint();
   // The prices on the page come from js/promotions.js. When a promotion starts or ends while the page is open, this form follows.
   const IDS = { off_the_rack: '0ff7e4ac-0000-4000-8000-000000000099', tailored: '0ff7e4ac-0000-4000-8000-000000000299' };
+  let pagePrices = false;
   addEventListener('aigents:prices', e => {
     const next = {};
     for (const [plan, id] of Object.entries(IDS)) { const s = e.detail[id], now = s && (s.sale || s); if (!now) return; next[plan] = { setup: now.once || 0, monthly: now.monthly || 0 }; }
-    prices = next; paint();
+    prices = next; pagePrices = true; paint();
   });
-  call('template-checkout', { action: 'status' }).then(d => { if (d.prices) prices = d.prices; checkout = d.ready ? d.mode : ''; paint(); }).catch(() => {});
+  call('template-checkout', { action: 'status' }).then(d => { if (d.prices && !pagePrices) prices = d.prices; checkout = d.ready ? d.mode : ''; paint(); }).catch(() => {});
 
   form.addEventListener('submit', async event => {
     event.preventDefault(); say('');
