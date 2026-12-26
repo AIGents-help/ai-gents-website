@@ -14,7 +14,7 @@ Course text lives in `content/mastery/0.md` (Start here) to `7.md`. Run `pip ins
 Form → Supabase edge function `subscribe` (verify_jwt off, honeypot, 8 sign-ups/IP/hour) →
 1. Upsert into `public.subscribers` (unique lower-case email; repeat sign-ups bump `signup_count`).
 2. Welcome email via Resend from noreply@aigents.help with the course link.
-3. If the visitor ticked consent (required on the form): Loops contact (userGroup `Course`, source `Online Business Mastery`) + event `course_signup` with trade, town, UTM. Build the email series in Loops as a Loop triggered by that event.
+3. If the visitor ticked consent (required on the form): Kit subscriber (first name, trade, town, private course link) + tag `AI Gents: Course signup`, which starts the "AI Gents: Course follow-up" automation in Kit. Needs the `KIT_API_KEY` secret in Supabase; without it the Kit step is skipped and everything else still works.
 UTM params (`utm_source`, `utm_medium`, `utm_campaign`) and the first external referrer are captured per session and stored with the subscriber. Use e.g. `aigents.help/mastery?utm_source=facebook&utm_campaign=course-ad`.
 
 ## Data
@@ -24,7 +24,7 @@ UTM params (`utm_source`, `utm_medium`, `utm_campaign`) and the first external r
 
 ## The Office → Subscribers
 Staff-only list with search, status filter, status change (Customer / Unsubscribed) and CSV export. Overview shows a "Course sign-ups" card.
-Unsubscribes made in Loops are not synced back yet; mark them here or export from Loops.
+Unsubscribes made in Kit are not synced back yet. Kit itself stops emailing them; mark them here too.
 
 ## Course progress, certificates and milestone emails
 
@@ -43,11 +43,13 @@ Unsubscribes made in Loops are not synced back yet; mark them here or export fro
   certificate link, and the CSV includes the progress columns.
 - **Certificate page** `/mastery/certificate?id=OBM-XXXX-XXXX` (noindex): verify, print/PDF
   (landscape), Add to LinkedIn, copy link.
-- **Emails.** Resend sends the completion email (claim link). For opted-in people, Loops gets the
-  events `module_completed` {module, moduleTitle, progress} and `course_completed` {certificateId},
-  and the contact properties `courseProgress`, `modulesCompleted`, `courseCompleted`,
-  `certificateId` (created in Loops Dec 11 2026). The planned series is in the
-  "Online Business Mastery email series" doc.
+- **Emails.** Resend sends the completion email (claim link). For opted-in people, Kit gets
+  the tags `AI Gents: Module 1 done`, `Module 4 done`, `Module 6 done` and `Course graduate` (plus the
+  certificate link), and each tag starts its own automation. The copy lives in Kit (Loops was dropped Dec 26 2026).
+- **Contact requests.** `submit-inquiry` and `gent-chat` send an instant reply through Resend and add the tag
+  `AI Gents: Contact request` in Kit, which starts a short follow-up about that request. Contact requests carry no
+  marketing consent, so never add them to newsletters. Lead sites post with contact@aigents.help, so homeowners
+  are never added.
 - **Module item counts** are duplicated in `supabase/functions/course-progress/index.ts`
   (`MODULES`). If a module's checklist changes in `content/mastery/*.md`, update that map and
   redeploy the function.
@@ -57,7 +59,7 @@ Unsubscribes made in Loops are not synced back yet; mark them here or export fro
 - The course forms now create a real account: first name, email, **password** (10+ chars), optional business and
   trade, consent box. They post to the edge function **`course-account`** (`verify_jwt` off; it checks the user JWT
   itself for `link`).
-  - `signup`: saves/updates the subscriber (same CRM fields and Loops sync as `subscribe`), then
+  - `signup`: saves/updates the subscriber (same CRM fields and Kit sync as `subscribe`), then
     `auth.admin.generateLink({type:'signup'})` creates an **unconfirmed** auth user with
     `app_metadata.account_type = 'student'`, and Resend sends "Confirm your email" with a link to
     `/mastery/account?token_hash=…&type=signup`. If the email already has an account, it sends a "you already have

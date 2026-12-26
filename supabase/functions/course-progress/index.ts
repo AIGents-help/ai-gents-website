@@ -7,23 +7,22 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 //   { action: 'sync',  token, progress: {...} } -> save ticks; may complete modules / the course
 //   { action: 'claim', token, name }           -> set the name printed on the certificate
 //   { action: 'verify', cert }                 -> public certificate lookup (name, date only)
-// Milestones go to Loops (events module_completed / course_completed + contact properties) and the
-// completion email goes out through Resend.
+// Milestones add tags in Kit (modules 1, 4 and 6, and finishing), which start the follow-up emails there.
+// The completion email with the certificate link goes out through Resend.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
-const LOOPS_API_KEY = Deno.env.get('LOOPS_API_KEY') ?? ''
+const KIT_API_KEY = Deno.env.get('KIT_API_KEY') ?? ''
+// Kit tags that start the milestone emails: "AI Gents: Module N done" and "AI Gents: Course graduate".
+const KIT_MODULE_TAGS: Record<number, number> = { 1: 27862807, 4: 27862808, 6: 27862809 }
+const KIT_TAG_GRADUATE = 27862810
 const FROM_EMAIL = 'AI Gents <noreply@aigents.help>'
 const REPLY_TO = 'contact@aigents.help'
 const COURSE = 'Online Business Mastery'
 
 // Checklist items per module (must match mastery/course.html; rebuilt by tools/build_mastery.py).
 const MODULES: Record<number, number> = { 1: 7, 2: 5, 3: 9, 4: 4, 5: 4, 6: 4, 7: 9 }
-const MODULE_TITLES: Record<number, string> = {
-  1: 'Get found everywhere', 2: 'Reviews that win the click', 3: 'A website that answers', 4: 'Posts that start conversations',
-  5: 'Local ads on a small budget', 6: 'AI as your back office', 7: 'Measure and keep it running',
-}
 const TOTAL = Object.values(MODULES).reduce((a, b) => a + b, 0)
 const KEY_RE = /^(m([1-7])-(\d{1,2})|sc(10|[1-9])-d(1|30))$/
 
@@ -123,10 +122,11 @@ Deno.serve(async (req: Request) => {
       if (error) { console.error('DB error:', error); return json({ error: 'Could not save progress.' }, 500) }
 
       const tasks: Promise<unknown>[] = []
-      if (LOOPS_API_KEY && sub.consent_marketing && (newly.length || finishing)) {
-        tasks.push(loopsContact(updated))
-        for (const m of newly) tasks.push(loopsEvent(updated.email, 'module_completed', { module: m, moduleTitle: MODULE_TITLES[m], progress: pct }))
-        if (finishing) tasks.push(loopsEvent(updated.email, 'course_completed', { certificateId: updated.certificate_id }))
+      const kitTags = newly.flatMap((m) => KIT_MODULE_TAGS[m] ?? [])
+      if (finishing) kitTags.unshift(KIT_TAG_GRADUATE)
+      if (KIT_API_KEY && sub.consent_marketing && sub.status !== 'unsubscribed' && kitTags.length) {
+        const link = `https://aigents.help/mastery/course?t=${updated.access_token}`
+        tasks.push(syncToKit({ email: updated.email, first_name: updated.first_name, fields: { course_link: link, ...(finishing ? { certificate_link: `https://aigents.help/mastery/certificate?id=${updated.certificate_id}` } : {}) } }, kitTags))
       }
       if (finishing && RESEND_API_KEY) tasks.push(sendCompletion(updated))
       await Promise.allSettled(tasks)
@@ -139,28 +139,6 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'Something went wrong.' }, 500)
   }
 })
-
-async function loopsContact(s: Record<string, any>) {
-  try {
-    const res = await fetch('https://app.loops.so/api/v1/contacts/update', {
-      method: 'PUT', headers: { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: s.email, courseProgress: s.progress_pct, modulesCompleted: (s.modules_completed ?? []).length,
-        courseCompleted: !!s.completed_at, ...(s.certificate_id ? { certificateId: s.certificate_id } : {}),
-      }),
-    })
-    if (!res.ok) console.error('Loops contact error:', res.status, await res.text())
-  } catch (e) { console.error('Loops contact failed:', e) }
-}
-async function loopsEvent(email: string, eventName: string, eventProperties: Record<string, unknown>) {
-  try {
-    const res = await fetch('https://app.loops.so/api/v1/events/send', {
-      method: 'POST', headers: { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, eventName, eventProperties }),
-    })
-    if (!res.ok) console.error('Loops event error:', res.status, await res.text())
-  } catch (e) { console.error('Loops event failed:', e) }
-}
 
 async function sendCompletion(s: Record<string, any>) {
   const p = 'font-size:17px;line-height:1.7;color:#1a1a1a;'
@@ -187,4 +165,24 @@ async function sendCompletion(s: Record<string, any>) {
     })
     if (!res.ok) console.error('Resend error:', res.status, await res.text())
   } catch (e) { console.error('Resend failed:', e) }
+}
+
+// Kit (marketing emails). Saves the contact and its fields first, then adds the tags, because Kit
+// automations start the moment a tag is added and the emails read those fields.
+async function syncToKit(contact: { email: string; first_name: string | null; fields?: Record<string, string> }, tagIds: number[]) {
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch('https://api.kit.com/v4' + path, {
+      method: 'POST', headers: { 'X-Kit-Api-Key': KIT_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`)
+  }
+  try {
+    await call('/subscribers', {
+      email_address: contact.email,
+      ...(contact.first_name ? { first_name: contact.first_name } : {}),
+      ...(contact.fields ? { fields: contact.fields } : {}),
+    })
+    for (const id of tagIds) await call(`/tags/${id}/subscribers`, { email_address: contact.email })
+  } catch (e) { console.error('Kit sync failed:', e) }
 }

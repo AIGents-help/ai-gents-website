@@ -3,12 +3,14 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 // Website contact form handler (aigents.help and aigents.help/industrial).
 // Saves the inquiry, emails contact@aigents.help and the visitor via Resend,
-// and syncs the contact to Loops.
+// and tags the visitor in Kit so the contact follow-up can start.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
-const LOOPS_API_KEY = Deno.env.get('LOOPS_API_KEY') ?? ''
+const KIT_API_KEY = Deno.env.get('KIT_API_KEY') ?? ''
+// "AI Gents: Contact request" tag in Kit. Starts a short follow-up about their request, nothing else.
+const KIT_TAG_CONTACT = 27862838
 const NOTIFY_EMAIL = 'contact@aigents.help'
 const FROM_EMAIL = 'AI Gents <noreply@aigents.help>'
 
@@ -71,7 +73,8 @@ Deno.serve(async (req: Request) => {
       await sendInternalNotification({ first_name, last_name, email, company, role, industry, message, source, inquiry_id: inquiry.id })
       await sendConfirmationEmail({ first_name, email, message })
     }
-    if (LOOPS_API_KEY) await syncToLoops({ first_name, last_name, email, company, role, industry, source })
+    // Lead sites (Stamp & Pour etc.) post with our own address, so homeowners are never added here.
+    if (KIT_API_KEY && !email.endsWith('@aigents.help')) await syncToKit({ email, first_name }, [KIT_TAG_CONTACT])
 
     return json({ success: true, id: inquiry.id })
   } catch (err) {
@@ -157,25 +160,22 @@ async function sendInternalNotification(d: {
   })
 }
 
-async function syncToLoops({ first_name, last_name, email, company, role, industry, source }: {
-  first_name: string; last_name: string; email: string; company: string
-  role: string | null; industry: string | null; source: string
-}) {
-  try {
-    await fetch('https://app.loops.so/api/v1/contacts/create', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email, firstName: first_name, lastName: last_name, company,
-        jobTitle: role ?? '', industry: industry ?? '', source, userGroup: 'Lead', mailingLists: {},
-      }),
+// Kit (marketing emails). Saves the contact and its fields first, then adds the tags, because Kit
+// automations start the moment a tag is added and the emails read those fields.
+async function syncToKit(contact: { email: string; first_name: string | null; fields?: Record<string, string> }, tagIds: number[]) {
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch('https://api.kit.com/v4' + path, {
+      method: 'POST', headers: { 'X-Kit-Api-Key': KIT_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
     })
-    await fetch('https://app.loops.so/api/v1/events/send', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, eventName: 'inquiry_submitted', eventProperties: { company, industry: industry ?? '', source } }),
-    })
-  } catch (e) {
-    console.error('Loops sync failed:', e)
+    if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`)
   }
+  try {
+    await call('/subscribers', {
+      email_address: contact.email,
+      ...(contact.first_name ? { first_name: contact.first_name } : {}),
+      ...(contact.fields ? { fields: contact.fields } : {}),
+    })
+    for (const id of tagIds) await call(`/tags/${id}/subscribers`, { email_address: contact.email })
+  } catch (e) { console.error('Kit sync failed:', e) }
 }

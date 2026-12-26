@@ -2,7 +2,7 @@
 // Rows live in public.subscribers, written by the "subscribe" edge function. A trigger posts a
 // Notifications entry for every new subscriber and every course completion. Progress is saved by the
 // "course-progress" edge function (progress_pct, modules_completed, completed_at, certificate_id).
-// Marketing email itself runs in Loops (events course_signup, module_completed, course_completed).
+// Marketing email itself runs in Kit (tags AI Gents: Course signup, Module N done, Course graduate).
 const STATUSES=['active','customer','unsubscribed','bounced'];
 const label=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const day=d=>d?new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
@@ -25,7 +25,7 @@ export function subscribersPage({rows,escape}){
  const top=Object.entries(sources).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>h(k)+' '+v).join(' · ')||'—';
  return '<div class="section-head"><div><h2>Subscribers</h2><p>Everyone who signed up for the free Online Business Mastery course at aigents.help/mastery. This is the list the email campaign sends to.</p></div><button class="btn" type="button" data-sub-export>Export CSV</button></div>'+
  '<div class="grid" style="margin-bottom:18px">'+[['Total',all.length],['Can email (opted in)',optIn],['New this week',week],['Started course',started],['Completed',finished],['Customers',by('customer')]].map(([n,v])=>'<div class="card"><p class="eyebrow">'+n+'</p><div class="stat">'+v+'</div></div>').join('')+'</div>'+
- '<p class="tiny muted">Top sources: '+top+'. Opted-in people are sent to Loops with the events <code>course_signup</code>, <code>module_completed</code> and <code>course_completed</code>, so the email series can react to progress. Progress saves when someone opens the course from their welcome-email link. Mark someone Customer once they hire us.</p>'+
+ '<p class="tiny muted">Top sources: '+top+'. Opted-in people are added to Kit and tagged when they sign up, finish modules 1, 4 and 6, and finish the course, so the emails can react to progress. Progress saves when someone opens the course from their welcome-email link. Mark someone Customer once they hire us.</p>'+
  '<div class="action-area" style="margin:14px 0"><input type="search" placeholder="Search name, email, business, trade" data-sub-search style="flex:1;min-width:220px;padding:9px 12px">'+
  ['all','active','in progress','completed','customer','unsubscribed'].map((f,i)=>'<button class="btn alt small" type="button" data-sub-filter="'+f+'" aria-pressed="'+(i===0)+'">'+label(f)+'</button>').join('')+'</div>'+
  '<section class="card">'+(all.length?all.map(s=>{

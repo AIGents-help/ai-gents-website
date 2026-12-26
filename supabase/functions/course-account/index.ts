@@ -15,7 +15,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
-const LOOPS_API_KEY = Deno.env.get('LOOPS_API_KEY') ?? ''
+const KIT_API_KEY = Deno.env.get('KIT_API_KEY') ?? ''
+const KIT_TAG_COURSE_SIGNUP = 27862806 // "AI Gents: Course signup"
 const FROM_EMAIL = 'AI Gents <noreply@aigents.help>'
 const REPLY_TO = 'contact@aigents.help'
 const COURSE = 'Online Business Mastery'
@@ -156,7 +157,13 @@ async function signup(supabase: any, body: any, origin: string, ip: string | nul
     const link = `${origin}/mastery/account?token_hash=${data.properties.hashed_token}&type=signup`
     await send(email, `Confirm your email: ${COURSE}`, confirmEmail(first_name, link))
   }
-  if (LOOPS_API_KEY && consent && !RESERVED_RE.test(email)) await syncToLoops({ email, first_name, company, trade, ...attribution })
+  if (KIT_API_KEY && consent && !RESERVED_RE.test(email)) {
+    const courseToken = token ?? existing?.access_token ?? null // goes only into that person's own emails
+    await syncToKit({
+      email, first_name,
+      fields: { ...(trade ? { trade } : {}), ...(courseToken ? { course_link: `${SITE}/mastery/course?t=${courseToken}` } : {}) },
+    }, [KIT_TAG_COURSE_SIGNUP])
+  }
   return json({ success: true, ...(token ? { token } : {}) })
 }
 
@@ -203,18 +210,22 @@ function resetEmail(link: string) {
   <p style="${P}">If you didn't ask for this, ignore this email. Your password stays the same.</p>`)
 }
 
-async function syncToLoops(d: { email: string; first_name: string | null; company: string | null; trade: string | null; utm_source: string | null; utm_campaign: string | null }) {
-  const headers = { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' }
+// Kit (marketing emails). Saves the contact and its fields first, then adds the tags, because Kit
+// automations start the moment a tag is added and the emails read those fields.
+async function syncToKit(contact: { email: string; first_name: string | null; fields?: Record<string, string> }, tagIds: number[]) {
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch('https://api.kit.com/v4' + path, {
+      method: 'POST', headers: { 'X-Kit-Api-Key': KIT_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`)
+  }
   try {
-    const res = await fetch('https://app.loops.so/api/v1/contacts/update', {
-      method: 'PUT', headers,
-      body: JSON.stringify({ email: d.email, firstName: d.first_name ?? '', company: d.company ?? '', industry: d.trade ?? '', source: COURSE, userGroup: 'Course', subscribed: true }),
+    await call('/subscribers', {
+      email_address: contact.email,
+      ...(contact.first_name ? { first_name: contact.first_name } : {}),
+      ...(contact.fields ? { fields: contact.fields } : {}),
     })
-    if (!res.ok) console.error('Loops contact error:', res.status, await res.text())
-    const ev = await fetch('https://app.loops.so/api/v1/events/send', {
-      method: 'POST', headers,
-      body: JSON.stringify({ email: d.email, eventName: 'course_signup', eventProperties: { course: 'online-business-mastery', trade: d.trade ?? '', town: '', optedIn: true, utmSource: d.utm_source ?? '', utmCampaign: d.utm_campaign ?? '' } }),
-    })
-    if (!ev.ok) console.error('Loops event error:', ev.status, await ev.text())
-  } catch (e) { console.error('Loops sync failed:', e) }
+    for (const id of tagIds) await call(`/tags/${id}/subscribers`, { email_address: contact.email })
+  } catch (e) { console.error('Kit sync failed:', e) }
 }
