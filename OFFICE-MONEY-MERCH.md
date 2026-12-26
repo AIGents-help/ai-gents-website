@@ -1,8 +1,8 @@
-# Billing & Accounting, and Merchandise
+# Billing / Accounting, and Merchandise
 
 Two staff pages in The Office. They write things down; nothing charges, invoices or contacts anyone.
 
-- **Billing & Accounting** (`js/office-money.js`): *Billing* shows what each client owes and payments received. *Accounting* shows money in, money out, profit, a tax set-aside and a spreadsheet for the tax preparer.
+- **Billing / Accounting** (`js/office-money.js`): *Billing* shows what each client owes and payments received. *Accounting* shows money in, money out, profit, a tax set-aside and a spreadsheet for the tax preparer.
 - **Merchandise** (`js/office-merch.js`): AI Gents merch, stocked items to sell, and items customized for clients (`ag_billable_items.merch_type`). The first two have stock counts and reorder reminders.
 - The sums are in `js/money-math.js`. Check them with `node tests/money.mjs`.
 

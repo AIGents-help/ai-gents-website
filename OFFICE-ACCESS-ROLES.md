@@ -11,8 +11,8 @@
 | --- | --- | --- | --- |
 | Owner | Existing privileged `ag_staff` record | All Office business data | Management and assignments; existing administrative actions |
 | Other existing privileged staff | Existing `ag_staff` roles | Existing broad Office staff scope (unchanged) | Existing privileges (unchanged) |
-| Employee | Owner → Team & Access | Assigned project records, milestones, tasks, conversations and notifications | Only messages and task **status** in assigned projects marked Read & respond |
-| Contractor | Owner → Team & Access | Same project-scoped read | Same limited Read & respond actions; no cross-project visibility |
+| Employee | Owner → Team Access | Assigned project records, milestones, tasks, conversations and notifications | Only messages and task **status** in assigned projects marked Read & respond |
+| Contractor | Owner → Team Access | Same project-scoped read | Same limited Read & respond actions; no cross-project visibility |
 | Customer | Clients → Client portal invitation | Own organization and project client-facing content | Read & respond by default, or Read only if owner overrides. Read only blocks messages, design feedback, proposal decisions and approvals |
 
 **Important:** The newly created employee/contractor memberships are **not** inserted into `ag_staff`. That existing table allows broad staff access and must not be used for project-scoped people.
@@ -26,7 +26,7 @@
 
 ## Owner operating workflow
 1. Under **Clients**, create or select an organization and invite its contact. The client must verify their email before membership activates.
-2. In **Team & Access**, select a client account (all its projects) or a single project, enter an employee or contractor email, set the type and **Read only / Read & respond**, and send the invitation. This may send an actual Supabase Auth invitation email.
+2. In **Team Access**, select a client account (all its projects) or a single project, enter an employee or contractor email, set the type and **Read only / Read & respond**, and send the invitation. This may send an actual Supabase Auth invitation email.
 3. For an existing member, add/remove another assigned project or change access separately.
 4. Use **Disable access** to immediately block all of a team member's project reads and writes. Revocation is checked in database RLS, not browser navigation alone.
 5. Under **Clients**, owner can choose Read only / Read & respond for active verified client invitations.

@@ -1,7 +1,7 @@
 // Merchandise: our own branded merch, stocked items we sell, and items customized for a client.
 // Only the first two are counted. A custom item is made to order: one order writes its cost and its sale together.
 // Items and prices are the Service menu's own physical items, so a price is only ever set in one place.
-// Paid sales and stock bought are counted in Billing & Accounting by themselves. Staff only.
+// Paid sales and stock bought are counted in Billing / Accounting by themselves. Staff only.
 import { cash, toCents, dollars, priceText, menuItems, MENU } from '/js/office-services.js';
 import { stockOf } from '/js/money-math.js';
 import { moneyModel, moneyDialog, clientOptions, failed, wireClientLinks, clientLink, table, tiles, missingPage } from '/js/office-money.js';

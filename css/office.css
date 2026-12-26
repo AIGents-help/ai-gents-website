@@ -883,7 +883,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .topline .top-signout{flex:none}
 
 .mk-actions .btn{min-height:40px}@media(max-width:850px){.mk-stats{display:flex;gap:8px;overflow-x:auto;grid-template-columns:none}.mk-stats .card{flex:1 0 auto;padding:10px 14px;min-width:92px}.mk-stats .eyebrow{font-size:10px;letter-spacing:.12em;margin:0 0 2px}.mk-stats .stat{font-size:24px;line-height:1.1}.mk-grid{grid-template-columns:minmax(0,1fr)}.mk-actions .btn{flex:1 1 40%}.mk-actions select{flex:1 1 40%}}
-/* Billing & Accounting, Merchandise (js/office-money.js, js/office-merch.js) */
+/* Billing / Accounting, Merchandise (js/office-money.js, js/office-merch.js) */
 .money>.card{margin-bottom:18px}.money .card h3{margin:0 0 10px}.money .card h4{margin:18px 0 6px}.money .section-head h3{margin:0}
 .money-table table{font-size:14px}.money-table td{padding:10px 8px}.money-table small{display:block;color:var(--muted);font-size:12px}.crm .money-table .link{padding:0;text-align:left}.crm.money .money-table .crm-actions .link{padding:4px 6px}.crm.money p .link{padding:0}.money-table .btn{white-space:nowrap}
 .money-late{color:#f0a58c}
@@ -891,3 +891,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .money-tax{display:flex;gap:8px;align-items:center}.money-tax input{width:80px}
 .dialog [data-f][hidden],.promo-error[hidden]{display:none}
 @media(max-width:640px){.money-table thead{display:none}.money-table table,.money-table tbody,.money-table tr{display:block}.money-table tr{border-bottom:1px solid var(--line);padding:10px 0}.money-table tr:last-child{border:0}.money-table td{display:grid;grid-template-columns:110px minmax(0,1fr);gap:0 10px;border:0;padding:4px 0}.money-table td>*{grid-column:2;justify-self:start}.money-table td::before{content:attr(data-l);color:var(--muted);font-size:12px;grid-column:1;grid-row:1}.money-table td.is-empty{display:none}}
+/* Line between groups in the staff menu */
+.nav .nav-line{width:100%;height:0;margin:7px 0;border:0;border-top:1px solid var(--line)}
+.side-bottom .btn{margin:6px 6px 0 0}
+@media(min-width:851px){.side-bottom>span{display:block}}

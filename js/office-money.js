@@ -1,4 +1,4 @@
-// Billing & Accounting. Billing: who pays us, who owes us, and a list of payments received.
+// Billing / Accounting. Billing: who pays us, who owes us, and a list of payments received.
 // Accounting: money in, money out, profit, taxes to set aside, and a file for the tax preparer.
 // The sums are in js/money-math.js. Nothing here charges, invoices or contacts anyone. Staff only.
 import { buildProfiles, crmSetOpen } from '/js/office-crm.js';
@@ -102,9 +102,9 @@ function nextDue(e, today) {
 }
 
 export function moneyPage({ rows, escape: h, staffEmail }) {
- if ([PAYMENTS, EXPENSES, 'ag_merch_moves'].some(t => rows.__missing?.includes(t))) return missingPage('Billing & Accounting', h);
+ if ([PAYMENTS, EXPENSES, 'ag_merch_moves'].some(t => rows.__missing?.includes(t))) return missingPage('Billing / Accounting', h);
  const m = moneyModel(rows, staffEmail);
- return '<div class="crm money"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Billing & Accounting</h2><p class="muted">Who pays us, what we spend and what is left. Nothing here charges anyone.</p></div><div class="crm-actions"><button type="button" class="btn small" data-money-pay="">+ Record payment</button></div></div>' +
+ return '<div class="crm money"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Billing / Accounting</h2><p class="muted">Who pays us, what we spend and what is left. Nothing here charges anyone.</p></div><div class="crm-actions"><button type="button" class="btn small" data-money-pay="">+ Record payment</button></div></div>' +
   '<div class="crm-tabs" role="tablist">' + [['billing', 'Billing'], ['accounting', 'Accounting']].map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (ui.tab === k) + '" class="' + (ui.tab === k ? 'active' : '') + '" data-money-tab="' + k + '">' + l + '</button>').join('') + '</div>' +
   (ui.tab === 'billing' ? billingTab(m, h) : accountingTab(m, rows, h)) + '</div>';
 }

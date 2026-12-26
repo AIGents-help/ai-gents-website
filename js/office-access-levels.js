@@ -1,6 +1,6 @@
-// Office access levels (Team & Access). A full admin sets each person's level:
-// Team member (only assigned clients/projects), Manager (whole Office incl. CRM, no Team & Access),
-// Full admin (everything incl. Team & Access). The database keeps at least one full admin.
+// Office access levels (Team Access). A full admin sets each person's level:
+// Team member (only assigned clients/projects), Manager (whole Office incl. CRM, no Team Access),
+// Full admin (everything incl. Team Access). The database keeps at least one full admin.
 const LEVELS = [['team', 'Team member'], ['manager', 'Manager (whole Office)'], ['admin', 'Full admin'], ['none', 'No access']];
 const levelOf = a => ['owner', 'admin'].includes(a.staff_role) ? 'admin' : a.staff_role ? 'manager' : a.team_role && a.team_active ? 'team' : 'none';
 

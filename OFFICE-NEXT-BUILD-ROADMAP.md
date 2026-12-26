@@ -4,9 +4,9 @@
 - The Office Overview now includes a **Client interaction queue** for team members (removed from the staff Overview on Dec 25, 2026).
 - Latest external/other participant messages: shown as **potential replies**, not claimed unread or outstanding.
 - Current open tasks with due dates: displayed, sorted by date.
-- Project delegation coverage: owner/staff can see active projects with no active employee/contractor assignment, with owner-only route to Team & Access.
+- Project delegation coverage: owner/staff can see active projects with no active employee/contractor assignment, with owner-only route to Team Access.
 - Uses existing client, project, message, task, team membership and assignment records. No new database, service, account, or paid subscription.
-- Links open the existing project conversation, task list or Team & Access workspace.
+- Links open the existing project conversation, task list or Team Access workspace.
 - No client information is exposed in the public website.
 
 ## Known limitations before scale

@@ -1,4 +1,4 @@
-// The sums behind Billing & Accounting and Merchandise. No page code here, so tests/money.mjs can run it.
+// The sums behind Billing / Accounting and Merchandise. No page code here, so tests/money.mjs can run it.
 // Dates are plain 'YYYY-MM-DD' text all the way through, so a time zone can never move a payment to another day.
 const n = v => Number(v) || 0;
 const pad = x => String(x).padStart(2, '0');

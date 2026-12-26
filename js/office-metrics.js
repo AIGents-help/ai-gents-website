@@ -77,11 +77,11 @@ export function metricsPage({ rows, escape, staffEmail }) {
 
  const money = moneyModel(rows, staffEmail);
  const glance = tiles([
-  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(total(money.inn), cur), 'from Billing & Accounting'],
+  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(total(money.inn), cur), 'from Billing / Accounting'],
   ['Still owed', cash(money.owed + sum(open), cur), overdue.length ? overdue.length + ' overdue' : ''], ['Open projects', openProjects.length], ['Leads last 30 days', scans.filter(s => within(s.created_at, 30)).length + subs.filter(s => within(s.created_at, 30)).length + inquiries.filter(s => within(s.created_at, 30)).length, 'AI Checks, sign-ups, inquiries']
  ], h);
 
- const revenue = (money.inn.length ? tiles([['Received in all', cash(total(money.inn), cur)], ['Monthly income', cash(money.monthlyNow, cur) + '/mo'], ['Owed to us now', cash(money.owed, cur)]], h) + '<p><button type="button" class="link" data-view="money">Open Billing & Accounting →</button></p>' : '') + ((invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Scans', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
+ const revenue = (money.inn.length ? tiles([['Received in all', cash(total(money.inn), cur)], ['Monthly income', cash(money.monthlyNow, cur) + '/mo'], ['Owed to us now', cash(money.owed, cur)]], h) + '<p><button type="button" class="link" data-view="money">Open Billing / Accounting →</button></p>' : '') + ((invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Scans', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
   table(['Client', 'Invoiced', 'Paid', 'Still owed'], profiles.filter(p => p.invoices.length).map(p => [p.name, cash(sum(p.invoices), cur), cash(sum(p.invoices.filter(i => PAID.includes(lc(i.status)))), cur), cash(sum(p.invoices.filter(i => OPEN.includes(lc(i.status)) || !i.status)), cur)]), h) +
   (overdue.length ? '<p class="eyebrow">Overdue</p>' + table(['Invoice', 'Client', 'Due', 'Amount'], overdue.map(i => [i.invoice_number || i.description || 'Invoice', profiles.find(p => p.clients.some(c => c.id === i.client_id))?.name || '', day(i.due_date + 'T12:00:00'), cash(i.amount_cents, i.currency)]), h) : '')
   : money.inn.length ? '' : none('payments', h));
