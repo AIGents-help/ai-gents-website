@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the plumbing, lawn and auto lead sites. Each folder in sites/ is its own Vercel project.
+"""Builds the plumbing, lawn, auto and hair salon lead sites. Each folder in sites/ is its own Vercel project.
 
     python3 tools/build_lead_sites.py
 
@@ -77,11 +77,27 @@ SITES = [
         "details": "Year, make and model, and what you noticed (optional)",
         "images": {"auto-hero.jpg": "templates/img", "auto-band.jpg": "templates/img", "tire-change.jpg": "images/properties", "engine-wrench.jpg": "images/properties"},
     },
+    {
+        "folder": "comb-and-gloss", "name": "Comb & Gloss", "words": ("Comb", "Gloss"), "domain": "combandgloss.com",
+        "who": "salon", "trade": "hair", "pro": "salon",
+        "title": "Hair salons in Delaware County and Philadelphia",
+        "desc": "Comb & Gloss matches you with one hair salon in Delaware County or Philadelphia for cuts, color, curls and wedding hair.",
+        "theme": "#35122a", "og": "salon-hero.jpg",
+        "font": "family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Hanken+Grotesk:wght@400..800",
+        "icon_color": "#7a2350",
+        "icon": '<path d="M4 9h40v12H4zM4 24h4v16H4zM11 24h3v16h-3zM17 24h3v16h-3zM23 24h3v16h-3zM29 24h3v16h-3zM35 24h3v16h-3zM40 24h4v16h-4z"/>',
+        "jobs": ["Cut and style", "Color or highlights", "Curls or texture", "Wedding or event"],
+        "first": "What are you after?", "second": "When", "second_q": "When would you like to go?",
+        "sizes": ["This week", "In the next two weeks", "This month", "I have a date in mind"],
+        "second_error": "Pick the closest answer.",
+        "details": "Your hair now, and what you want (optional)",
+        "images": {"salon-hero.jpg": "templates/img", "salon-band.jpg": "templates/img"},
+    },
 ]
 
 
 def consent(s):
-    thing = {"repair shop": "my car"}.get(s["who"], "my project")
+    thing = {"repair shop": "my car", "salon": "my hair"}.get(s["who"], "my project")
     return f"Share my details with one local {s['who']} so they can contact me about {thing}."
 
 
@@ -166,9 +182,26 @@ def brake(s):
 {quote(s, 'Get matched', 'Three quick steps, then we find you one local shop.')}"""
 
 
+def comb(s):
+    asks = [
+        ("I want to go lighter.", "Color or highlights", "Bring a photo, and say what is already on your hair. Old box color changes what can be done in one visit."),
+        ("I need less work in the morning.", "Cut and style", "Say how many minutes you really spend on it. A cut should suit your weekday, not only the day you leave the salon."),
+        ("My curls never sit right.", "Curls or texture", "Ask who in the salon cuts curly hair every week, and whether they cut it wet or dry."),
+        ("I have a wedding.", "Wedding or event", "Ask for a trial run. Bring a photo of the neckline and anything you will wear in your hair."),
+    ]
+    say = "".join(f'<li><h3>\u201c{e(t)}\u201d</h3><p>{e(p)}</p><a href="#quote" data-job="{e(j)}">Start with this</a></li>' for t, j, p in asks)
+    return f"""<section class="hero"><div class="hero-copy"><h1>Good hair starts with the right chair.</h1><p>Cuts, color, curls and big days in Delaware County and Philadelphia. {e(s['name'])} matches you with one local salon that does the hair you want.</p><a class="btn big" href="#quote">Get matched with a salon</a></div><div class="mirror">{img('salon-hero.jpg', 'Stylist finishing long, loose waves in a plum colored salon', 1168, 880, FIRST)}</div></section>
+<section class="say" id="say"><h2>What to say in the chair</h2><ul>{say}</ul></section>
+<section class="color" id="color">{img('salon-band.jpg', 'Hands painting lightener onto a section of brown hair over foil', 1344, 752)}<div><h2>Color</h2><p>Highlights, balayage, gray blending or one shade all over. Ask what it will need in six weeks, not only what it costs today.</p><p><b>Coloring soon?</b> Ask the salon for an allergy patch test about two days ahead, even if you have colored before.</p><a href="#quote" data-job="Color or highlights">Start with color</a></div></section>
+<section class="steps" id="steps"><h2>One salon, picked for your hair</h2><p>We match your request with one local salon, not a list of them, and tell you who it is before they call. Talk it over and ask the price before you sit down. You are free to say no.</p></section>
+{area('From Media to Mount Airy', '<p>Comb &amp; Gloss covers Delaware County and Philadelphia. Tell us your town or neighborhood and we look for a salon you can get to after work.</p>')}
+{quote(s, 'Get matched', 'Three quick steps, then we find you one local salon.')}"""
+
+
 BODY = {"tap-and-flame": (tap, [("#work", "What we match"), ("#steps", "How it goes")]),
         "mow-and-mulch": (mow, [("#work", "The yard"), ("#year", "Through the year")]),
-        "brake-and-tread": (brake, [("#signs", "What is it doing?"), ("#steps", "How it goes")])}
+        "brake-and-tread": (brake, [("#signs", "What is it doing?"), ("#steps", "How it goes")]),
+        "comb-and-gloss": (comb, [("#say", "What to say"), ("#steps", "How it goes")])}
 
 
 def page(s, title, desc, path, nav, main):
@@ -181,7 +214,7 @@ def page(s, title, desc, path, nav, main):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}/{path}">{og}<meta name="theme-color" content="{s['theme']}"><link rel="icon" type="image/svg+xml" href="/img/icon.svg">{FONTS}<link href="https://fonts.googleapis.com/css2?{s['font'].replace('&', '&amp;')}&amp;display=swap" rel="stylesheet"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css"></head><body>
 <header class="top"><a class="mark" href="{home}" aria-label="{name}, home">{mark(s['icon'])}<b>{a} <i>&amp;</i> {b}</b></a><nav aria-label="Page">{links}<a class="btn" href="/#quote">Get matched</a></nav></header>
 <main id="top">{main}</main>
-<footer><b>{name}</b><p>{name} serves {AREA}, Pennsylvania. It is run by AI Gents and is not a {s['who']}. We match each request with one local {s['who']}, {'which' if s['who'] == 'repair shop' else 'who'} pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="/privacy">Privacy</a></p></footer>
+<footer><b>{name}</b><p>{name} serves {AREA}, Pennsylvania. It is run by AI Gents and is not a {s['who']}. We match each request with one local {s['who']}, {'which' if s['who'] in ('repair shop', 'salon') else 'who'} pays us for the introduction. Photos show the kind of work, not finished jobs by a particular company. <a href="/privacy">Privacy</a></p></footer>
 {'' if path else data + '<script src="/form.js" defer></script>'}</body></html>
 """
 
