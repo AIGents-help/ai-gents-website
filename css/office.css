@@ -872,3 +872,6 @@ form[data-proposal-decision] .btn{white-space:normal}
 .svc-price .svc-sale{display:block;font-weight:400;font-size:12px;color:#a9d9b8}
 /* Saved / error messages: float over the page so nothing moves */
 .office-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));box-shadow:0 10px 30px #000a}
+/* Sign out in the page header, so it is reachable when the side menu is closed or collapsed. */
+.topline .role{margin-left:auto}
+.topline .top-signout{flex:none}

@@ -70,6 +70,7 @@
       '<div class="row"><label>First name<input type="text" name="first_name" autocomplete="given-name" maxlength="80"></label>' +
       '<label>Email<input type="email" name="email" autocomplete="email" required maxlength="200"></label></div>' +
       '<label>Create a password<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="72"><span class="hint">At least 10 characters. You&rsquo;ll use it to sign in on any device.</span></label>' +
+      '<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="10" maxlength="72"></label>' +
       (opts.short ? '' : '<div class="row"><label>Business name <small>(optional)</small><input type="text" name="company" autocomplete="organization" maxlength="160"></label>' +
       '<label>Your trade <small>(optional)</small><input type="text" name="trade" placeholder="e.g. plumber, barber" maxlength="80"></label></div>') +
       '<div class="obm-hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
@@ -91,6 +92,7 @@
       var email = (f.email.value || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { status.className = 'status err'; status.textContent = 'Please enter a valid email address.'; f.email.focus(); return; }
       if ((f.password.value || '').length < 10) { status.className = 'status err'; status.textContent = 'Please choose a password of at least 10 characters.'; f.password.focus(); return; }
+      if (f.password.value !== f.confirm.value) { status.className = 'status err'; status.textContent = 'The two passwords don’t match.'; f.confirm.focus(); return; }
       if (!f.consent.checked) { status.className = 'status err'; status.textContent = 'Please tick the box so we can email you the course.'; return; }
       btn.disabled = true; btn.firstChild.textContent = 'Creating your account… ';
       fetch(ACCOUNT, {
@@ -126,6 +128,7 @@
   window.obmCover = cover;
 
   function init() {
+    document.head.appendChild(Object.assign(document.createElement('script'), { src: '/js/password-eye.js' }));
     document.querySelectorAll('[data-obm-cover]').forEach(function (el) { el.outerHTML = cover(); });
     document.querySelectorAll('[data-obm-slot]').forEach(function (el) {
       el.outerHTML = formHTML('slot', { title: el.dataset.title, sub: el.dataset.sub, short: el.hasAttribute('data-short') });
@@ -379,7 +382,7 @@
     }
     var si = box.querySelector('[data-signin]');
     si.onsubmit = function (ev) {
-      ev.preventDefault(); var st = si.querySelector('.status'), b = si.querySelector('button');
+      ev.preventDefault(); var st = si.querySelector('.status'), b = si.querySelector('[type=submit]');
       var email = si.elements.email.value.trim(), pw = si.elements.password.value;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !pw) { st.className = 'status err'; st.textContent = 'Enter your email and password.'; return; }
       b.disabled = true; st.className = 'status'; st.textContent = 'Signing in…';
