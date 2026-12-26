@@ -14,7 +14,10 @@ const FEATURES = 'ag_crm_features';
 // Fixed ids of the two entries on the Service menu (see supabase/migrations/20261225080000_ag_rentals.sql).
 export const OFF_THE_RACK = '0ff7e4ac-0000-4000-8000-000000000099', TAILORED = '0ff7e4ac-0000-4000-8000-000000000299';
 export const TEMPLATES = [['auto', 'Auto repair'], ['home', 'Home services'], ['salon', 'Hair salon'], ['lawn', 'Landscaping']];
-const SITE_STATUS = [['building', 'Being built'], ['live', 'Online'], ['paused', 'Paused']];
+// Tony, Dec 26, 2026: what AI Gents owns shows as AIGP. A lead site gets it once it is online (saved as 'live').
+const AIGP = 'AIGP (AI Gents Property)';
+const aigp = '<abbr class="crm-pill rent-aigp" title="AI Gents Property">AIGP</abbr>';
+const SITE_STATUS = [['building', 'Being built'], ['live', AIGP], ['paused', 'Paused']];
 const STATE = [['to_do', 'Not started'], ['in_progress', 'In progress'], ['live', 'Live'], ['planned', 'Planned'], ['unconfirmed', 'Not checked yet'], ['stopped', 'Stopped']];
 const label = (list, v) => (list.find(x => x[0] === v) || [v, v || ''])[1];
 const has = v => v !== null && v !== undefined;
@@ -57,7 +60,7 @@ export function leadSitesPage({ rows, escape: h, staffEmail }) {
   return '<div class="rent-item"><div class="rent-row rent-sites" role="row">' +
    '<span role="cell" class="rent-name">' + name + '<small>' + h([s.trade, s.domain, s.notes].filter(Boolean).join(' · ')) + '</small></span>' +
    cell('Area', s.area ? h(s.area) : '<span class="muted">Not set</span>') +
-   cell('Status', h(label(SITE_STATUS, s.status))) +
+   cell('Status', s.status === 'live' ? aigp : h(label(SITE_STATUS, s.status))) +
    cell('Contractor', f ? openClient(f, m, h) + ' <button type="button" class="link rent-quiet" data-rent-contractor="' + h(s.id) + '">Change</button>' : '<button type="button" class="link" data-rent-contractor="' + h(s.id) + '">+ Set contractor</button>') +
    cell('Rent', f ? h(cash(fees.monthly)) + '/mo' : '<span class="muted">None yet</span>') +
    cell('Leads', String(leads.length)) +
@@ -65,7 +68,7 @@ export function leadSitesPage({ rows, escape: h, staffEmail }) {
    '<span role="cell"><button type="button" class="link" data-rent-site="' + h(s.id) + '">Edit</button></span></div>' + list + '</div>';
  }).join('');
  const head = '<div class="rent-row rent-sites rent-head" role="row">' + ['Site', 'Area', 'Status', 'Contractor', 'Rent', 'Leads', 'Web address', ''].map(x => '<span role="columnheader">' + x + '</span>').join('') + '</div>';
- return '<div class="crm rent"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Digital Properties</h2><p class="muted">Lead sites we own. One contractor rents each site and gets its leads.</p></div><div class="crm-actions"><button type="button" class="btn small" data-rent-site="">+ Add a site</button></div></div>' +
+ return '<div class="crm rent"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Digital Properties</h2><p class="muted">Lead sites we own. One contractor rents each site and gets its leads. AIGP means AI Gents Property.</p></div><div class="crm-actions"><button type="button" class="btn small" data-rent-site="">+ Add a site</button></div></div>' +
   '<p class="rent-sum">' + [plural(sites.length, 'site'), rented + ' rented', cash(rent) + ' a month in rent', plural(all, 'lead') + ' received', cash(web) + ' a year in web addresses'].map(h).join('<i> · </i>') + '</p>' +
   '<section class="card">' + (sites.length ? '<div class="rent-table" role="table" aria-label="Lead sites">' + head + lines + '</div>' : '<p class="muted">No lead sites yet.</p>') + '</section>' +
   '<p class="tiny muted">Test requests are left out of the lead count. The rent is on the contractor\u2019s Services &amp; billing sheet. <a href="/digital-properties" target="_blank" rel="noopener">See the public page ↗</a></p></div>';
@@ -89,11 +92,11 @@ export function offTheRackPage({ rows, escape: h, staffEmail }) {
   h(cash(o.paid_cents) + ' paid ' + day(o.created_at) + ' · ' + (o.ends_at && o.subscription_status !== 'canceled' ? 'Ends ' + day(o.ends_at) : SUB[o.subscription_status] || o.subscription_status)) + (o.client_id ? ' <button type="button" class="link" data-view="crm" data-rent-client="ag_clients:' + h(o.client_id) + '">Open client</button>' : '') + '</span></li>';
  const fee = id => { const s = menu.get(id); return s ? '<li><span><strong>' + h(s.name) + '</strong><small>' + h(s.description || '') + '</small></span><span class="crm-line-side"><strong>' + h(priceText(s)) + '</strong></span></li>' : ''; };
  const count = k => on.filter(f => f.template_key === k).length;
- return '<div class="crm rent"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Off the Rack</h2><p class="muted">Ready-made website and Command Center templates that clients use for a monthly fee.</p></div><div class="crm-actions"><button type="button" class="btn small" data-rent-tpl="">+ Add a client</button></div></div>' +
+ return '<div class="crm rent"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>Off the Rack</h2><p class="muted">Ready-made website and Command Center templates that clients use for a monthly fee. AIGP means AI Gents Property.</p></div><div class="crm-actions"><button type="button" class="btn small" data-rent-tpl="">+ Add a client</button></div></div>' +
   '<p class="rent-sum">' + [plural(on.length, 'client'), cash(monthly) + ' a month'].map(h).join('<i> · </i>') + '</p>' +
   '<section class="card"><h3>Clients using a template</h3>' + (lines.length ? '<div class="rent-table" role="table" aria-label="Clients using a template">' + head + lines.map(row).join('') + '</div>' : '<p class="muted">No client is using a template yet.</p>') + '</section>' +
   (orders.length ? '<section class="card"><h3>Bought on the website</h3><ul class="crm-lines">' + orders.map(sale).join('') + '</ul></section>' : '') +
-  '<section class="card"><h3>Templates</h3><ul class="crm-lines">' + TEMPLATES.map(([k, l]) => '<li><span><strong><a href="/templates/demo?t=' + k + '" target="_blank" rel="noopener">' + h(l) + ' ↗</a></strong></span><span class="crm-line-side">' + plural(count(k), 'client') + '</span></li>').join('') + '</ul>' +
+  '<section class="card"><h3>Templates</h3><ul class="crm-lines">' + TEMPLATES.map(([k, l]) => '<li><span><strong><a href="/templates/demo?t=' + k + '" target="_blank" rel="noopener">' + h(l) + ' ↗</a></strong> ' + aigp + '</span><span class="crm-line-side">' + plural(count(k), 'client') + '</span></li>').join('') + '</ul>' +
   '<h3>Prices</h3><ul class="crm-lines">' + fee(OFF_THE_RACK) + fee(TAILORED) + '</ul><p class="tiny muted">Prices come from the <button type="button" class="link" data-view="services">Service menu</button>. <a href="/templates" target="_blank" rel="noopener">See the public page ↗</a></p></section></div>';
 }
 
