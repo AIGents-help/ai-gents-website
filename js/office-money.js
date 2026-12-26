@@ -21,7 +21,7 @@ const text = (list, v) => (list.find(x => x[0] === v) || [v, v || ''])[1];
 export const tiles = (list, h) => '<div class="crm-figures">' + list.map(([k, v, note]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong>' + (note ? '<small>' + h(note) + '</small>' : '') + '</div>').join('') + '</div>';
 export const clientLink = (key, name, h) => key ? '<button type="button" class="link" data-view="crm" data-money-client="' + h(key) + '">' + h(name) + '</button>' : h(name);
 // cells are ready-made HTML
-export const table = (heads, lines, h) => '<div class="metrics-table money-table"><table><thead><tr>' + heads.map(x => '<th>' + h(x) + '</th>').join('') + '</tr></thead><tbody>' + lines.map(l => '<tr>' + l.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+export const table = (heads, lines, h) => '<div class="metrics-table money-table"><table><thead><tr>' + heads.map(x => '<th>' + h(x) + '</th>').join('') + '</tr></thead><tbody>' + lines.map(l => '<tr>' + l.map((c, i) => c ? '<td data-l="' + h(heads[i]) + '">' + c + '</td>' : '<td class="is-empty"></td>').join('') + '</tr>').join('') + '</tbody></table></div>';
 export const missingPage = (title, h) => '<div class="crm"><div class="section-head"><div><p class="eyebrow">AI Gents</p><h2>' + h(title) + '</h2></div></div><section class="card"><p class="muted">This page is built but not switched on yet. Its database tables still have to be added.</p></section></div>';
 
 // Real clients only: our own brands and test records never count as somebody who pays us.
