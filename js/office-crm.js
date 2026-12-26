@@ -202,6 +202,7 @@ function profileFrom(members, rows, settingsRows) {
 // ---------- Rendering ----------
 const state = { filter: 'everyone', pill: '', owner: '', category: '', brand: '', sort: 'recent', q: '', open: null, showMatches: false };
 export function crmSetOpen(recordKey) { state.open = recordKey || null; }
+export function crmOpenKey() { return state.open || ''; }
 
 const statusBadge = (s, h) => '<span class="crm-status crm-status-' + h(s) + '">' + h(STATUS[s] || s) + '</span>';
 const pillHtml = (p, h) => '<span class="crm-pill crm-pill-' + h(p[1]) + '">' + h(p[0]) + '</span>';

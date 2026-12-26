@@ -69,7 +69,7 @@ function promoDialog({ supabase, rows, h, notify, reload, promo = null, copy = f
    '<label class="form-field" data-end="date">End date and time<input type="datetime-local" name="ends" value="' + local(p.ends_at && !copy ? p.ends_at : start.getTime() + 7 * DAY) + '"></label></div></fieldset>' +
   '<fieldset><legend>How many clients</legend><label class="form-field">Stop after this many clients (blank for no limit)<input type="number" name="max_clients" min="1" max="100000" step="1" value="' + h(p.max_clients ?? '') + '"></label></fieldset>' +
   '<fieldset><legend>On the website</legend><div class="promo-checks">' + check('show_banner', 'Show a banner at the top of every page', p.show_banner) + check('show_countdown', 'Count down to the end in the banner', p.show_countdown) + check('show_spots', 'Show how many spots are left', p.show_spots) + '</div>' +
-   '<label class="form-field">Banner words (optional)<input name="headline" maxlength="160" value="' + h(p.headline || '') + '" placeholder="Google Review Kick-Start is $299 for our first 10 clients"></label></fieldset>' +
+   '<label class="form-field">Banner words (optional)<input name="headline" maxlength="160" value="' + h(p.headline || '') + '" placeholder="Spring special: save on a new website"></label></fieldset>' +
   '<div class="promo-preview svc-wide" aria-live="polite" data-preview></div>' +
   '<div class="dialog-buttons">' + (!isNew && !features.some(f => f.promotion_id === p.id) ? '<button type="button" class="btn alt danger" data-delete>Delete</button>' : '') + '<button type="button" class="btn alt" data-cancel>Cancel</button><button type="submit" class="btn">' + (isNew ? 'Save and switch on' : 'Save') + '</button></div></form></div>';
  document.body.appendChild(el);
