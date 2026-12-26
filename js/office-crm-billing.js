@@ -238,10 +238,11 @@ export function billingSection(p, rows, h, section) {
   return '<li><span><strong>' + h(i.label) + '</strong><small>' + (m ? 'Monthly' : 'One time') + '</small></span><span class="crm-line-side"><strong>' + h(has(c) ? cash(c) + (m ? '/mo' : '') : 'no price') + '</strong> <button type="button" class="link" data-crm-value-edit="' + h(i.id) + '">Edit</button></span></li>';
  }).join('') + '</ul>' : '';
 
+ const keys = p.records.map(r => r.key), got = (rows.ag_payments || []).filter(x => keys.includes(x.profile_key));
  const fact = (k, v) => v ? '<div><dt>' + h(k) + '</dt><dd>' + h(v) + '</dd></div>' : '';
  const warn = t.charge.monthly && !autopayOn ? '<p class="bill-warn">Auto-pay is not on yet' + (info.monthly_starts ? '. The monthly fee starts ' + h(day(info.monthly_starts)) : '') + '.</p>' : '';
  const infoHtml = warn + (d.info ? '<dl class="crm-facts">' + fact('Bill to', info.bill_to) + fact('Contact', info.contact_name) + fact('Email', info.email) + fact('Phone', info.phone) + fact('Address', info.address) +
-  fact('How they pay', label(PAY, info.pay_method)) + fact('Auto-pay', label(AUTOPAY, info.autopay)) + fact('Setup paid', day(info.setup_paid_on)) + fact('Monthly fee starts', day(info.monthly_starts)) +
+  fact('How they pay', label(PAY, info.pay_method)) + fact('Auto-pay', label(AUTOPAY, info.autopay)) + fact('Setup paid', day(info.setup_paid_on)) + fact('Received so far', got.length ? cash(got.reduce((t, x) => t + Number(x.amount_cents), 0)) + ', last on ' + day(got.map(x => x.paid_on).sort().pop()) : '') + fact('Monthly fee starts', day(info.monthly_starts)) +
   fact('Stripe customer', info.stripe_customer_id) + fact('Notes', info.notes) + '</dl>' : '<p class="tiny muted">No billing details yet.</p>') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-info-edit>' + (d.info ? 'Edit billing details' : '+ Add billing details') + '</button></div>';
 

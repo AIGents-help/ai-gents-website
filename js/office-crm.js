@@ -313,7 +313,7 @@ function siteLink(raw, h) {
 
 function section(id, title, count, body, { open = false, tab = null, tabLabel = '' } = {}, h) {
  return '<details class="crm-section" data-crm-section="' + h(id) + '"' + (open ? ' open' : '') + '><summary><span>' + h(title) + '</span>' + (count !== null ? '<span class="crm-count">' + h(count) + '</span>' : '') + '</summary><div class="crm-section-body">' + body +
-  (tab ? '<p class="crm-tab-link"><button type="button" class="link" data-view="' + h(tab) + '">Open the full ' + h(tabLabel) + ' tools →</button></p>' : '') + '</div></details>';
+  (tab ? '<p class="crm-tab-link"><button type="button" class="link" data-view="' + h(tab) + '">Open the full ' + h(tabLabel) + ' page →</button></p>' : '') + '</div></details>';
 }
 const line = (main, sub, side = '') => '<li><span><strong>' + main + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + (side ? '<span class="crm-line-side">' + side + '</span>' : '') + '</li>';
 
@@ -400,7 +400,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
    .map(([k, v]) => '<div><span>' + h(k) + '</span><strong>' + h(v) + '</strong></div>').join('') + '</div>';
   (overdue.length ? out : more).push(section('invoices', 'Stripe invoices', p.invoices.length + ' invoice' + (p.invoices.length > 1 ? 's' : ''), figures + '<ul class="crm-lines">' + p.invoices.map(i =>
    line(h(i.invoice_number || i.description || 'Invoice') + (i.project_id ? ' · ' + h(p.projects.find(x => x.id === i.project_id)?.title || '') : ''), h(i.status || 'draft') + (i.due_date ? ' · due ' + h(day(i.due_date + 'T12:00:00')) : '') + ' · created ' + h(day(i.created_at)) + (i.stripe_livemode === false ? ' · test mode' : ''),
-    h(cash(i.amount_cents, i.currency)) + (/^https:\/\//.test(i.hosted_invoice_url || '') ? ' <a class="link" href="' + h(i.hosted_invoice_url) + '" target="_blank" rel="noopener">View</a>' : ''))).join('') + '</ul>', { open: overdue.length > 0, tab: 'invoices', tabLabel: 'Billing' }, h));
+    h(cash(i.amount_cents, i.currency)) + (/^https:\/\//.test(i.hosted_invoice_url || '') ? ' <a class="link" href="' + h(i.hosted_invoice_url) + '" target="_blank" rel="noopener">View</a>' : ''))).join('') + '</ul>', { open: overdue.length > 0, tab: 'money', tabLabel: 'Billing & Accounting' }, h));
  }
  if (p.course.length) more.push(section('course', 'Online course', p.course.map(c => (c.progress_pct || 0) + '%').join(', '), '<ul class="crm-lines">' + p.course.map(c =>
   line(h([c.first_name, c.last_name].filter(Boolean).join(' ') || c.email), h(c.lead_magnet || 'Course') + ' · ' + h(c.progress_pct || 0) + '% done' + ((c.modules_completed || []).length ? ' · ' + h(c.modules_completed.length) + ' modules' : '') + (c.completed_at ? ' · finished ' + h(day(c.completed_at)) : '') + (c.last_active_at ? ' · last active ' + h(day(c.last_active_at)) : '') + ' · ' + h(c.email || ''), (c.certificate_id ? 'Certificate ' : '') + select('data-crm-sub-status', c.id, SUB_STATUSES, c.status, 'Email list status', h))).join('') + '</ul>', {}, h));
