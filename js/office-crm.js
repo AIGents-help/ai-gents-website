@@ -332,11 +332,17 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const out = [];
  const edits = [...p.clients.map(c => '<button type="button" class="btn alt small" data-crm-edit-client="' + h(c.id) + '">Edit client details' + (p.clients.length > 1 ? ' (' + h(c.company) + ')' : '') + '</button>'),
   ...p.prospects.map(x => '<button type="button" class="btn alt small" data-crm-edit-prospect="' + h(x.id) + '">Edit prospect details' + (p.prospects.length > 1 ? ' (' + h(x.business_name) + ')' : '') + '</button>')].join('');
- const docsHtml = (p.docs.length ? '<ul class="crm-lines">' + p.docs.map(d => line(h(d.file_name), h(kb(d.size_bytes)) + ' · added ' + h(day(d.created_at)) + (d.notes ? ' · ' + h(d.notes) : ''),
+ // Finished AI Check reports show here by themselves, read live from the scan (no second copy to keep in step).
+ const reports = p.scans.filter(x => x.status === 'done').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+ const docCount = p.docs.length + reports.length;
+ const reportLines = reports.map(x => line('AI visibility report' + (x.grade ? ' · grade ' + h(x.grade) + ' (' + h(x.score) + '/100)' : ''),
+   'doesaipromoteme.com scan · ' + h(day(x.created_at)) + (x.unlocked_at ? '' : ' · no email given, so the link opens the short version'),
+   '<a class="link" href="' + REPORT + h(x.id) + '" target="_blank" rel="noopener">Open</a>')).join('');
+ const docsHtml = (docCount ? '<ul class="crm-lines">' + reportLines + p.docs.map(d => line(h(d.file_name), h(kb(d.size_bytes)) + ' · added ' + h(day(d.created_at)) + (d.notes ? ' · ' + h(d.notes) : ''),
    '<button type="button" class="link" data-crm-doc-open="' + h(d.id) + '">Open</button><button type="button" class="link danger" data-crm-doc-remove="' + h(d.id) + '">Remove</button>')).join('') + '</ul>' : '<p class="tiny muted">No documents yet.</p>') +
   '<form class="crm-doc-upload" data-crm-doc-upload><label class="form-field">Add a document (up to 10 MB)<input type="file" name="file" required></label><label class="form-field">Note (optional)<input name="notes" maxlength="1000" placeholder="e.g. Signed scope, Dec 19"></label><button type="submit" class="btn small">Upload</button></form>' +
   '<p class="tiny muted">Staff only. Clients never see these files, even if they have a portal login.</p>';
- const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
+ const docsSection = section('documents', 'Documents', docCount, docsHtml, { open: docCount > 0 }, h);
  const toolkit = section('investigate', 'Investigation toolkit · staff only', p.runs.length ? p.runs.length + ' deep check' + (p.runs.length > 1 ? 's' : '') : 'not run yet', investigatePanel({ p, rows, h }), {}, h);
  // Same layout for every client, in the order Tony and Soni use it day to day: tasks, billing,
  // documents, brand library. Contact and notes are in the card at the top. Everything else sits under "More" and only

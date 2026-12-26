@@ -73,6 +73,11 @@ alter table public.ai_visibility_scans enable row level security; -- staff read/
 -- ag_notifications_category_check now includes 'scan'.
 ```
 
+## Where scans show in The Office
+
+- **AI Checks** in the menu lists every scan. **CRM profile** opens that business in the CRM.
+- **CRM**: each scanned business gets a profile by itself (`buildProfiles` in `js/office-crm.js` reads `ai_visibility_scans`). It joins an existing profile when the name, website or email matches; otherwise it is a new prospect. Finished reports are listed under **Documents**, read live from the scan.
+
 ## Resending a report (staff only)
 
 Prospects cannot resend or recover their own report. That's on purpose (Tony's decision): they contact us, which is a chance to resell them. In The Office, go to **AI Checks**. It lists every scan. **Copy link** copies the report URL. **Resend email** emails the link to the stored email, or to any email you type. That runs the `ai-check-resend` edge function (verify_jwt on), which checks `ag_staff`, unlocks the report if it was still gated, and counts resends (`resend_count`, `last_resent_at`).
