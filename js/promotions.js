@@ -5,7 +5,8 @@
 //   <span data-promo-note="SERVICE_ID" hidden></span>       "Sale ends Jan 5, 5:00 PM · 7 spots left"
 (() => {
   const URL_ = 'https://apcvfezfmegqqjuonrgl.supabase.co/rest/v1/rpc/ag_public_promotions', KEY = 'sb_publishable_zV6w0DBZzfe4oX2OCSYZmg_dp1OvBn0';
-  const load = () => fetch(URL_, { headers: { apikey: KEY } }).then(r => { if (!r.ok) throw new Error('prices ' + r.status); return r.json(); });
+  // PREVIEW ONLY: use the practice copy in this browser instead of the database.
+  const load = () => location.hostname !== 'aigents.help' ? import('/promo-preview/store.js').then(m => m.publicPrices()) : fetch(URL_, { headers: { apikey: KEY } }).then(r => { if (!r.ok) throw new Error('prices ' + r.status); return r.json(); });
   const usd = c => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
   const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
   const has = v => v !== null && v !== undefined;
