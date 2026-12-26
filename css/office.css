@@ -517,6 +517,12 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-line-side{color:#e5cf9f;font-weight:600;white-space:nowrap}
 .crm-back{margin:0 0 10px;padding-left:0}
 .crm-profile-head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:14px}
+/* Contact card: the main details always show, and the notes and next step fold away under them */
+.crm-contact{margin-bottom:14px}
+.crm-contact .crm-facts{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-top:14px}
+.crm-contact .crm-section{margin:0;background:transparent}
+@media(max-width:900px){.crm-contact .crm-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.crm-contact .crm-facts{grid-template-columns:minmax(0,1fr)}}
 .crm-profile-head h2{margin-bottom:4px}
 .crm-head-side{max-width:360px}
 .crm-section{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin:0 0 10px}
