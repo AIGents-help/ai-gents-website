@@ -12,7 +12,7 @@ Rules worth knowing:
 - What a client owes follows the prices on their CRM record. A month is paid once any payment is recorded for it.
 - Each kind of money is counted once: typed payments, paid merchandise sales, paid AI Scans, live website orders (first payment only) and paid live Stripe invoices. If Stripe invoices are ever switched on, don't also type those payments in.
 - Repeating expenses count themselves on every due date. For a price change, stop the old one and add a new one.
-- Stock is the sum of `ag_merch_moves.quantity`. Buying stock counts as money out by itself.
+- Stock is the sum of `ag_merch_moves.quantity`. An item with colors (`ag_billable_items.variants`) also keeps one count per color (`ag_merch_moves.variant`). Buying stock counts as money out by itself.
 - Custom items are made to order. One order writes two `ag_merch_moves` rows with the same `order_id`: what it cost us and what we charged. Undo removes both.
 - An item without a price stays off the Service menu. AI Gents' own merch starts off it too.
 - A client's CRM profile has a Merchandise block (`merchSection`). It reads and writes the same rows as the Merchandise page, so an order is entered once.
