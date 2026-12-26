@@ -16,7 +16,6 @@
   const agreement = () => { const p = prices[val('plan')]; return 'I agree to pay ' + (p.setup ? usd(p.setup + p.monthly) + ' plus sales tax today, then ' : '') + usd(p.monthly) + ' plus sales tax every month until I cancel.'; };
 
   const paint = () => {
-    document.querySelectorAll('[data-price]').forEach(el => { const [plan, k] = el.dataset.price.split('.'); el.textContent = usd(prices[plan][k]); });
     const p = prices[val('plan')];
     document.getElementById('order-today').textContent = checkout ? 'Today: ' + usd(p.setup + p.monthly) + ' plus sales tax' + (p.setup ? ' (' + usd(p.setup) + ' setup and ' + usd(p.monthly) + ' for the first month)' : ' for the first month') : (p.setup ? usd(p.setup) + ' setup, then ' : '') + usd(p.monthly) + ' a month, plus sales tax';
     document.getElementById('order-later').textContent = checkout ? 'Then ' + usd(p.monthly) + ' plus sales tax every month. It renews by itself on the same card until you cancel.' : 'Nothing is charged now. We write back to you first.';
@@ -31,6 +30,13 @@
   form.querySelectorAll('[name=plan]').forEach(r => r.addEventListener('change', paint));
   document.querySelectorAll('[data-plan]').forEach(a => a.addEventListener('click', () => { form.elements.plan.value = a.dataset.plan; paint(); }));
   paint();
+  // The prices on the page come from js/promotions.js. When a promotion starts or ends while the page is open, this form follows.
+  const IDS = { off_the_rack: '0ff7e4ac-0000-4000-8000-000000000099', tailored: '0ff7e4ac-0000-4000-8000-000000000299' };
+  addEventListener('aigents:prices', e => {
+    const next = {};
+    for (const [plan, id] of Object.entries(IDS)) { const s = e.detail[id], now = s && (s.sale || s); if (!now) return; next[plan] = { setup: now.once || 0, monthly: now.monthly || 0 }; }
+    prices = next; paint();
+  });
   call('template-checkout', { action: 'status' }).then(d => { if (d.prices) prices = d.prices; checkout = d.ready ? d.mode : ''; paint(); }).catch(() => {});
 
   form.addEventListener('submit', async event => {

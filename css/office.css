@@ -853,3 +853,20 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-lines small.acct-needs{color:#e5cf9f}
 .stats-figures small{margin-top:2px}
 .stats-gaps{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}.stats-gaps strong{color:inherit;font-weight:600}
+
+/* Promotions (js/office-promotions.js) */
+.promos .card{margin-bottom:14px}.promo-group{margin:26px 0 10px}
+.promo-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.promo-top h3{margin:0}.promo-top p{margin:4px 0 0;color:#e5cf9f}
+.promo-facts{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0;color:var(--muted);font-size:14px}
+.promos progress{width:100%;height:6px;accent-color:var(--gold);margin:0 0 8px}
+.promos s,.promo-preview s,.bill-std s{color:var(--muted);font-weight:400}
+.promo-is-off,.promo-is-ended{opacity:.75}
+.promo-dialog fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px;min-width:0;grid-column:1/-1}.promo-dialog legend{padding:0 6px;font-weight:600}
+.promo-dialog [hidden]{display:none!important}
+.promo-pick{max-height:230px;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}
+.promo-item{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 2px;font-size:14px;cursor:pointer}.promo-item input{width:16px;height:16px;margin:0;accent-color:var(--gold)}.promo-item small{color:var(--muted)}
+.promo-checks{display:grid;gap:10px;justify-items:start}.promo-checks .svc-switch{white-space:normal}
+.promo-preview{border:1px solid #53472f;border-radius:10px;padding:12px 14px;background:#201c14}.promo-preview p{margin:0}
+.promo-error{grid-column:1/-1}
+.bill-std .bill-promo{display:block;font-size:11px;color:#e5cf9f}
+.svc-price .svc-sale{display:block;font-weight:400;font-size:12px;color:#a9d9b8}

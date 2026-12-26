@@ -403,3 +403,13 @@
 @media(max-width:920px){.project-card.banner-card{grid-template-columns:1fr;gap:30px;padding:26px}}
 @media(max-width:480px){.banner-shot b{font-size:.6rem;padding:4px 6px}}
 @media(prefers-reduced-motion:reduce){.banner-shot{transition:none}.banner-card:hover .banner-shot:nth-child(4),.banner-card:focus-visible .banner-shot:nth-child(4){transform:rotate(-2deg)}}
+
+/* Promotions (js/promotions.js) */
+.promo-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 18px;position:relative;padding:11px 48px;background:var(--gold);border-bottom:1px solid #16120a55;color:#16120a;font:500 .95rem/1.4 var(--sans);text-align:center}
+.promo-clock{font-variant-numeric:tabular-nums;font-weight:600}
+.promo-close{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;color:inherit;font-size:1.4rem;line-height:1;cursor:pointer}
+.promo-was{opacity:.65;font-weight:400}
+.promo-now{font-weight:700;color:var(--white)}
+.promo-note{display:block;margin-top:6px;font:500 .85rem/1.4 var(--sans);letter-spacing:.02em;text-transform:none;color:var(--white)}
+.promo-note[hidden]{display:none}
+[data-promo-price] .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

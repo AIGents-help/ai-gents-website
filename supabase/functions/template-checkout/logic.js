@@ -36,11 +36,14 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
 
   // The Service menu is the one place prices are set. An entry that is switched off can't be bought.
   const menuPrices = async () => {
-    const rows = await db.menu(Object.values(ITEMS)), out = {};
+    const [rows, sales] = await Promise.all([db.menu(Object.values(ITEMS)), db.sales()]), out = {};
     for (const [plan, id] of Object.entries(ITEMS)) {
       const s = rows.find(x => x.id === id);
       if (!s || s.active === false || !(Number(s.monthly_cents) > 0)) return null;
-      out[plan] = { setup: Number(s.price_cents) || 0, monthly: Number(s.monthly_cents) };
+      // A running promotion (ag_public_promotions) sets both amounts. The monthly price they sign up at is the one that renews.
+      const sale = sales?.[id]?.sale;
+      out[plan] = sale ? { setup: Number(sale.once) || 0, monthly: Number(sale.monthly) || 0, promotion: String(sale.promotion) } : { setup: Number(s.price_cents) || 0, monthly: Number(s.monthly_cents) };
+      if (!(out[plan].monthly > 0)) return null; // nothing to renew: take it as an order request instead
     }
     return out;
   };
@@ -96,7 +99,7 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
     const sub = s.subscription && typeof s.subscription === 'object' ? s.subscription : null;
     const out = await db.record({ session_id: s.id, livemode: s.livemode, plan: m.plan, template_key: m.template, business: m.business, trade: m.trade, contact_name: m.name, phone: m.phone,
       email: s.customer_details?.email || s.customer_email || m.email, setup_cents: Number(m.setup_cents) || 0, monthly_cents: Number(m.monthly_cents), paid_cents: Number(s.amount_total) || 0,
-      customer: typeof s.customer === 'string' ? s.customer : s.customer?.id, subscription: sub?.id || (typeof s.subscription === 'string' ? s.subscription : ''), subscription_status: sub?.status || 'active', agreed_text: m.agreed });
+      customer: typeof s.customer === 'string' ? s.customer : s.customer?.id, subscription: sub?.id || (typeof s.subscription === 'string' ? s.subscription : ''), subscription_status: sub?.status || 'active', agreed_text: m.agreed, promotion: m.promotion || '' });
     if (!out.order.mailed_at) {
       try { await sendSaleMail(out.order); await db.patch(out.order.id, { mailed_at: new Date().toISOString() }); }
       catch (e) { log('sale email', String(e?.message || e)); }
@@ -149,7 +152,7 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
       if (!prices || !keyFor(mode)) return answer(503, { error: 'Checkout is not on yet' });
       if (String(b.website || '').trim()) return answer(400, { error: 'Could not start' });
       const plan = ITEMS[b.plan] ? b.plan : '', template = TEMPLATES[b.template] ? b.template : '', p = prices[plan];
-      const m = { source: 'off_the_rack', plan, template, business: clip(b.business, 200), trade: clip(b.trade, 160), name: clip(b.name, 120), phone: clip(b.phone, 30), email: clip(b.email, 200).toLowerCase(), agreed: clip(b.agreed, 480), setup_cents: String(p?.setup ?? 0), monthly_cents: String(p?.monthly ?? 0) };
+      const m = { source: 'off_the_rack', plan, template, business: clip(b.business, 200), trade: clip(b.trade, 160), name: clip(b.name, 120), phone: clip(b.phone, 30), email: clip(b.email, 200).toLowerCase(), agreed: clip(b.agreed, 480), setup_cents: String(p?.setup ?? 0), monthly_cents: String(p?.monthly ?? 0), ...(p?.promotion ? { promotion: p.promotion } : {}) };
       if (!plan || !template || !m.business || !m.name || !m.phone || !m.agreed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) return answer(400, { error: 'Missing details' });
       if (Number(b.shown?.setup) !== p.setup || Number(b.shown?.monthly) !== p.monthly) return answer(409, { error: 'Price changed', prices });
       const monthly = await priceId(mode, plan, 'monthly', p.monthly), setup = p.setup ? await priceId(mode, plan, 'setup', p.setup) : null;

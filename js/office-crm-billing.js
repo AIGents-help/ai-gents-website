@@ -3,6 +3,7 @@
 // Amounts only: nothing here charges, invoices or contacts anyone. No card or bank numbers are
 // ever stored (the database rejects long runs of digits in the billing text fields). Staff only.
 import { menuItems, menuGroups, priceText, toCents, dollars, toHours, hoursText, costOf, wageCents } from '/js/office-services.js';
+import { PROMOS, saleNow } from '/js/promo-price.js';
 import { tasksOnTick, tasksOnUntick, monthlyTasks, serviceProgress } from '/js/office-service-tasks.js';
 
 export const FEATURES = 'ag_crm_features', BILLING = 'ag_crm_billing';
@@ -46,10 +47,18 @@ function stdFee(f, menuById) {
 // The standard price as it is saved on a client's row.
 const stdColumns = std => std.once !== null ? { charge: 'own', charge_cents: std.once, charge_period: 'one_time', monthly_charge_cents: std.monthly }
  : { charge: 'own', charge_cents: std.monthly, charge_period: 'monthly', monthly_charge_cents: null };
+// What a client gets when a service is added while a promotion is on: its sale price and the promotion it came from, or null.
+export function saleColumns(rows, item) {
+ const sale = item && saleNow(item, rows[PROMOS], rows[FEATURES]); if (!sale) return null;
+ return { ...stdColumns({ once: has(sale.once) ? sale.once * Math.max(1, Number(item.min_quantity) || 1) : null, monthly: sale.monthly }), special_case: false, promotion_id: sale.promo.id };
+}
+const promoName = (rows, id) => (rows[PROMOS] || []).find(p => p.id === id)?.name || 'Promotion';
+const rowPrice = f => [has(f.charge_cents) ? cash(f.charge_cents) + per(f.charge_period) : '', has(f.monthly_charge_cents) ? cash(f.monthly_charge_cents) + '/mo' : ''].filter(Boolean).join(' + ');
 // Special case is one switch per client. Off: a menu service bills the menu's current price, so a menu
 // change reaches the client. On: a service with a price typed for this client bills that instead.
 // Typed prices stay saved while the switch is off. Services not on the menu always bill their own price.
-const followsMenu = (f, menuById) => !(f.clientSpecial && f.special_case) && !!stdFee(f, menuById);
+// A price from a promotion (promotion_id) is theirs to keep, with the switch on or off.
+const followsMenu = (f, menuById) => !f.promotion_id && !(f.clientSpecial && f.special_case) && !!stdFee(f, menuById);
 // The row at what it bills now, and the saved form of a price typed over it. A typed price equal to
 // the standard one is saved as standard, so it keeps following the menu.
 const billedAs = (f, menuById) => followsMenu(f, menuById) ? { ...f, ...stdColumns(stdFee(f, menuById)) } : f;
@@ -174,12 +183,16 @@ function serviceRow(f, d, h) {
  const billed = twoPart && period === 'one_time' ? 'both' : period, choices = offerBoth ? [['both', BOTH], ...BILLED] : BILLED;
  const field = (attr, value, what, before = '', after = '') => '<span class="bill-money">' + before + '$<input type="text" inputmode="decimal" ' + attr + '="' + h(f.id) + '" value="' + h(value) + '" aria-label="' + h(what + ' ' + f.label) + '"' + off + '>' + after + '</span>';
  const price = field('data-bill-charge', amt, 'What we charge for') + (twoPart ? field('data-bill-charge-mo', dollars(b.monthly_charge_cents), 'Monthly amount for', '+', '/mo') : '');
+ // A promotion price, with a way back to the standard one; or the sale on now, for a service not finished yet.
+ const sale = on && !d.ours && std && !f.promotion_id && ['to_do', 'planned', 'in_progress'].includes(f.status) && followsMenu(f, d.menuById) ? saleColumns(d.rows, std.item) : null;
+ const promo = f.promotion_id && std ? '<s>' + h(stdPrice(std)) + '</s> <strong>' + h(rowPrice(f)) + '</strong><span class="bill-promo">' + h(promoName(d.rows, f.promotion_id)) + '</span>' + (on ? '<button type="button" class="link" data-bill-promo-off="' + h(f.id) + '">Use standard price</button>' : '')
+  : sale ? h(stdPrice(std)) + '<button type="button" class="link" data-bill-promo-on="' + h(f.id) + '">Use sale price, ' + h(rowPrice(sale)) + '</button>' : '';
  return '<div class="bill-row bill-svc' + (on ? '' : ' is-stopped') + '" role="row">' +
   '<span role="cell" class="bill-tick"><input type="checkbox" data-bill-svc-toggle="' + h(f.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + h((on ? 'Providing and billing ' : 'Start again: ') + f.label) + '"></span>' +
   '<span role="cell" class="bill-name">' + name + '<span class="bill-meta"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span>' + liveHint(f, d, h) +
    ' <button type="button" class="link bill-edit" data-bill-feature-edit="' + h(f.id) + '">Edit</button></span></span>' +
   '<span role="cell" data-l="Our cost" class="bill-cost">' + costHtml(f, d, h) + '</span>' +
-  '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special || d.ours ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
+  '<span role="cell" data-l="Standard price" class="bill-std">' + (promo ? promo : std ? h(stdPrice(std)) : (d.special || d.ours ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
   (d.special ? '<span role="cell" data-l="Special price" class="bill-charge">' + price + '</span>' : '') +
   '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + choices.map(([v, l]) => '<option value="' + v + '"' + (v === billed ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + (d.ours ? 'Not billed' : h(stdBilled(std))) + '</span>') + '</span></div>';
 }
@@ -218,7 +231,7 @@ export function billingSection(p, rows, h, section) {
  const offered = d.menu.filter(s => s.active !== false), have = offered.filter(s => using.has(s.id)).length, onRow = id => active.find(f => f.billable_item_id === id);
  const menuHtml = offered.length ? '<details class="bill-fold bill-menu"' + (menuBox.openFor === p.key ? ' open' : '') + '><summary>Service menu (' + offered.length + ')' + (have ? ': ' + have + ' ticked' : '') + '</summary>' + menuGroups(offered).map(([g, items]) =>
   '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => using.has(s.id) ? '<li class="is-on" data-menu-item="' + h(s.id) + '"><label><input type="checkbox" checked data-bill-svc-toggle="' + h(onRow(s.id).id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>' : '<li data-menu-item="' + h(s.id) + '"><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
-  '<p class="tiny muted">' + (ours ? 'Ticking a service adds it and its tasks, marked not started. It is never billed.' : 'Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list.') + ' Untick one to take it off; it is kept under Stopped.</p></details>' : '';
+  '<p class="tiny muted">' + (ours ? 'Ticking a service adds it and its tasks, marked not started. It is never billed.' : 'Ticking a service adds it at its standard price, or its sale price while a promotion is on, marked not started. For a different price, tick Special case above the list.') + ' Untick one to take it off; it is kept under Stopped.</p></details>' : '';
  // Charge lines from before services carried their own charges.
  const fees = d.charges.length ? '<h4 class="bill-h">Other charges</h4><ul class="crm-lines bill-charges">' + d.charges.map(i => {
   const c = chargeOf(i, d.menuById), m = i.billing === 'monthly';
@@ -356,6 +369,13 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
    notify(c.checked ? 'Special prices are on for ' + prof.name + '.' : prof.name + ' is on standard prices. Tick Special case again to bring the special prices back.'); await reload();
   } else { c.checked = !c.checked; c.disabled = false; }
  });
+ root.querySelectorAll('[data-bill-promo-off],[data-bill-promo-on]').forEach(b => b.onclick = async () => {
+  const off = b.dataset.billPromoOff, f = d.features.find(x => x.id === (off || b.dataset.billPromoOn)), std = f && stdFee(f, d.menuById); if (!std) return;
+  const row = off ? { ...stdColumns(std), special_case: false, promotion_id: null } : saleColumns(rows, std.item);
+  if (!row) { notify('That promotion has just ended.'); await reload(); return; }
+  b.disabled = true;
+  if (await run('Could not save', () => supabase.from(FEATURES).update({ ...row, updated_at: new Date().toISOString() }).eq('id', f.id))) { notify(f.label + (off ? ': standard price, ' + stdPrice(std) + '.' : ': sale price, ' + rowPrice(row) + '. They keep it after the promotion ends.')); await reload(); } else b.disabled = false;
+ });
  // The typed price and how it is billed, edited right in the row. Only this client changes, never the menu.
  const savePrice = async (el, f, change, said) => {
   el.disabled = true;
@@ -368,7 +388,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   if (raw && c === null) { notify('Please enter an amount, like 100 or 99.50.'); inp.value = dollars(billedAs(f, d.menuById)[col]); return; }
   if (!raw && std) { // Cleared: back to the standard price, only this part of it when the service has a setup and a monthly price.
    const now = stdColumns(std), one = col === 'monthly_charge_cents' || billedAs(f, d.menuById).charge_period === now.charge_period;
-   return savePrice(inp, f, one ? { [col]: now[col] } : now, f.label + ': standard price is ' + stdPrice(std) + '.');
+   return savePrice(inp, f, one ? { [col]: now[col] } : { ...now, ...(f.promotion_id ? { promotion_id: null } : {}) }, f.label + ': standard price is ' + stdPrice(std) + '.');
   }
   return savePrice(inp, f, { [col]: raw ? c : col === 'charge_cents' ? 0 : null }, f.label + ': ' + cash(c) + sfx + '.');
  });
@@ -390,7 +410,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   const s = d.menuById.get(c.dataset.billSvcAdd); if (!s) return;
   c.disabled = true;
   const once = has(s.price_cents) ? Number(s.price_cents) : null, mo = has(s.monthly_cents) ? Number(s.monthly_cents) : null;
-  const std = stdFee({ billable_item_id: s.id }, d.menuById);
+  const std = stdFee({ billable_item_id: s.id }, d.menuById), sale = d.ours ? null : saleColumns(rows, s);
   const site = (prof.websites || []).find(Boolean);
   const url = site && /website|hosting|demo/i.test(s.name) ? normUrl(site).url : null;
   const old = d.features.find(f => f.status === 'stopped' && f.billable_item_id === s.id);
@@ -399,10 +419,10 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   else {
    const res = await supabase.from(FEATURES).insert({ profile_key: anchor, label: s.name, status: 'to_do', billable_item_id: s.id, work_url: url,
     cost_period: has(s.price_cents) || !has(s.monthly_cents) ? 'one_time' : 'monthly',
-    ...(std ? stdColumns(std) : { charge: 'own', charge_cents: 0, charge_period: 'one_time' }), sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
+    ...(sale || (std ? stdColumns(std) : { charge: 'own', charge_cents: 0, charge_period: 'one_time' })), sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
    if (res?.error) notify('Could not add: ' + res.error.message); else feature = res.data;
   }
-  if (feature) { const extra = await syncTasks(feature, true); notify(d.ours ? s.name + ' added. Our own site, so it is not billed.' + extra : s.name + (d.special && feature.special_case ? ' is back, at its special price for this client.' : ' added at ' + (std ? 'the standard price, ' + stdPrice(std) : '$0') + '. ' + (d.special ? 'Type a special price in its row if it differs.' : 'For a different price, tick Special case above the list.')) + extra); await reload(); }
+  if (feature) { const extra = await syncTasks(feature, true); notify(d.ours ? s.name + ' added. Our own site, so it is not billed.' + extra : feature.promotion_id ? s.name + ' added at its promotion price, ' + rowPrice(feature) + ' (' + promoName(rows, feature.promotion_id) + '). They keep it after the promotion ends.' + extra : s.name + (d.special && feature.special_case ? ' is back, at its special price for this client.' : ' added at ' + (std ? 'the standard price, ' + stdPrice(std) : '$0') + '. ' + (d.special ? 'Type a special price in its row if it differs.' : 'For a different price, tick Special case above the list.')) + extra); await reload(); }
   else { c.checked = false; c.disabled = false; }
  });
  root.querySelector('[data-bill-info-edit]')?.addEventListener('click', () => {
