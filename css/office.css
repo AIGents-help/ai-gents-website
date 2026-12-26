@@ -846,3 +846,10 @@ form[data-proposal-decision] .btn{white-space:normal}
 .rent-item:first-of-type{border-top:0}
 .main .rent-row button.link{min-height:26px}
 }
+
+/* CRM: accounts & links, website numbers */
+.acct-lines .acct-link{color:var(--gold);text-decoration:none}.acct-lines .acct-link:hover{text-decoration:underline}
+.acct-lines li>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.crm-lines small.acct-needs{color:#e5cf9f}
+.stats-figures small{margin-top:2px}
+.stats-gaps{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}.stats-gaps strong{color:inherit;font-weight:600}

@@ -96,7 +96,11 @@ export function billingData(p, rows) {
  // Old charge lines that now sit on a service are shown there, not again as their own lines.
  const copied = new Set(features.map(f => f.source_value_item_id).filter(Boolean));
  const charges = (p.valueItems || []).filter(i => !copied.has(i.id));
- return { rows, features, info, special, charges, menu, menuById, wage, totals: billingTotals(features, charges, menuById, info, wage) };
+ const totals = billingTotals(features, charges, menuById, info, wage);
+ // Our own sites: the same services and costs, but nobody is billed, so nothing here is owed or earned.
+ const ours = p.status === 'brand';
+ if (ours) notBilled(totals);
+ return { rows, features, info, special: special && !ours, ours, charges, menu, menuById, wage, totals };
 }
 
 // Totals: what we charge, what it costs us and the profit, for one-time, monthly, yearly and the first year.
@@ -132,6 +136,11 @@ export function billingTotals(features, charges, menuById = new Map(), info = nu
  return t;
 }
 
+function notBilled(t) {
+ for (const k of ['once', 'monthly', 'yearly']) { t.charge[k] = 0; t[k + 'Profit'] = -t.cost[k]; }
+ t.year.charge = 0; t.year.profit = -t.year.cost; t.billOnce = 0; t.billMonthly = 0; t.giftOnce = 0; t.giftMonthly = 0;
+}
+
 const both = (once, mo) => [once || !mo ? cash(once) + (mo ? ' once' : '') : '', mo ? cash(mo) + '/mo' : ''].filter(Boolean).join(' + ');
 const BOTH = 'Setup, then monthly';
 const BILLED = [['one_time', 'One time'], ['monthly', 'Monthly'], ['yearly', 'Annually']];
@@ -159,7 +168,7 @@ function serviceRow(f, d, h) {
  const name = url ? '<a href="' + h(url) + '" target="_blank" rel="noopener" class="bill-work">' + h(f.label) + ' ↗</a>' : '<strong>' + h(f.label) + '</strong>';
  const std = stdFee(f, d.menuById);
  const b = billedAs(f, d.menuById), own = b.charge === 'own', amt = own && has(b.charge_cents) ? dollars(b.charge_cents) : own ? '' : '0';
- const period = own && b.charge_period ? b.charge_period : 'one_time', typed = d.special || !std;
+ const period = own && b.charge_period ? b.charge_period : 'one_time', typed = !d.ours && (d.special || !std);
  // A setup price and a monthly price together read "Setup, then monthly", the same with Special case on or off.
  const twoPart = has(b.monthly_charge_cents), offerBoth = twoPart || (std && std.once !== null && std.monthly !== null);
  const billed = twoPart && period === 'one_time' ? 'both' : period, choices = offerBoth ? [['both', BOTH], ...BILLED] : BILLED;
@@ -170,9 +179,9 @@ function serviceRow(f, d, h) {
   '<span role="cell" class="bill-name">' + name + '<span class="bill-meta"><span class="bill-status bill-' + h(f.status) + '">' + h(STATUS_LABEL[f.status] || f.status) + '</span>' + liveHint(f, d, h) +
    ' <button type="button" class="link bill-edit" data-bill-feature-edit="' + h(f.id) + '">Edit</button></span></span>' +
   '<span role="cell" data-l="Our cost" class="bill-cost">' + costHtml(f, d, h) + '</span>' +
-  '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
+  '<span role="cell" data-l="Standard price" class="bill-std">' + (std ? h(stdPrice(std)) : (d.special || d.ours ? '' : price) + '<small>Not on the menu</small>') + '</span>' +
   (d.special ? '<span role="cell" data-l="Special price" class="bill-charge">' + price + '</span>' : '') +
-  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + choices.map(([v, l]) => '<option value="' + v + '"' + (v === billed ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + h(stdBilled(std)) + '</span>') + '</span></div>';
+  '<span role="cell" data-l="Billed">' + (typed ? '<select data-bill-period="' + h(f.id) + '" aria-label="' + h('How ' + f.label + ' is billed') + '"' + off + '>' + choices.map(([v, l]) => '<option value="' + v + '"' + (v === billed ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : '<span class="bill-same">' + (d.ours ? 'Not billed' : h(stdBilled(std))) + '</span>') + '</span></div>';
 }
 
 function figuresHtml(t, wageText, h) {
@@ -190,6 +199,7 @@ function figuresHtml(t, wageText, h) {
 
 export function billingSection(p, rows, h, section) {
  const d = billingData(p, rows), t = d.totals, info = d.info || {};
+ const ours = d.ours, atStandard = both(t.std.once, t.std.monthly);
  const autopayOn = info.autopay === 'active';
  const billsNothing = !t.charge.once && !t.charge.monthly && !t.charge.yearly;
  const gift = billsNothing && (t.giftOnce || t.giftMonthly) ? '<p class="bill-warn bill-gift">Free trial. At our standard prices this would be ' + h(both(t.giftOnce, t.giftMonthly)) + '.</p>' : '';
@@ -199,16 +209,16 @@ export function billingSection(p, rows, h, section) {
  const head = '<div class="bill-row bill-svc bill-head" role="row"><span></span><span role="columnheader">Service</span><span role="columnheader">Our cost<small>our time + what we pay others</small></span><span role="columnheader">Standard price</span>' + (d.special ? '<span role="columnheader">Special price</span>' : '') + '<span role="columnheader">Billed</span></div>';
  const cls = 'bill-table' + (d.special ? '' : ' is-standard');
  // What this client pays in total, right under the list.
- const totals = '<dl class="bill-totals"><div><dt>Total one-time payment</dt><dd>' + h(cash(t.charge.once)) + '</dd></div><div><dt>Total monthly payment</dt><dd>' + h(cash(t.charge.monthly)) + '/mo</dd></div>' + (t.charge.yearly ? '<div><dt>Total yearly payment</dt><dd>' + h(cash(t.charge.yearly)) + '/yr</dd></div>' : '') + '</dl>';
+ const totals = ours ? '<p class="tiny muted">Our own site, so nobody is billed. At our standard prices this would be ' + h(atStandard) + '.</p>' : '<dl class="bill-totals"><div><dt>Total one-time payment</dt><dd>' + h(cash(t.charge.once)) + '</dd></div><div><dt>Total monthly payment</dt><dd>' + h(cash(t.charge.monthly)) + '/mo</dd></div>' + (t.charge.yearly ? '<div><dt>Total yearly payment</dt><dd>' + h(cash(t.charge.yearly)) + '/yr</dd></div>' : '') + '</dl>';
  const list = active.length ? '<div class="' + cls + '" role="table" aria-label="Services they want">' + head + active.map(f => serviceRow(f, d, h)).join('') + '</div>' + totals
   : '<p class="tiny muted">No services ticked yet. Pick them from the service menu below.</p>';
- const stoppedHtml = stopped.length ? '<details class="bill-fold"><summary>Stopped (' + stopped.length + '): off the bill, kept for the record</summary><div class="' + cls + '" role="table">' + stopped.map(f => serviceRow(f, d, h)).join('') + '</div></details>' : '';
+ const stoppedHtml = stopped.length ? '<details class="bill-fold"><summary>Stopped (' + stopped.length + '): ' + (ours ? '' : 'off the bill, ') + 'kept for the record</summary><div class="' + cls + '" role="table">' + stopped.map(f => serviceRow(f, d, h)).join('') + '</div></details>' : '';
  const using = new Set(active.map(f => f.billable_item_id).filter(Boolean));
  // The whole menu, so it matches the Service menu page. What the client already has stays in place, ticked; unticking it here is the same as unticking it in the list above.
  const offered = d.menu.filter(s => s.active !== false), have = offered.filter(s => using.has(s.id)).length, onRow = id => active.find(f => f.billable_item_id === id);
  const menuHtml = offered.length ? '<details class="bill-fold bill-menu"' + (menuBox.openFor === p.key ? ' open' : '') + '><summary>Service menu (' + offered.length + ')' + (have ? ': ' + have + ' ticked' : '') + '</summary>' + menuGroups(offered).map(([g, items]) =>
   '<p class="bill-menu-g">' + h(g) + '</p><ul class="bill-menu-list">' + items.map(s => using.has(s.id) ? '<li class="is-on" data-menu-item="' + h(s.id) + '"><label><input type="checkbox" checked data-bill-svc-toggle="' + h(onRow(s.id).id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>' : '<li data-menu-item="' + h(s.id) + '"><label><input type="checkbox" data-bill-svc-add="' + h(s.id) + '"><span>' + h(s.name) + '</span></label><small>' + h(priceText(s)) + '</small></li>').join('') + '</ul>').join('') +
-  '<p class="tiny muted">Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list. Untick one to take it off; it is kept under Stopped.</p></details>' : '';
+  '<p class="tiny muted">' + (ours ? 'Ticking a service adds it and its tasks, marked not started. It is never billed.' : 'Ticking a service adds it at its standard price, marked not started. For a different price, tick Special case above the list.') + ' Untick one to take it off; it is kept under Stopped.</p></details>' : '';
  // Charge lines from before services carried their own charges.
  const fees = d.charges.length ? '<h4 class="bill-h">Other charges</h4><ul class="crm-lines bill-charges">' + d.charges.map(i => {
   const c = chargeOf(i, d.menuById), m = i.billing === 'monthly';
@@ -224,6 +234,11 @@ export function billingSection(p, rows, h, section) {
 
  const count = d.charges.length || d.features.length ? both(t.charge.once, t.charge.monthly) + (t.charge.yearly ? ' + ' + cash(t.charge.yearly) + '/yr' : '') : 'nothing yet';
  // Two sections: the services and their prices first, then what it adds up to and how they pay.
+ if (ours) return section('services', 'Services we provide', t.services ? t.services + ' service' + (t.services === 1 ? '' : 's') : 'none yet',
+  list + stoppedHtml + menuHtml + '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-feature-add>+ Add a service just for this site</button></div>' +
+  '<p class="tiny muted">A tick means we do this for the site, and its tasks go on the list above. Nothing here is billed, owed or counted as income. Tap a service name to open the work.</p>', { open: true }, h) +
+  section('billing', 'What it costs us', t.services ? both(t.cost.once, t.cost.monthly) + (t.cost.yearly ? ' + ' + cash(t.cost.yearly) + '/yr' : '') : 'nothing ticked yet',
+   t.services ? '<dl class="bill-totals"><div><dt>One time</dt><dd>' + h(cash(t.cost.once)) + '</dd></div><div><dt>Monthly</dt><dd>' + h(cash(t.cost.monthly)) + '/mo</dd></div>' + (t.cost.yearly ? '<div><dt>Yearly</dt><dd>' + h(cash(t.cost.yearly)) + '/yr</dd></div>' : '') + '</dl><p class="tiny muted">Our hours at ' + h(cash(d.wage).replace(/\.00$/, '')) + ' an hour, plus what we pay others' + (t.unknown ? ', before ' + h(t.unknown) + ' cost' + (t.unknown > 1 ? 's' : '') + ' we do not know yet' : '') + '.</p>' : '<p class="tiny muted">Tick a service above to see what it costs us. Nobody is billed for our own sites.</p>', {}, h);
  return section('services', 'Services they want', t.services ? t.services + ' service' + (t.services === 1 ? '' : 's') : 'none yet',
   '<div class="bill-svc-head"><label class="bill-special"><input type="checkbox" data-bill-special' + (d.special ? ' checked' : '') + '> Special case</label></div>' + list + stoppedHtml + menuHtml +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-feature-add>+ Add a service just for this client</button></div>' +
@@ -278,11 +293,11 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
  const normUrl = v => { if (!v) return { ok: true, url: null }; let u = String(v).trim(); if (!/^https?:\/\//i.test(u) && !u.startsWith('/office')) u = 'https://' + u; u = u.replace(/^http:\/\//i, 'https://'); if (!safeUrl(u)) { notify('Please enter a web address, like dpughconcrete.com.'); return { ok: false }; } return { ok: true, url: u }; };
  const featureDialog = f => {
   const isNew = !f; f = f || {};
-  const std = isNew ? null : stdFee(f, d.menuById), cur = isNew ? f : billedAs(f, d.menuById), typed = !std || d.special;
+  const std = isNew ? null : stdFee(f, d.menuById), cur = isNew ? f : billedAs(f, d.menuById), typed = !d.ours && (!std || d.special);
   const item = std?.item, menuHint = v => has(v) ? ' (blank = ' + hoursText(v) + ' from the menu)' : '';
   const hoursOf = k => !item || !has(item[k]) ? null : Number(item[k]) * (k === 'cost_hours' ? Math.max(1, Number(item.min_quantity) || 1) : 1);
   formDialog({ title: isNew ? 'Add a service for ' + prof.name : f.label, submit: isNew ? 'Add' : 'Save', h,
-   note: (std ? 'Standard price on the Service menu: ' + stdPrice(std) + '. ' + (typed ? '' : 'To type a different price, tick Special case above the list first. ') : '') + (std ? 'Leave the cost fields blank to use the Service menu\u2019s estimate.' : 'Our cost is our hours at the hourly wage, plus what we pay others.'),
+   note: (std ? 'Standard price on the Service menu: ' + stdPrice(std) + '. ' + (typed || d.ours ? '' : 'To type a different price, tick Special case above the list first. ') : '') + (std ? 'Leave the cost fields blank to use the Service menu\u2019s estimate.' : 'Our cost is our hours at the hourly wage, plus what we pay others.'),
    fields: [['label', 'Service', { required: true, value: f.label }], ['status', 'State', { options: STATUS, value: f.status || 'to_do' }],
     ['work_url', 'Where the work is (web address, optional)', { max: 500, value: f.work_url }], ['vendor', 'Who we pay (optional)', { max: 120, value: f.vendor }],
     ['cost_hours', 'Our hours, one time' + menuHint(hoursOf('cost_hours')), { value: String(f.cost_hours ?? '') }], ['cost_hours_monthly', 'Our hours each month' + menuHint(hoursOf('cost_hours_monthly')), { value: String(f.cost_hours_monthly ?? '') }],
@@ -324,7 +339,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
   const status = c.checked ? 'to_do' : 'stopped';
   if (await run('Could not save', () => supabase.from(FEATURES).update({ status, updated_at: new Date().toISOString() }).eq('id', f.id))) {
    const extra = await syncTasks({ ...f, status }, c.checked);
-   notify((c.checked ? f.label + ' is back on the bill, marked not started.' : f.label + ' is off the bill. It is kept under Stopped.') + extra); await reload();
+   notify((c.checked ? f.label + (d.ours ? ' is back on the list, marked not started.' : ' is back on the bill, marked not started.') : f.label + (d.ours ? ' is off the list. It is kept under Stopped.' : ' is off the bill. It is kept under Stopped.')) + extra); await reload();
   } else { c.checked = !c.checked; c.disabled = false; }
  });
  root.querySelectorAll('[data-bill-svc-live]').forEach(b => b.onclick = async () => {
@@ -387,7 +402,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
     ...(std ? stdColumns(std) : { charge: 'own', charge_cents: 0, charge_period: 'one_time' }), sort_order: Math.max(0, ...d.features.map(x => x.sort_order || 0)) + 1 }).select().single();
    if (res?.error) notify('Could not add: ' + res.error.message); else feature = res.data;
   }
-  if (feature) { const extra = await syncTasks(feature, true); notify(s.name + (d.special && feature.special_case ? ' is back, at its special price for this client.' : ' added at ' + (std ? 'the standard price, ' + stdPrice(std) : '$0') + '. ' + (d.special ? 'Type a special price in its row if it differs.' : 'For a different price, tick Special case above the list.')) + extra); await reload(); }
+  if (feature) { const extra = await syncTasks(feature, true); notify(d.ours ? s.name + ' added. Our own site, so it is not billed.' + extra : s.name + (d.special && feature.special_case ? ' is back, at its special price for this client.' : ' added at ' + (std ? 'the standard price, ' + stdPrice(std) : '$0') + '. ' + (d.special ? 'Type a special price in its row if it differs.' : 'For a different price, tick Special case above the list.')) + extra); await reload(); }
   else { c.checked = false; c.disabled = false; }
  });
  root.querySelector('[data-bill-info-edit]')?.addEventListener('click', () => {

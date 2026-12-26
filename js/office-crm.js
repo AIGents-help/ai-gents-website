@@ -8,6 +8,8 @@ import { costOf, wageCents, menuItems, menuGroups, priceText, toCents, dollars }
 import { brandStats, brandCount, brandPlaceholder, brandWire } from '/js/office-brand-library.js';
 import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-billing.js';
 import { investigatePanel, investigateWire } from '/js/office-investigate.js';
+import { accountsSection, accountsWire } from '/js/office-crm-accounts.js';
+import { siteStatsSection, siteStatsWire } from '/js/office-site-stats.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links', INV = 'ag_crm_investigations';
 
@@ -208,7 +210,8 @@ const due = (s) => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); con
 function filtered(profiles) {
  const q = state.q.trim().toLowerCase();
  return profiles.filter(p => {
-  if (state.filter === 'everyone' ? ['internal', 'brand'].includes(p.status) : state.filter !== 'all' && p.status !== state.filter) return false;
+  // Our own sites stay out of the client list and its count, but a search finds them.
+  if (state.filter === 'everyone' ? p.status === 'internal' || (p.status === 'brand' && !q) : state.filter !== 'all' && p.status !== state.filter) return false;
   if (state.pill && !p.pills.some(x => x[1] === state.pill)) return false;
   if (state.owner && (p.settings?.owner || '') !== state.owner) return false;
   if (state.category && p.category !== state.category) return false;
@@ -238,7 +241,7 @@ function courseLabel(course) {
 }
 
 function rowHtml(p, h) {
- const sub = uniq([p.category, p.brand && p.brand !== p.name ? 'for ' + p.brand : '', p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
+ const sub = uniq([p.status === 'brand' ? String(p.websites[0] || '').replace(/^https?:\/\//i, '').replace(/\/$/, '') : '', p.category, p.brand && p.brand !== p.name ? 'for ' + p.brand : '', p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
  const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
  return '<li><button type="button" class="crm-row' + (p.status === 'active' ? ' is-active' : '') + '" data-crm-open="' + h(p.key) + '">' +
   '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
@@ -343,6 +346,8 @@ function profilePage(p, model, rows, h, ctx = {}) {
   out.push(section('checklist', 'Tasks', 'needs a client account', '<p class="tiny muted">Tasks and the printable sign-off attach to a client account. Make this profile a client to start one.</p><button type="button" class="btn small" data-crm-make-client>Make them a client</button>', {}, h));
  }
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
+ // The website's numbers and the accounts we work in: the same two panels for clients and our own sites.
+ out.push(siteStatsSection(p, rows, h, section), accountsSection(p, rows, h, section));
  out.push(section('contact', 'Contact, notes & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
  out.push(docsSection);
  out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
@@ -519,6 +524,8 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  brandWire({ root, supabase, prof, h, notify, userId });
  billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run });
  investigateWire({ root, supabase, p: prof, rows, h, notify });
+ accountsWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run, userId });
+ siteStatsWire({ root });
  // Documents: bytes stay in the database row and are fetched only when opened.
  const upload = root.querySelector('[data-crm-doc-upload]');
  if (upload) upload.onsubmit = async e => {
