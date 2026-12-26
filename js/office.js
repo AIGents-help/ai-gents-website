@@ -32,7 +32,7 @@ let pendingHandoffProjectId=null;
 {const u=new URL(location.href);if(u.searchParams.get('view')==='explore'){u.searchParams.set('view','crm');history.replaceState(null,'',u);}}
 let session=null,staff=false,officeRole=null,teamRole=null,view=['profile','crm','services','promotions'].includes(new URLSearchParams(location.search).get('view'))?new URLSearchParams(location.search).get('view'):'overview',activeProject=null,data={},loading=false,flash='',failure='',recoveryMode=false;
 const keys=['ag_clients','ag_projects','ag_milestones','ag_messages','ag_tasks','ag_documents','ag_invoices','ag_review_items','ag_review_versions','ag_review_comments','ag_review_decisions','ag_client_approvers','ag_client_users','ag_client_invitations','ag_project_activity','ag_proposals','ag_proposal_decisions','ag_notifications','ag_stripe_invoice_preparations','ag_project_integrations','ag_project_progress_reports','ag_team_members','ag_team_assignments','ag_team_client_assignments','ag_client_member_access','ag_project_components','ag_component_pricing','ag_project_build_briefs','ag_scope_packages','ag_scope_delivery_tasks','ag_task_verifications','ag_scope_invoice_allocations','ag_project_proposal_drafts','ag_events','ag_prospects','ag_marketing_posts','subscribers','ai_visibility_scans','ag_client_checklist_items','inquiries','ag_crm_profile_settings','ag_crm_links','ag_crm_investigations','ag_crm_documents','ag_crm_value_items','ag_billable_items','ag_brand_summary','ag_crm_features','ag_crm_billing','ag_service_steps','ag_cost_settings','ag_lead_sites','ag_template_orders','ag_crm_accounts','ag_site_stats','ag_promotions'];
-const titles={overview:'Overview',crm:'CRM',metrics:'Business metrics',services:'Service menu',promotions:'Promotions',properties:'Digital Properties',offtherack:'Off the Rack',clients:'Clients',team:'Team & Access',projects:'Projects',progress:'Progress Updates',studio:'Design Studio',proposals:'Proposals',tasks:'Tasks',messages:'Messages',documents:'Documents',invoices:'Billing',events:'Events',prospects:'Prospects',marketing:'Marketing',subscribers:'Subscribers',aichecks:'AI Checks',notifications:'Notifications',profile:'My Account'};
+const titles={overview:'Overview',crm:'CRM',aichecks:'AI Checks',metrics:'Business metrics',services:'Service menu',promotions:'Promotions',properties:'Digital Properties',offtherack:'Off the Rack',clients:'Clients',team:'Team & Access',projects:'Projects',progress:'Progress Updates',studio:'Design Studio',proposals:'Proposals',tasks:'Tasks',messages:'Messages',documents:'Documents',invoices:'Billing',events:'Events',prospects:'Prospects',marketing:'Marketing',subscribers:'Subscribers',notifications:'Notifications',profile:'My Account'};
 const pretty=s=>String(s||'—').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>s?new Date(s).toLocaleDateString():'Not set';
@@ -49,9 +49,10 @@ const redirect=()=>location.href='/office';
 // Full admins (owner or admin role) manage Team & Access.
 const isAdmin=()=>['owner','admin'].includes(officeRole);
 // Staff nav: the CRM holds people and businesses; the older per-record tabs stay one click away under More tools.
-// Clients, Projects, Proposals, Tasks, AI Checks, Subscribers and Prospects now live inside CRM profiles,
+// Clients, Projects, Proposals, Tasks, Subscribers and Prospects now live inside CRM profiles,
 // so staff no longer see them in the menu (the screens still open from a profile when needed).
-const IN_CRM=['clients','projects','proposals','tasks','aichecks','subscribers','prospects'];
+// AI Checks (doesaipromoteme.com scans) stay in the menu too: Tony wants new scan leads easy to find.
+const IN_CRM=['clients','projects','proposals','tasks','subscribers','prospects'];
 // The two rental lines (js/office-rentals.js). Links can open them straight away with ?view=.
 const RENTALS=['properties','offtherack'];
 {const v=new URLSearchParams(location.search).get('view');if(RENTALS.includes(v))view=v;}

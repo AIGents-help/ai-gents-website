@@ -3,6 +3,7 @@
 // they have to contact us, which is a chance to resell them. From here staff can copy the report link
 // or email it again (edge function ai-check-resend, which checks ag_staff with the
 // signed-in user's token). See OFFICE-AI-CHECK.md.
+import {crmSetOpen} from '/js/office-crm.js';
 const REPORT='https://aigents.help/ai-check?r=';
 const day=d=>d?new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
 const scans=rows=>rows.ai_visibility_scans||[];
@@ -16,14 +17,14 @@ export function aiChecksOverviewCard({rows,escape}){
 
 export function aiChecksPage({rows,escape}){
  const h=escape,all=scans(rows);
- return '<div class="section-head"><div><h2>AI Checks</h2><p>Every free AI visibility scan. Prospects can’t resend their own report, so when one asks, copy the link or email it again from here.</p></div></div>'+
+ return '<div class="section-head"><div><h2>AI Checks</h2><p>Every free AI scan from doesaipromoteme.com and aigents.help/ai-check. Each business is added to the CRM by itself, with its report under Documents. Prospects can’t resend their own report, so when one asks, copy the link or email it again from here.</p></div></div>'+
  '<div class="action-area" style="margin:0 0 14px"><input type="search" placeholder="Search business, town, email" data-aic-search style="flex:1;min-width:220px;padding:9px 12px"></div>'+
  '<section class="card">'+(all.length?all.map(s=>{
   const who=[s.first_name,s.email].filter(Boolean).join(' · ');
   return '<div class="item" data-aic-row data-q="'+h([s.business_name,s.city,s.category,s.email,s.first_name].join(' ').toLowerCase())+'"><div>'+
    '<div class="eyebrow">'+h(day(s.created_at))+(s.resend_count?' · resent '+h(s.resend_count)+'× (last '+h(day(s.last_resent_at))+')':'')+'</div>'+
    '<strong>'+h(s.business_name)+'</strong><small>'+h([s.category,[s.city,s.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '))+(who?' · '+h(who):' · no email')+(s.phone?' · '+h(s.phone):'')+'</small></div>'+
-   '<div class="action-area">'+gradePill(s,h)+(s.status==='done'?
+   '<div class="action-area">'+gradePill(s,h)+'<button class="btn alt small" type="button" data-view="crm" data-aic-profile="'+h(s.id)+'">CRM profile</button>'+(s.status==='done'?
     '<a class="btn alt small" href="'+REPORT+h(s.id)+'" target="_blank" rel="noopener">Open</a>'+
     '<button class="btn alt small" type="button" data-aic-copy="'+h(s.id)+'">Copy link</button>'+
     '<button class="btn small" type="button" data-aic-resend="'+h(s.id)+'" data-email="'+h(s.email||'')+'">Resend email</button>':'')+
@@ -34,6 +35,8 @@ export function aiChecksPage({rows,escape}){
 export function aiChecksWire({root,supabase,reload,notify}){
  const search=root.querySelector('[data-aic-search]');
  if(search)search.oninput=()=>{const t=search.value.trim().toLowerCase();root.querySelectorAll('[data-aic-row]').forEach(r=>{r.hidden=Boolean(t)&&!r.dataset.q.includes(t);});};
+ // Runs before the menu's own data-view click, so the CRM opens on this business.
+ root.querySelectorAll('[data-aic-profile]').forEach(b=>b.addEventListener('click',()=>crmSetOpen('ai_visibility_scans:'+b.dataset.aicProfile),true));
  root.querySelectorAll('[data-aic-copy]').forEach(b=>b.onclick=async()=>{
   try{await navigator.clipboard.writeText(REPORT+b.dataset.aicCopy);notify('Report link copied.');}catch(e){window.prompt('Copy this link',REPORT+b.dataset.aicCopy);}
  });
