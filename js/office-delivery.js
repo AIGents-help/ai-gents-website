@@ -60,10 +60,10 @@ export function deliverablesPage({rows,staff,escape,projectName,clientName}) {
  '<section class="card">'+(docs.length?docs.map(d=>'<div class="item"><div><strong>'+h(d.title)+'</strong><small>'+h(projectName(d.project_id))+' · '+(d.visible_to_client?'Shared with client':'Internal')+'</small></div><div class="action-area"><button class="btn alt small" data-download-deliverable="'+h(d.storage_path)+'">Open file</button>'+(staff?'<button class="btn alt small" data-toggle-deliverable="'+h(d.id)+'" data-visible="'+String(!!d.visible_to_client)+'">'+(d.visible_to_client?'Make internal':'Share with client')+'</button>':'')+'</div></div>').join(''):'<div class="empty">No deliverables yet. Files uploaded here stay internal until explicitly shared.</div>')+'</section>'+
  '<template id="deliverable-project-options">'+projects.map(p=>'<option value="'+h(p.id)+'">'+h(clientName(p.client_id)+' / '+p.title)+'</option>').join('')+'</template>';
 }
-export function proposalWire({root,supabase,rows,staff,userId,escape,reload,notify,openProject}){
+export function proposalWire({root,supabase,rows,staff,userId,escape,reload,notify,openProject,openClients}){
  root.querySelectorAll('[data-open-proposal-project]').forEach(b=>b.onclick=()=>openProject?.(b.dataset.openProposalProject));
- root.querySelectorAll('[data-proposal-manage-access]').forEach(button=>button.onclick=()=>root.querySelector('[data-view="clients"]')?.click());
- root.querySelectorAll('[data-proposal-assign-approver]').forEach(button=>button.onclick=()=>root.querySelector('[data-view="studio"]')?.click());
+ root.querySelectorAll('[data-proposal-manage-access]').forEach(button=>button.onclick=()=>openClients?.());
+ root.querySelectorAll('[data-proposal-assign-approver]').forEach(button=>button.onclick=()=>openClients?.());
  root.querySelectorAll('[data-print-proposal]').forEach(button=>button.onclick=()=>{
   const proposal=(rows.ag_proposals||[]).find(x=>x.id===button.dataset.printProposal);
   if(!proposal)return;
