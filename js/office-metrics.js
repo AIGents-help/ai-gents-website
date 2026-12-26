@@ -2,6 +2,8 @@
 // from records already in The Office; nothing is estimated. Sections with no records say so.
 import { buildProfiles } from '/js/office-crm.js';
 import { billingData } from '/js/office-crm-billing.js';
+import { moneyModel } from '/js/office-money.js';
+import { total } from '/js/money-math.js';
 import { checklistCount } from '/js/office-client-checklist.js';
 
 const DAY = 86400000;
@@ -73,15 +75,16 @@ export function metricsPage({ rows, escape, staffEmail }) {
  const cur = invoices[0]?.currency || 'usd';
  const scanRevenue = sum(paidScans, 'paid_amount_cents');
 
+ const money = moneyModel(rows, staffEmail);
  const glance = tiles([
-  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(sum(paid) + scanRevenue, cur), 'invoices + paid AI Scans'],
-  ['Still owed', cash(sum(open), cur), overdue.length ? overdue.length + ' overdue' : ''], ['Open projects', openProjects.length], ['Leads last 30 days', scans.filter(s => within(s.created_at, 30)).length + subs.filter(s => within(s.created_at, 30)).length + inquiries.filter(s => within(s.created_at, 30)).length, 'AI Checks, sign-ups, inquiries']
+  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(total(money.inn), cur), 'from Billing & Accounting'],
+  ['Still owed', cash(money.owed + sum(open), cur), overdue.length ? overdue.length + ' overdue' : ''], ['Open projects', openProjects.length], ['Leads last 30 days', scans.filter(s => within(s.created_at, 30)).length + subs.filter(s => within(s.created_at, 30)).length + inquiries.filter(s => within(s.created_at, 30)).length, 'AI Checks, sign-ups, inquiries']
  ], h);
 
- const revenue = (invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Scans', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
+ const revenue = (money.inn.length ? tiles([['Received in all', cash(total(money.inn), cur)], ['Monthly income', cash(money.monthlyNow, cur) + '/mo'], ['Owed to us now', cash(money.owed, cur)]], h) + '<p><button type="button" class="link" data-view="money">Open Billing & Accounting →</button></p>' : '') + ((invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Scans', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
   table(['Client', 'Invoiced', 'Paid', 'Still owed'], profiles.filter(p => p.invoices.length).map(p => [p.name, cash(sum(p.invoices), cur), cash(sum(p.invoices.filter(i => PAID.includes(lc(i.status)))), cur), cash(sum(p.invoices.filter(i => OPEN.includes(lc(i.status)) || !i.status)), cur)]), h) +
   (overdue.length ? '<p class="eyebrow">Overdue</p>' + table(['Invoice', 'Client', 'Due', 'Amount'], overdue.map(i => [i.invoice_number || i.description || 'Invoice', profiles.find(p => p.clients.some(c => c.id === i.client_id))?.name || '', day(i.due_date + 'T12:00:00'), cash(i.amount_cents, i.currency)]), h) : '')
-  : none('invoices or paid AI Scans', h);
+  : money.inn.length ? '' : none('payments', h));
 
  const pipeline = tiles([['Prospects', byStatus.prospect || 0], ['Proposals sent', sent.length + (sent.length ? ' · ' + cash(sum(sent)) : '')], ['Proposals accepted', accepted.length + (accepted.length ? ' · ' + cash(sum(accepted)) : '')], ['Next steps overdue', lateSteps.length]], h) +
   table(['Prospect list status', 'Count'], Object.entries(countBy(prospects, p => p.status)).sort((a, b) => b[1] - a[1]), h) +
@@ -104,7 +107,7 @@ export function metricsPage({ rows, escape, staffEmail }) {
  return '<div class="metrics">' + '<div class="section-head"><div><h2>Business metrics</h2><p>AI Gents totals counted from the records in The Office. Open a section for the details.</p></div></div>' +
   block('glance', 'At a glance', 'totals', glance, h, true) +
   serviceValueBlock(model, rows, h) +
-  block('revenue', 'Revenue & billing', cash(sum(paid) + scanRevenue, cur) + ' collected', revenue, h) +
+  block('revenue', 'Revenue & billing', cash(total(money.inn), cur) + ' collected', revenue, h) +
   block('pipeline', 'Sales pipeline', (byStatus.prospect || 0) + ' prospects', pipeline, h) +
   block('leads', 'Lead generation', scans.length + subs.length + inquiries.length + ' leads', leads, h) +
   block('delivery', 'Delivery', openProjects.length + ' open projects', delivery, h) +
@@ -125,7 +128,7 @@ export function overviewCounts({ rows, staffEmail }) {
 export function metricsOverviewCard({ rows, escape, staffEmail }) {
  const h = escape, { model } = businessMetrics(rows, staffEmail);
  const profiles = model.profiles.filter(p => !['internal', 'brand'].includes(p.status)), by = countBy(profiles, p => p.status);
- const clientIds = new Set(profiles.flatMap(p => p.clients.map(c => c.id))), inv = (rows.ag_invoices || []).filter(i => clientIds.has(i.client_id));
+ const clientIds = new Set(profiles.flatMap(p => p.clients.map(c => c.id))), inv = (rows.ag_invoices || []).filter(i => clientIds.has(i.client_id)), money = moneyModel(rows, staffEmail);
  return '<section class="card" style="margin-bottom:20px"><div class="section-head"><div><h2>Business metrics</h2><p>Clients, money in, pipeline and leads.</p></div><button type="button" class="btn alt small" data-view="metrics">Open metrics →</button></div>' +
-  tiles([['Active clients', by.active || 0], ['Prospects', by.prospect || 0], ['Paid invoices', cash(sum(inv.filter(i => PAID.includes(lc(i.status)))))], ['Still owed', cash(sum(inv.filter(i => OPEN.includes(lc(i.status)) || !i.status)))]], h) + '</section>';
+  tiles([['Active clients', by.active || 0], ['Prospects', by.prospect || 0], ['Money received', cash(total(money.inn))], ['Still owed', cash(money.owed + sum(inv.filter(i => OPEN.includes(lc(i.status)) || !i.status)))]], h) + '</section>';
 }
