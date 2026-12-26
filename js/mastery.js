@@ -135,14 +135,6 @@
     });
     document.querySelectorAll('form[data-obm-form]').forEach(wireForm);
 
-    var nav = document.querySelector('.nav-links');
-    if (nav && !nav.querySelector('.nav-course')) {
-      var a = document.createElement('a'); a.className = 'nav-course'; a.href = '/mastery'; a.textContent = 'Course';
-      a.setAttribute('aria-label', 'Free course: Online Business Mastery');
-      if (onMastery) a.setAttribute('aria-current', 'page');
-      nav.insertBefore(a, nav.firstChild);
-    }
-
     if (!onMastery && ls.get('obm_bar_x') !== '1') {
       var bar = document.createElement('div'); bar.className = 'obm-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Free course');
       bar.innerHTML = '<strong>Free:</strong> the 30-day Online Business Mastery course for local owners.<a href="/mastery">Get it free →</a><button type="button" aria-label="Hide this message">×</button>';

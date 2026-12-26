@@ -9,9 +9,9 @@ def absol(s):
     return s.replace('src="images/','src="/images/')
 nav=absol(nav); foot=absol(foot)
 # On the course pages, the account link goes to the course sign-in / sign-up page (The Office stays linked from there and elsewhere).
-_office='<a class="nav-account" href="/office" aria-label="Sign in to your AI Gents account">Account / Sign in</a>'
+_office='<a class="nav-account" href="/office" aria-label="My Account: sign in to AI Gents">My Account</a>'
 assert _office in nav
-nav=nav.replace(_office,'<a class="nav-account" href="/mastery/account" aria-label="Sign in to your free course account">Sign in</a>')
+nav=nav.replace(_office,'<a class="nav-account" href="/mastery/account" aria-label="My Account: sign in to your free course">My Account</a>')
 FONTS='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">'
 def head(title,desc,canon,robots=None,extra=''):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

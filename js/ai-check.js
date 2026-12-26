@@ -41,6 +41,11 @@
     try { if (window.va) window.va('event', { name: name, data: props || {} }); } catch (e) {}
   };
 
+  // The homepage scan form passes these along, so nobody types them twice.
+  var given = new URLSearchParams(location.search);
+  ['business_name', 'city'].forEach(function (k) { if (given.get(k)) form.elements[k].value = given.get(k).slice(0, form.elements[k].maxLength); });
+  if (given.get('business_name') && window.innerWidth < 900) window.scrollTo(0, form.getBoundingClientRect().top + window.scrollY - 90);
+
   // ── start ──
   form.addEventListener('submit', function (e) {
     e.preventDefault();
