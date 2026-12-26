@@ -10,6 +10,7 @@ import { billingSection, billingWire, allClientsBilling } from '/js/office-crm-b
 import { investigatePanel, investigateWire } from '/js/office-investigate.js';
 import { accountsSection, accountsWire } from '/js/office-crm-accounts.js';
 import { finishedScans, gradeText, reportUrl, scanSection, scanWire } from '/js/office-ai-scan.js';
+import { merchSection, merchWire } from '/js/office-merch.js';
 import { siteStatsSection, siteStatsWire } from '/js/office-site-stats.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links', INV = 'ag_crm_investigations';
@@ -369,6 +370,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  }
  out.push(scanSection(p, section, h, p.clients.length > 0 && p.status === 'active'));
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
+ out.push(merchSection(p, rows, h, section));
  // The website's numbers and the accounts we work in: the same two panels for clients and our own sites.
  out.push(siteStatsSection(p, rows, h, section), accountsSection(p, rows, h, section));
  out.push(docsSection);
@@ -501,6 +503,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  const go = key => { state.open = key; const u = new URL(location.href); u.searchParams.set('view', 'crm'); if (key) u.searchParams.set('p', key); else u.searchParams.delete('p'); history.replaceState(null, '', u); rerender(); window.scrollTo({ top: 0 }); };
  const run = async (label, fn) => { const res = await fn(); if (res?.error) { notify(label + ': ' + res.error.message); return false; } return true; };
 
+ merchWire({ root, supabase, rows, escape, notify, reload, staffEmail });
  root.querySelectorAll('[data-crm-open]').forEach(b => b.onclick = () => go(b.dataset.crmOpen));
  root.querySelector('[data-crm-back]')?.addEventListener('click', () => go(null));
  root.querySelectorAll('[data-crm-filter]').forEach(b => b.onclick = () => { state.filter = b.dataset.crmFilter; rerender(); });

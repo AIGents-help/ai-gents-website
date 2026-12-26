@@ -885,7 +885,7 @@ form[data-proposal-decision] .btn{white-space:normal}
 .mk-actions .btn{min-height:40px}@media(max-width:850px){.mk-stats{display:flex;gap:8px;overflow-x:auto;grid-template-columns:none}.mk-stats .card{flex:1 0 auto;padding:10px 14px;min-width:92px}.mk-stats .eyebrow{font-size:10px;letter-spacing:.12em;margin:0 0 2px}.mk-stats .stat{font-size:24px;line-height:1.1}.mk-grid{grid-template-columns:minmax(0,1fr)}.mk-actions .btn{flex:1 1 40%}.mk-actions select{flex:1 1 40%}}
 /* Billing & Accounting, Merchandise (js/office-money.js, js/office-merch.js) */
 .money>.card{margin-bottom:18px}.money .card h3{margin:0 0 10px}.money .card h4{margin:18px 0 6px}.money .section-head h3{margin:0}
-.money-table table{font-size:14px}.money-table td{padding:10px 8px}.money-table small{display:block;color:var(--muted);font-size:12px}.crm.money .money-table .link{padding:0;text-align:left}.crm.money .money-table .crm-actions .link{padding:4px 6px}.crm.money p .link{padding:0}.money-table .btn{white-space:nowrap}
+.money-table table{font-size:14px}.money-table td{padding:10px 8px}.money-table small{display:block;color:var(--muted);font-size:12px}.crm .money-table .link{padding:0;text-align:left}.crm.money .money-table .crm-actions .link{padding:4px 6px}.crm.money p .link{padding:0}.money-table .btn{white-space:nowrap}
 .money-late{color:#f0a58c}
 .money-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}.money-bar label{display:flex;gap:8px;align-items:center}.money-bar select{width:auto}
 .money-tax{display:flex;gap:8px;align-items:center}.money-tax input{width:80px}
