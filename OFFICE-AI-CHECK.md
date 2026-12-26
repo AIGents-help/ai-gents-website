@@ -75,9 +75,14 @@ alter table public.ai_visibility_scans enable row level security; -- staff read/
 
 ## Where scans show in The Office
 
-- **AI Checks** in the menu lists every scan. **CRM profile** opens that business in the CRM.
-- **CRM**: each scanned business gets a profile by itself (`buildProfiles` in `js/office-crm.js` reads `ai_visibility_scans`). It joins an existing profile when the name, website or email matches; otherwise it is a new prospect. Finished reports are listed under **Documents**, read live from the scan.
+There is no separate scans page (Tony, Dec 25 2026). Code: `js/office-ai-scan.js`.
+
+- **CRM pill**: "AI Scan" with the latest grade, beside Status and Course.
+- **Profile, AI Scan report**: scores, who AI picked instead, top fixes, first scan against latest. **Copy link** and **Email report** are here.
+- **Profile, Documents**: a link to each finished report.
+- **Profile, Tasks**: every active client has two required tasks, a scan before the work and one after. They are worked out from the scans (no rows in `ag_client_checklist_items`), so nobody can tick or remove them. The first scan on file completes "before", with a note if work had already started. A later scan, taken after every other one-off task is done, completes "after". They print on the sign-off sheet.
+- **Run the AI Scan** opens `/ai-check?office=1&...` filled in for the client, with the report going to contact@aigents.help. Keep the business name as it is so the scan joins the right profile. It counts toward the normal limits (3 a day per connection).
 
 ## Resending a report (staff only)
 
-Prospects cannot resend or recover their own report. That's on purpose (Tony's decision): they contact us, which is a chance to resell them. In The Office, go to **AI Checks**. It lists every scan. **Copy link** copies the report URL. **Resend email** emails the link to the stored email, or to any email you type. That runs the `ai-check-resend` edge function (verify_jwt on), which checks `ag_staff`, unlocks the report if it was still gated, and counts resends (`resend_count`, `last_resent_at`).
+Prospects cannot resend or recover their own report. That's on purpose (Tony's decision): they contact us, which is a chance to resell them. In The Office, open the business's CRM profile and use **Email report** or **Copy link** under AI Scan report. Email report runs the `ai-check-resend` edge function (verify_jwt on), which checks `ag_staff`, unlocks the report if it was still gated, and counts resends (`resend_count`, `last_resent_at`).

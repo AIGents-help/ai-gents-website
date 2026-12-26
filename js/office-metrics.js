@@ -74,14 +74,14 @@ export function metricsPage({ rows, escape, staffEmail }) {
  const scanRevenue = sum(paidScans, 'paid_amount_cents');
 
  const glance = tiles([
-  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(sum(paid) + scanRevenue, cur), 'invoices + paid AI Checks'],
+  ['Active clients', byStatus.active || 0], ['Prospects', byStatus.prospect || 0], ['Revenue collected', cash(sum(paid) + scanRevenue, cur), 'invoices + paid AI Scans'],
   ['Still owed', cash(sum(open), cur), overdue.length ? overdue.length + ' overdue' : ''], ['Open projects', openProjects.length], ['Leads last 30 days', scans.filter(s => within(s.created_at, 30)).length + subs.filter(s => within(s.created_at, 30)).length + inquiries.filter(s => within(s.created_at, 30)).length, 'AI Checks, sign-ups, inquiries']
  ], h);
 
- const revenue = (invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Checks', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
+ const revenue = (invoices.length || paidScans.length) ? tiles([['Invoiced', cash(sum(invoices), cur)], ['Paid invoices', cash(sum(paid), cur)], ['Paid in last 30 days', cash(sum(paid.filter(i => within(i.stripe_synced_at || i.created_at, 30))), cur)], ['Paid AI Scans', paidScans.length + ' · ' + cash(scanRevenue)]], h) +
   table(['Client', 'Invoiced', 'Paid', 'Still owed'], profiles.filter(p => p.invoices.length).map(p => [p.name, cash(sum(p.invoices), cur), cash(sum(p.invoices.filter(i => PAID.includes(lc(i.status)))), cur), cash(sum(p.invoices.filter(i => OPEN.includes(lc(i.status)) || !i.status)), cur)]), h) +
   (overdue.length ? '<p class="eyebrow">Overdue</p>' + table(['Invoice', 'Client', 'Due', 'Amount'], overdue.map(i => [i.invoice_number || i.description || 'Invoice', profiles.find(p => p.clients.some(c => c.id === i.client_id))?.name || '', day(i.due_date + 'T12:00:00'), cash(i.amount_cents, i.currency)]), h) : '')
-  : none('invoices or paid AI Checks', h);
+  : none('invoices or paid AI Scans', h);
 
  const pipeline = tiles([['Prospects', byStatus.prospect || 0], ['Proposals sent', sent.length + (sent.length ? ' · ' + cash(sum(sent)) : '')], ['Proposals accepted', accepted.length + (accepted.length ? ' · ' + cash(sum(accepted)) : '')], ['Next steps overdue', lateSteps.length]], h) +
   table(['Prospect list status', 'Count'], Object.entries(countBy(prospects, p => p.status)).sort((a, b) => b[1] - a[1]), h) +
@@ -89,7 +89,7 @@ export function metricsPage({ rows, escape, staffEmail }) {
   (proposals.length ? '' : none('proposals', h));
 
  const leads = (scans.length || subs.length || inquiries.length) ? tiles([
-  ['AI Checks run', scans.length, scans.filter(s => within(s.created_at, 30)).length + ' in last 30 days'], ['Reports unlocked', scans.filter(s => s.unlocked_at).length, 'gave an email'],
+  ['AI Scans run', scans.length, scans.filter(s => within(s.created_at, 30)).length + ' in last 30 days'], ['Reports unlocked', scans.filter(s => s.unlocked_at).length, 'gave an email'],
   ['Email sign-ups', subs.length, subs.filter(s => within(s.created_at, 30)).length + ' in last 30 days'], ['Course started', course.length, course.filter(s => s.completed_at).length + ' finished'],
   ['Website inquiries', inquiries.length, inquiries.filter(s => within(s.created_at, 30)).length + ' in last 30 days']], h) +
   '<p class="tiny muted">Your own test entries and team accounts are left out of these counts.</p>' : none('leads', h);

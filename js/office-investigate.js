@@ -174,7 +174,7 @@ export function investigatePanel({ p, rows, h }) {
  const runs = (rows[TABLE] || []).filter(x => p.records.some(r => r.key === x.profile_key) || x.profile_key === p.key).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
  const input = (name, label, ph) => '<label class="form-field">' + h(label) + '<input name="' + name + '" value="' + h(fields[name]) + '" placeholder="' + h(ph) + '" maxlength="300"></label>';
  return '<div class="inv" data-inv>' +
-  '<p class="tiny muted">For AI Gents staff only. Nothing here goes into the free AI Check, its report or any client page. Change a field to update every link below.</p>' +
+  '<p class="tiny muted">For AI Gents staff only. Nothing here goes into the free AI Scan, its report or any client page. Change a field to update every link below.</p>' +
   '<form class="inv-fields" data-inv-fields>' + input('website', 'Website', 'example.com') + input('name', 'Business name', '') + input('town', 'Town', 'Media, PA') + input('category', 'What they do', 'estate lawyer') + input('phone', 'Phone', '') + input('facebook', 'Facebook page', 'facebook.com/theirpage') + '</form>' +
   '<div class="inv-deep card"><div class="inv-deep-head"><div><h3>Deep website check</h3><p class="tiny muted">Our own check: indexing, headings, alt text, schema fields, broken links, sitemap, AI bot access, plus Google\'s speed scores. Takes about a minute. Results stay in this profile.</p></div>' +
   '<button type="button" class="btn small" data-inv-run>Run deep check</button></div>' +

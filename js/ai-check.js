@@ -339,6 +339,16 @@
       .catch(function () { btn.disabled = false; err.textContent = 'We could not reach the AI Check. Please try again.'; err.hidden = false; });
   }
 
+  // ── opened from a client's profile in The Office (?office=1): fill in the business, send the report to us ──
+  var pre = new URLSearchParams(location.search);
+  if (pre.get('office') === '1') {
+    [['business', 'business_name'], ['kind', 'category'], ['city', 'city'], ['state', 'state'], ['website', 'website']].forEach(function (x) {
+      if (pre.get(x[0])) form.elements[x[1]].value = pre.get(x[0]);
+    });
+    form.elements.email.value = 'contact@aigents.help';
+    form.elements.consent.checked = false;
+  }
+
   // ── open a report link (?r=id) ──
   var rid = new URLSearchParams(location.search).get('r');
   if (rid && /^[0-9a-f-]{36}$/i.test(rid)) {
