@@ -1,7 +1,7 @@
 /* Online Business Mastery: free course giveaway.
    - Site-wide: announcement bar + one-time invite modal (Enterprise pages only).
    - Any [data-obm-form] form posts to the Supabase "subscribe" function, which saves the
-     subscriber to the CRM (public.subscribers), emails the course link and syncs to Loops.
+     subscriber to the CRM (public.subscribers), emails the course link and syncs to Kit.
    - Course page: soft gate, checklist progress (saved on the device, and to the subscriber's CRM record
      via the "course-progress" function when they arrive from their private email link ?t=...),
      scorecard totals, copy buttons, and the completion panel / certificate claim.

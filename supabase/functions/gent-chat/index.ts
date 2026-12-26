@@ -33,6 +33,9 @@ function findAnthropicKey(): { key: string; name: string } {
 const { key: ANTHROPIC_API_KEY, name: ANTHROPIC_KEY_NAME } = findAnthropicKey()
 console.log('gent-chat: Anthropic key source:', ANTHROPIC_KEY_NAME || 'none')
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
+const KIT_API_KEY = Deno.env.get('KIT_API_KEY') ?? ''
+// "AI Gents: Contact request" tag in Kit. Starts a short follow-up about their request, nothing else.
+const KIT_TAG_CONTACT = 27862838
 const DAILY_BUDGET_USD = Number(Deno.env.get('GENT_DAILY_BUDGET_USD') ?? '3') || 3
 const IP_SALT = Deno.env.get('GENT_IP_SALT') ?? 'aigents-gent-v1'
 
@@ -390,6 +393,7 @@ async function handleLead(body: Record<string, unknown>, ip_hash: string, sessio
       })
     }
   }
+  if (KIT_API_KEY && email && !email.endsWith('@aigents.help')) await syncToKit({ email, first_name }, [KIT_TAG_CONTACT])
 
   return { success: true }
 }
@@ -405,4 +409,24 @@ async function resend(payload: Record<string, unknown>) {
   } catch (e) {
     console.error('Resend request failed:', e)
   }
+}
+
+// Kit (marketing emails). Saves the contact and its fields first, then adds the tags, because Kit
+// automations start the moment a tag is added and the emails read those fields.
+async function syncToKit(contact: { email: string; first_name: string | null; fields?: Record<string, string> }, tagIds: number[]) {
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch('https://api.kit.com/v4' + path, {
+      method: 'POST', headers: { 'X-Kit-Api-Key': KIT_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`)
+  }
+  try {
+    await call('/subscribers', {
+      email_address: contact.email,
+      ...(contact.first_name ? { first_name: contact.first_name } : {}),
+      ...(contact.fields ? { fields: contact.fields } : {}),
+    })
+    for (const id of tagIds) await call(`/tags/${id}/subscribers`, { email_address: contact.email })
+  } catch (e) { console.error('Kit sync failed:', e) }
 }

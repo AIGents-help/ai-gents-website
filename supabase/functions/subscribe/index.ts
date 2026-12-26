@@ -3,13 +3,14 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 // Lead-magnet sign-up (Online Business Mastery course on aigents.help/mastery).
 // Saves the subscriber to public.subscribers (the AI Gents CRM, shown in The Office → Subscribers),
-// sends the welcome email with the course link via Resend, and syncs the contact to Loops
-// with a "course_signup" event so an email campaign can start from it.
+// sends the welcome email with the course link via Resend, and adds people who ticked
+// the consent box to Kit with the "AI Gents: Course signup" tag, which starts the follow-up emails.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') ?? ''
-const LOOPS_API_KEY = Deno.env.get('LOOPS_API_KEY') ?? ''
+const KIT_API_KEY = Deno.env.get('KIT_API_KEY') ?? ''
+const KIT_TAG_COURSE_SIGNUP = 27862806 // "AI Gents: Course signup"
 const FROM_EMAIL = 'AI Gents <noreply@aigents.help>'
 const REPLY_TO = 'contact@aigents.help'
 
@@ -101,7 +102,12 @@ Deno.serve(async (req: Request) => {
     // Don't re-send the welcome email more than once a minute to the same address.
     const recent = existing?.last_signup_at && Date.now() - new Date(existing.last_signup_at).getTime() < 60_000
     if (RESEND_API_KEY && !recent) await sendWelcome({ email, first_name, magnet, token: accessToken })
-    if (LOOPS_API_KEY && consent) await syncToLoops({ email, first_name, company, trade, town, magnetKey, consent, ...attribution })
+    if (KIT_API_KEY && consent) {
+      await syncToKit({
+        email, first_name,
+        fields: { ...(trade ? { trade } : {}), ...(town ? { town } : {}), ...(accessToken ? { course_link: `${magnet.url}?t=${accessToken}` } : {}) },
+      }, [KIT_TAG_COURSE_SIGNUP])
+    }
 
     // The private progress token goes back to the browser only for a brand-new sign-up. A repeat sign-up
     // gets it by email, so typing someone else's address never exposes their progress.
@@ -157,28 +163,22 @@ async function sendWelcome({ email, first_name, magnet, token }: { email: string
   }
 }
 
-async function syncToLoops(d: {
-  email: string; first_name: string | null; company: string | null; trade: string | null; town: string | null
-  magnetKey: string; consent: boolean; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null
-}) {
-  const headers = { Authorization: `Bearer ${LOOPS_API_KEY}`, 'Content-Type': 'application/json' }
-  // Only called for people who ticked the email consent box.
-  const contact = {
-    email: d.email, firstName: d.first_name ?? '', company: d.company ?? '', industry: d.trade ?? '',
-    source: 'Online Business Mastery', userGroup: 'Course', subscribed: true,
+// Kit (marketing emails). Saves the contact and its fields first, then adds the tags, because Kit
+// automations start the moment a tag is added and the emails read those fields.
+async function syncToKit(contact: { email: string; first_name: string | null; fields?: Record<string, string> }, tagIds: number[]) {
+  const call = async (path: string, body: unknown) => {
+    const res = await fetch('https://api.kit.com/v4' + path, {
+      method: 'POST', headers: { 'X-Kit-Api-Key': KIT_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    })
+    if (!res.ok) throw new Error(`${path} ${res.status} ${await res.text()}`)
   }
   try {
-    const res = await fetch('https://app.loops.so/api/v1/contacts/update', { method: 'PUT', headers, body: JSON.stringify(contact) })
-    if (!res.ok) console.error('Loops contact error:', res.status, await res.text())
-    const ev = await fetch('https://app.loops.so/api/v1/events/send', {
-      method: 'POST', headers,
-      body: JSON.stringify({
-        email: d.email, eventName: 'course_signup',
-        eventProperties: { course: d.magnetKey, trade: d.trade ?? '', town: d.town ?? '', optedIn: d.consent, utmSource: d.utm_source ?? '', utmCampaign: d.utm_campaign ?? '' },
-      }),
+    await call('/subscribers', {
+      email_address: contact.email,
+      ...(contact.first_name ? { first_name: contact.first_name } : {}),
+      ...(contact.fields ? { fields: contact.fields } : {}),
     })
-    if (!ev.ok) console.error('Loops event error:', ev.status, await ev.text())
-  } catch (e) {
-    console.error('Loops sync failed:', e)
-  }
+    for (const id of tagIds) await call(`/tags/${id}/subscribers`, { email_address: contact.email })
+  } catch (e) { console.error('Kit sync failed:', e) }
 }
