@@ -30,7 +30,7 @@ export function world({ keys = { test: 'rk_test_x' }, record } = {}) {
   };
   w.pay = (id, tax = 0) => { const s = w.sessions[id], sub = { id: 'sub_' + id.replace(/\W|_/g, ''), object: 'subscription', status: 'active' }; w.subs[sub.id] = sub; Object.assign(s, { amount_total: s.amount_total + tax, status: 'complete', payment_status: 'paid', customer: 'cus_ABCDEF123', customer_details: { email: s.customer_email }, subscription: sub }); return sub; };
   const db = {
-    menu: async () => w.menu,
+    menu: async () => w.menu, sales: async () => w.sales || {},
     record: record ? async p => { const r = await record(p); if (r.created) w.orders.push(r.order); return r.created ? r : { ...r, order: w.orders.find(o => o.id === r.order.id) || r.order }; }
       : async p => { let o = w.orders.find(x => x.session_id === p.session_id); if (o) return { created: false, order: o }; o = { id: 'o' + (w.orders.length + 1), ...p, stripe_subscription_id: p.subscription, mailed_at: null, ends_at: null }; w.orders.push(o); return { created: true, order: o }; },
     patch: async (id, v) => Object.assign(w.orders.find(o => o.id === id), v), bySubscription: async id => w.orders.find(o => o.stripe_subscription_id === id) || null,
@@ -75,6 +75,17 @@ export const buyer = (plan = 'tailored') => ({ action: 'start', plan, template: 
   await w.call('', ev, '?hook=1'); assert.equal(w.orders[0].paid_cents, 9900); assert.equal(w.orders[0].mailed_at, null); w.mailDown = false;
   await w.call(LIVE, { action: 'confirm', session_id: id }); assert.deepEqual(w.mails.map(m => m.to[0]), ['contact@aigents.help', 'pat@example.com']); assert.ok(!w.mails[1].subject.includes('TEST'));
   assert.match(w.mails[1].text, /\$99 plus any sales tax is charged to the same card every month until you cancel/);
+}
+// ---------- A promotion: the sale price is charged and renews, the order remembers it, and it ends cleanly ----------
+{
+  const w = world(); w.sales = { [TLR]: { sale: { promotion: 'promo-1', once: 19900, monthly: 7900 } } };
+  assert.deepEqual((await w.call(PREVIEW, { action: 'status' })).prices.tailored, { setup: 19900, monthly: 7900, promotion: 'promo-1' });
+  assert.equal((await w.call(PREVIEW, buyer())).status, 409, 'an old price on screen is shown again before paying');
+  assert.equal((await w.call(PREVIEW, { ...buyer(), shown: { setup: 19900, monthly: 7900 } })).status, 200);
+  const [id, ses] = Object.entries(w.sessions)[0]; assert.deepEqual(ses.items.map(x => [x.amount, x.interval]), [[7900, 'month'], [19900, null]]); assert.match(ses.params.get('custom_text[submit][message]'), /Renews at \$79 /);
+  w.sales = {}; w.pay(id); await w.call(PREVIEW, { action: 'confirm', session_id: id }); assert.equal(w.orders[0].promotion, 'promo-1'); assert.equal(w.orders[0].setup_cents, 19900);
+  assert.deepEqual((await w.call(PREVIEW, { action: 'status' })).prices.tailored, { setup: 29900, monthly: 9900 });
+  w.sales = { [OTR]: { sale: { promotion: 'promo-2', once: null, monthly: 0 } } }; assert.equal((await w.call(PREVIEW, { action: 'status' })).ready, false, 'a free plan is never sent to Stripe');
 }
 // ---------- Refusals ----------
 {

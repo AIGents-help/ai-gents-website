@@ -10,6 +10,7 @@ Deno.serve(makeHandler({
   env: (k: string) => Deno.env.get(k) ?? '',
   db: {
     menu: async (ids: string[]) => must(await admin.from('ag_billable_items').select('id,price_cents,monthly_cents,active').in('id', ids)),
+    sales: async () => (must(await admin.rpc('ag_public_promotions')) as { items?: Record<string, unknown> } | null)?.items ?? {},
     record: async (p: unknown) => must(await admin.rpc('ag_record_template_sale', { p })),
     patch: async (id: string, v: Record<string, unknown>) => must(await admin.from('ag_template_orders').update({ ...v, updated_at: new Date().toISOString() }).eq('id', id).select('id')),
     bySubscription: async (id: string) => must(await admin.from('ag_template_orders').select('*').eq('stripe_subscription_id', id).maybeSingle()),

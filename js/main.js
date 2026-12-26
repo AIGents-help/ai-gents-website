@@ -1,3 +1,5 @@
+// Prices and promotions on every public page.
+document.head.append(Object.assign(document.createElement('script'), { src: '/js/promotions.js' }));
 (() => {
   const toggle = document.querySelector('.menu-toggle');
   const links = document.querySelector('.nav-links');

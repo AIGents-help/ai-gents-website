@@ -3,6 +3,7 @@
 // and a client's price can be overridden on their own profile. Staff only. Amounts only:
 // nothing here sends, charges or invoices anyone.
 import { STEPS, stepsFor } from '/js/office-service-tasks.js';
+import { PROMOS, saleNow } from '/js/promo-price.js';
 import { STEP_DETAILS } from '/js/office-task-explanations.js';
 import { PACKAGE_GROUP, openPackageSheet } from '/js/office-package-sheet.js';
 export const MENU = 'ag_billable_items';
@@ -76,11 +77,12 @@ export function servicesPage({ rows, escape: h }) {
  const all = menuItems(rows), on = all.filter(s => s.active !== false);
  const used = new Map(); for (const v of rows.ag_crm_value_items || []) if (v.billable_item_id) used.set(v.billable_item_id, (used.get(v.billable_item_id) || new Set()).add(v.profile_key));
  const shown = all, wage = wageCents(rows);
+ const saleNote = s => { const sale = saleNow(s, rows[PROMOS], rows.ag_crm_features); return sale ? '<small class="svc-sale">On sale: ' + h(priceText({ ...s, price_cents: sale.once, monthly_cents: sale.monthly })) + '</small>' : ''; };
  const row = s => '<li class="svc-row' + (s.active === false ? ' svc-off' : '') + '"><span class="svc-name"><strong>' + h(s.name) + '</strong>' + (s.active === false ? ' <span class="crm-pill">Off</span>' : '') +
   '<small>' + h(s.description || '') + (s.notes ? ' · ' + h(s.notes) : '') + (s.fulfilled_by && s.fulfilled_by !== 'ai_gents' ? ' · by ' + h(FULFIL.find(f => f[0] === s.fulfilled_by)?.[1] || s.fulfilled_by) + (s.supplier ? ' (' + h(s.supplier) + ')' : '') : '') +
   (used.get(s.id)?.size ? ' · on ' + used.get(s.id).size + ' client' + (used.get(s.id).size > 1 ? 's' : '') : '') + '</small></span>' +
   '<span class="svc-cost" data-l="Our cost"><strong>' + h(costText(s, wage)) + '</strong><button type="button" class="link" data-svc-cost="' + h(s.id) + '" aria-label="' + h('Change the hours and cost for ' + s.name) + '">' + h(costParts(s) || (hasCost(s) ? 'No time or cost' : 'Add hours')) + '</button>' + (losesMoney(s, wage) ? '<small class="svc-loss">' + h(losesMoney(s, wage)) + '</small>' : '') + '</span>' +
-  '<strong class="svc-price" data-l="Price">' + h(priceText(s)) + '</strong>' +
+  '<strong class="svc-price" data-l="Price">' + h(priceText(s)) + saleNote(s) + '</strong>' +
   '<span class="svc-acts"><label class="svc-switch"><input type="checkbox" data-svc-toggle="' + h(s.id) + '"' + (s.active !== false ? ' checked' : '') + '> On</label> <button type="button" class="link svc-steps" data-svc-steps="' + h(s.id) + '">Steps (' + stepsFor(rows, s.id).length + ')</button> <button type="button" class="link" data-svc-edit="' + h(s.id) + '">Edit</button></span></li>';
  const groups = menuGroups(shown), unknown = on.filter(s => !hasCost(s)).length;
  const head = '<li class="svc-row svc-head" aria-hidden="true"><span>Service</span><span>Our cost</span><span>Price</span><span></span></li>';

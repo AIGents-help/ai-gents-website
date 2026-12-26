@@ -5,7 +5,7 @@
 // fees here are the same figures as on their Services & billing sheet. Leads are counted from saved website
 // requests. Nothing here charges anyone. Staff only.
 import { buildProfiles, crmSetOpen } from '/js/office-crm.js';
-import { feesNow } from '/js/office-crm-billing.js';
+import { feesNow, saleColumns } from '/js/office-crm-billing.js';
 import { priceText, toCents, dollars } from '/js/office-services.js';
 import { tasksOnTick, tasksOnUntick } from '/js/office-service-tasks.js';
 
@@ -170,7 +170,7 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
  root.querySelectorAll('[data-rent-tpl]').forEach(b => b.addEventListener('click', () => {
   const f = (rows[FEATURES] || []).find(x => x.id === b.dataset.rentTpl) || null, item = id => m.menu.get(id) || {};
   const versions = [[OFF_THE_RACK, 'Off the Rack'], [TAILORED, 'Tailored']];
-  dialog({ title: f ? (m.of(f)?.name || 'Template') : 'Add a client to a template', h, submit: f ? 'Save' : 'Add', note: 'The price comes from the Service menu. For a different one, use Special case on their profile. The steps go on their task list. Nothing here charges anyone.',
+  dialog({ title: f ? (m.of(f)?.name || 'Template') : 'Add a client to a template', h, submit: f ? 'Save' : 'Add', note: 'The price comes from the Service menu, or the promotion that is on. For a different one, use Special case on their profile. The steps go on their task list. Nothing here charges anyone.',
    fields: [...(f ? [] : [['who', 'Client', { required: true, options: [['', 'Choose one'], ...choices(m)] }]]), ['tpl', 'Template', { required: true, options: [['', 'Choose one'], ...TEMPLATES], value: f?.template_key }],
     ['version', 'Version', { options: versions.map(([id, l]) => [id, l + ', ' + priceText(item(id))]), value: f?.billable_item_id || OFF_THE_RACK }],
     ['url', 'Their web address (optional)', { value: f?.work_url }], ['status', 'State', { options: f ? STATE : STATE.filter(x => x[0] !== 'stopped'), value: f?.status || 'to_do' }]],
@@ -178,7 +178,7 @@ export function rentalsWire({ root, supabase, rows, escape: h, notify, reload, s
     const host = webHost(v.url), once = has(item(v.version).price_cents) ? Number(item(v.version).price_cents) : null, mo = Number(item(v.version).monthly_cents) || 0;
     if (host === null) { notify('Please enter a web address, like example.com.'); return false; }
     const row = { template_key: v.tpl, billable_item_id: v.version, label: label(versions, v.version), status: v.status, work_url: host ? 'https://' + host : null, updated_at: now(),
-     ...(f && f.billable_item_id === v.version ? {} : { charge: 'own', charge_cents: once ?? mo, charge_period: once !== null ? 'one_time' : 'monthly', monthly_charge_cents: once !== null ? mo : null, special_case: false }) };
+     ...(f && f.billable_item_id === v.version ? {} : { charge: 'own', charge_cents: once ?? mo, charge_period: once !== null ? 'one_time' : 'monthly', monthly_charge_cents: once !== null ? mo : null, special_case: false, ...(f?.promotion_id ? { promotion_id: null } : {}), ...saleColumns(rows, item(v.version)) }) };
     const was = !!f && running(f); let feature, clientId, name;
     if (f) {
      feature = { ...f, ...row }; name = m.of(f)?.name || 'Client'; clientId = m.of(f) ? anchorOf(m.of(f)).clientId : null;
