@@ -479,7 +479,6 @@ form[data-proposal-decision] .btn{white-space:normal}
 .checklist-item-actions .link.danger{color:#d99a9a}
 @media(max-width:850px){.checklist-columns{grid-template-columns:1fr}.office-client-checklist{margin-left:4px;padding-left:12px}}
 /* Office CRM (js/office-crm.js) */
-.nav-more-toggle{background:transparent;border:1px dashed var(--line);color:var(--gold);border-radius:8px;text-align:left;padding:10px 15px;margin-top:6px;font-size:13px}
 .nav button[hidden]{display:none}
 .crm .crm-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .crm .crm-actions .btn{width:auto;margin:0;flex:0 0 auto}
