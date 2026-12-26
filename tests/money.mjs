@@ -1,4 +1,4 @@
-// Checks the sums behind Billing & Accounting and Merchandise, then runs their migration in a throwaway
+// Checks the sums behind Billing / Accounting and Merchandise, then runs their migration in a throwaway
 // in-memory Postgres to check the rules and that only staff can read it. No network, no live data.
 //   npm i --no-save @electric-sql/pglite && node tests/money.mjs
 import assert from 'node:assert/strict';

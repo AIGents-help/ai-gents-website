@@ -1,6 +1,6 @@
 # AI Gents — Hybrid Project Progress Updates
 
-> Dec 26, 2026: Progress Updates came off the staff menu, along with Design Studio, Documents and Billing (`OFF_MENU` in `js/office.js`). Saved reports now show at the bottom of their project. To bring a page back, remove its id from `OFF_MENU`.
+> Dec 26, 2026: Progress Updates came off the staff menu, along with Design Studio, Documents and Billing (`STAFF_MENU` in `js/office.js` lists what shows). Saved reports now show at the bottom of their project. To bring a page back, remove its id from `OFF_MENU`.
 
 The Office now offers **Progress Updates**, available to AI Gents staff, scoped to an existing `ag_projects` record.
 

@@ -5,7 +5,7 @@ export function clientAccessPage({rows,escape,pretty,owner,userId}) {
  const clientName=id=>clients.find(c=>c.id===id)?.company||'Client';
  const stamp=s=>s?new Date(s).toLocaleDateString():'—';
  const team=rows.ag_team_members||[],accounts=rows.ag_team_client_assignments||[];
- // Employees/contractors assigned to the whole client account (managed in Team & Access).
+ // Employees/contractors assigned to the whole client account (managed in Team Access).
  const accountTeam=id=>{const assigned=accounts.filter(a=>a.client_id===id).map(a=>({a,m:team.find(m=>m.user_id===a.user_id)})).filter(x=>x.m);
   return '<div class="office-client-team"><p class="tiny muted"><strong>Assigned team:</strong> '+(assigned.length?assigned.map(({a,m})=>h(m.email)+' ('+(a.access_level==='write'?'Read & respond':'Read only')+(m.active?'':', disabled')+')').join(', '):'No employee assigned to this account yet.')+
   (owner?' <button type="button" class="link" data-view="team">'+(assigned.length?'Manage':'Assign an employee')+' →</button>':'')+'</p></div>';};
