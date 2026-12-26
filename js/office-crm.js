@@ -213,7 +213,6 @@ export function crmOpenKey() { return state.open || ''; }
 
 const statusBadge = (s, h) => '<span class="crm-status crm-status-' + h(s) + '">' + h(STATUS[s] || s) + '</span>';
 const pillHtml = (p, h) => '<span class="crm-pill crm-pill-' + h(p[1]) + '">' + h(p[0]) + '</span>';
-const due = (s) => { if (!s) return ''; const d = new Date(s + 'T12:00:00'); const today = new Date(); today.setHours(0, 0, 0, 0); return (d < today ? 'Overdue · ' : '') + day(d); };
 
 function filtered(profiles) {
  const q = state.q.trim().toLowerCase();
@@ -225,7 +224,7 @@ function filtered(profiles) {
   if (state.category && p.category !== state.category) return false;
   if (state.brand && p.brand !== state.brand) return false;
   if (!q) return true;
-  return [p.name, ...p.names, ...p.people, ...p.emails, ...p.phones, ...p.websites, ...p.cities, p.settings?.address, p.category, p.brand, p.settings?.owner, p.settings?.next_step, p.settings?.notes, ...p.docs.map(d => d.file_name)].some(v => String(v || '').toLowerCase().includes(q));
+  return [p.name, ...p.names, ...p.people, ...p.emails, ...p.phones, ...p.websites, ...p.cities, p.settings?.address, p.category, p.brand, p.settings?.owner, p.settings?.notes, ...p.docs.map(d => d.file_name)].some(v => String(v || '').toLowerCase().includes(q));
  }).sort(SORTS[state.sort] || SORTS.recent);
 }
 const byText = f => (a, b) => (f(a) ? 0 : 1) - (f(b) ? 0 : 1) || String(f(a) || '').localeCompare(String(f(b) || ''), 'en', { sensitivity: 'base' }) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
@@ -235,10 +234,9 @@ const SORTS = {
  owner: byText(p => p.settings?.owner),
  category: byText(p => p.category),
  brand: byText(p => p.brand),
- status: (a, b) => Object.keys(STATUS).indexOf(a.status) - Object.keys(STATUS).indexOf(b.status) || a.name.localeCompare(b.name),
- due: byText(p => p.settings?.next_step_due)
+ status: (a, b) => Object.keys(STATUS).indexOf(a.status) - Object.keys(STATUS).indexOf(b.status) || a.name.localeCompare(b.name)
 };
-const SORT_LABELS = [['recent', 'Last activity'], ['name', 'Name A–Z'], ['owner', 'Owner'], ['category', 'Category'], ['brand', 'Our brand'], ['status', 'Status'], ['due', 'Next step due']];
+const SORT_LABELS = [['recent', 'Last activity'], ['name', 'Name A–Z'], ['owner', 'Owner'], ['category', 'Category'], ['brand', 'Our brand'], ['status', 'Status']];
 
 // The list shows only status, the course and the AI Scan (Tony's three pills). Everything else
 // (documents, brand library, projects, checks...) stays inside the profile and in the Any activity filter.
@@ -255,9 +253,8 @@ function courseLabel(course) {
 const extraPills = (p, h) => (p.course.length ? pillHtml([courseLabel(p.course), 'course'], h) : '') + (p.scans.length ? pillHtml([scanLabel(p.scans), 'aicheck'], h) : '');
 function rowHtml(p, h) {
  const sub = uniq([p.status === 'brand' ? String(p.websites[0] || '').replace(/^https?:\/\//i, '').replace(/\/$/, '') : '', p.category, p.brand && p.brand !== p.name ? 'for ' + p.brand : '', p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.cities[0]]).join(' · ');
- const next = p.settings?.next_step ? '<span class="crm-next"><strong>Next:</strong> ' + h(p.settings.next_step) + (p.settings.next_step_due ? ' <em>' + h(due(p.settings.next_step_due)) + '</em>' : '') + '</span>' : '';
  return '<li><button type="button" class="crm-row' + (p.status === 'active' ? ' is-active' : '') + '" data-crm-open="' + h(p.key) + '">' +
-  '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + next + '</span>' +
+  '<span class="crm-row-main"><strong>' + h(p.name) + '</strong><small>' + h(sub || 'No contact details yet') + '</small>' + '</span>' +
   '<span class="crm-row-side"><span class="crm-pills">' + statusBadge(p.status, h) + extraPills(p, h) + '</span>' +
   '<small class="muted">' + (p.settings?.owner ? 'Owner: ' + h(p.settings.owner) + ' · ' : '') + (p.last ? 'Last activity ' + h(day(p.last)) : '') + '</small></span></button></li>';
 }
@@ -333,11 +330,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const plan = '<form class="crm-plan" data-crm-plan>' +
   '<label class="form-field">Status<select name="status_override"><option value="">Automatic (' + h(STATUS[p.autoStatus]) + ')</option>' + Object.entries(STATUS).map(([v, l]) => '<option value="' + v + '"' + (s.status_override === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
   '<label class="form-field">Owner (who handles them)<input name="owner" maxlength="200" list="crm-owners" value="' + h(s.owner || '') + '" placeholder="e.g. Tony or Soni"><datalist id="crm-owners">' + owners.map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
-  '<label class="form-field">Category<input name="category" maxlength="120" list="crm-cats" value="' + h(s.category || p.category || '') + '" placeholder="e.g. Law firm, Towing, Restaurant"><datalist id="crm-cats">' + uniq(model.profiles.map(x => x.category)).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
-  '<label class="form-field">Our brand<input name="brand" maxlength="120" list="crm-brands" value="' + h(s.brand || '') + '" placeholder="e.g. AI Gents, Survivor Packet"><datalist id="crm-brands">' + uniq([...model.profiles.filter(x => x.status === 'brand').map(x => x.name), ...model.profiles.map(x => x.brand)]).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   (!p.clients.length && !p.prospects.length ? '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label><label class="form-field">Address<input name="address" maxlength="500" value="' + h(s.address || '') + '"></label>' : '') +
-  '<label class="form-field crm-wide">Next step<input name="next_step" maxlength="500" value="' + h(s.next_step || '') + '" placeholder="e.g. Call Thursday about the review kit"></label>' +
-  '<label class="form-field">Due<input type="date" name="next_step_due" value="' + h(s.next_step_due || '') + '"></label>' +
   '<label class="form-field crm-wide">Notes<textarea name="notes" maxlength="5000" rows="3">' + h(s.notes || '') + '</textarea></label>' +
   '<div class="crm-wide"><button type="submit" class="btn small">Save</button>' + (s.updated_at ? ' <span class="tiny muted">Last saved ' + h(day(s.updated_at)) + '</span>' : '') + '</div></form>';
 
@@ -425,11 +418,11 @@ function profilePage(p, model, rows, h, ctx = {}) {
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
   '<div class="crm-contact card"><div class="crm-profile-head"><div><h2>' + h(p.name) + '</h2>' +
-  '<div class="crm-pills">' + statusBadge(p.status, h) + extraPills(p, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
-  '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
+  '<div class="crm-pills">' + statusBadge(p.status, h) + extraPills(p, h) + '</div></div>' +
+  '<div class="crm-head-side">' + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
   contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') +
-  section('contact', 'Notes, next step & status', s.notes ? 'has notes' : null, plan, {}, h) + '</div>' +
+  section('contact', 'Notes & status', s.notes ? 'has notes' : null, plan, {}, h) + '</div>' +
   out.join('') + (more.length ? '<details class="crm-more"><summary>More: ' + h(more.length) + ' other section' + (more.length > 1 ? 's' : '') + ' <span class="muted">(portal login, projects, records…)</span></summary>' + more.join('') + '</details>' : '') + '</div>';
 }
 
@@ -705,7 +698,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (plan) plan.onsubmit = async e => {
   e.preventDefault(); const btn = plan.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(plan));
   btn.disabled = true;
-  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, ...('website' in v ? { website: String(v.website || '').trim().slice(0, 300) || null, address: String(v.address || '').trim() || null } : {}), notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, ...('website' in v ? { website: String(v.website || '').trim().slice(0, 300) || null, address: String(v.address || '').trim() || null } : {}), notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
   if (await run('Could not save', () => supabase.from(SETTINGS).upsert(payload, { onConflict: 'profile_key' }))) { notify('Saved.'); await reload(); } else btn.disabled = false;
  };
 
@@ -756,7 +749,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
    if (res.error || !res.data) { notify(res.error?.message || 'Could not add the client.'); b.disabled = false; return; }
    const newKey = 'ag_clients:' + res.data.id;
    await supabase.from(LINKS).upsert({ record_key: newKey, target_key: prof.key, kind: 'merge', created_by: userId }, { onConflict: 'record_key,target_key,kind', ignoreDuplicates: true });
-   // Keep the profile's next step and notes with the new lead record.
+   // Keep the profile's settings and notes with the new lead record.
    if (prof.settings) await supabase.from(SETTINGS).upsert({ ...prof.settings, profile_key: newKey, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' });
    close(); state.open = newKey; notify(prof.name + ' is now a client. The checklist is ready.'); await reload();
   };
