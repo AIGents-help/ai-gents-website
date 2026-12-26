@@ -218,7 +218,7 @@ function filtered(profiles) {
   if (state.category && p.category !== state.category) return false;
   if (state.brand && p.brand !== state.brand) return false;
   if (!q) return true;
-  return [p.name, ...p.names, ...p.people, ...p.emails, ...p.phones, ...p.websites, ...p.cities, p.category, p.brand, p.settings?.owner, p.settings?.next_step, p.settings?.notes, ...p.docs.map(d => d.file_name)].some(v => String(v || '').toLowerCase().includes(q));
+  return [p.name, ...p.names, ...p.people, ...p.emails, ...p.phones, ...p.websites, ...p.cities, p.settings?.address, p.category, p.brand, p.settings?.owner, p.settings?.next_step, p.settings?.notes, ...p.docs.map(d => d.file_name)].some(v => String(v || '').toLowerCase().includes(q));
  }).sort(SORTS[state.sort] || SORTS.recent);
 }
 const byText = f => (a, b) => (f(a) ? 0 : 1) - (f(b) ? 0 : 1) || String(f(a) || '').localeCompare(String(f(b) || ''), 'en', { sensitivity: 'base' }) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
@@ -308,16 +308,22 @@ const line = (main, sub, side = '') => '<li><span><strong>' + main + '</strong>'
 
 function profilePage(p, model, rows, h, ctx = {}) {
  const s = p.settings || {};
+ // The main contact details, always on show at the top of the profile. What is missing says so.
+ const mails = p.emails.filter(e => !e.endsWith('@aigents.help')), bill = (rows.ag_crm_billing || []).find(b => b.profile_key === s.profile_key || p.records.some(r => r.key === b.profile_key));
+ const address = s.address || bill?.address || '', digits = v => v.replace(/[^0-9+]/g, '');
+ const fact = (k, vals) => '<div><dt>' + h(k) + '</dt><dd>' + (vals.length ? vals.join('<br>') : '<span class="muted">Not on file</span>') + '</dd></div>';
  const contact = '<dl class="crm-facts">' +
-  [['Business', p.names.join(' / ')], ['People', p.people.join(', ')], ['Email', p.emails.join(', ')], ['Phone', p.phones.join(', ')], ['Website', p.websites.join(', '), p.websites.map(w => siteLink(w, h)).join(', ')], ['Area', p.cities.join(' / ')]]
-   .filter(x => x[1]).map(([k, v, html]) => '<div><dt>' + h(k) + '</dt><dd>' + (html || h(v)) + '</dd></div>').join('') + '</dl>';
+  fact('Name', (p.names.length ? p.names : [p.name]).map(v => h(v))) + fact('Contact', p.people.map(v => h(v))) +
+  fact('Email', (mails.length ? mails : p.emails).map(v => '<a href="mailto:' + h(v) + '">' + h(v) + '</a>')) +
+  fact('Phone', p.phones.map(v => digits(v).length >= 7 ? '<a href="tel:' + h(digits(v)) + '">' + h(v) + '</a>' : h(v))) +
+  fact('Address', address ? [h(address).replace(/\n/g, '<br>')] : p.cities.map(v => h(v))) + fact('Website', p.websites.map(w => siteLink(w, h))) + '</dl>';
  const owners = uniq([...(rows.ag_team_members || []).filter(m => m.active).map(m => m.email), ...model.profiles.map(x => x.settings?.owner)]);
  const plan = '<form class="crm-plan" data-crm-plan>' +
   '<label class="form-field">Status<select name="status_override"><option value="">Automatic (' + h(STATUS[p.autoStatus]) + ')</option>' + Object.entries(STATUS).map(([v, l]) => '<option value="' + v + '"' + (s.status_override === v ? ' selected' : '') + '>' + h(l) + '</option>').join('') + '</select></label>' +
   '<label class="form-field">Owner (who handles them)<input name="owner" maxlength="200" list="crm-owners" value="' + h(s.owner || '') + '" placeholder="e.g. Tony or Soni"><datalist id="crm-owners">' + owners.map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Category<input name="category" maxlength="120" list="crm-cats" value="' + h(s.category || p.category || '') + '" placeholder="e.g. Law firm, Towing, Restaurant"><datalist id="crm-cats">' + uniq(model.profiles.map(x => x.category)).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
   '<label class="form-field">Our brand<input name="brand" maxlength="120" list="crm-brands" value="' + h(s.brand || '') + '" placeholder="e.g. AI Gents, Survivor Packet"><datalist id="crm-brands">' + uniq([...model.profiles.filter(x => x.status === 'brand').map(x => x.name), ...model.profiles.map(x => x.brand)]).map(o => '<option value="' + h(o) + '">').join('') + '</datalist></label>' +
-  (!p.clients.length && !p.prospects.length ? '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label>' : '') +
+  (!p.clients.length && !p.prospects.length ? '<label class="form-field">Website<input name="website" maxlength="300" value="' + h(s.website || '') + '" placeholder="e.g. example.com"></label><label class="form-field">Address<input name="address" maxlength="500" value="' + h(s.address || '') + '"></label>' : '') +
   '<label class="form-field crm-wide">Next step<input name="next_step" maxlength="500" value="' + h(s.next_step || '') + '" placeholder="e.g. Call Thursday about the review kit"></label>' +
   '<label class="form-field">Due<input type="date" name="next_step_due" value="' + h(s.next_step_due || '') + '"></label>' +
   '<label class="form-field crm-wide">Notes<textarea name="notes" maxlength="5000" rows="3">' + h(s.notes || '') + '</textarea></label>' +
@@ -333,7 +339,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  const docsSection = section('documents', 'Documents', p.docs.length, docsHtml, { open: p.docs.length > 0 }, h);
  const toolkit = section('investigate', 'Investigation toolkit · staff only', p.runs.length ? p.runs.length + ' deep check' + (p.runs.length > 1 ? 's' : '') : 'not run yet', investigatePanel({ p, rows, h }), {}, h);
  // Same layout for every client, in the order Tony and Soni use it day to day: tasks, billing,
- // contact and notes, documents, brand library. Everything else sits under "More" and only
+ // documents, brand library. Contact and notes are in the card at the top. Everything else sits under "More" and only
  // shows when it has something in it.
  const more = [];
  // Tasks: the client checklist (check off, finished items fold away, printable sign-off).
@@ -349,7 +355,6 @@ function profilePage(p, model, rows, h, ctx = {}) {
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
  // The website's numbers and the accounts we work in: the same two panels for clients and our own sites.
  out.push(siteStatsSection(p, rows, h, section), accountsSection(p, rows, h, section));
- out.push(section('contact', 'Contact, notes & next step', null, contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') + plan, { open: true }, h));
  out.push(docsSection);
  out.push(section('brandlib', 'Brand library', brandCount(p.brandLib), brandPlaceholder(), { open: p.brandLib.total > 0 }, h));
  // Investigation toolkit: in the main column for prospects, under More for clients so their layout stays as it is.
@@ -403,10 +408,12 @@ function profilePage(p, model, rows, h, ctx = {}) {
  if (p.clients.length) more.push(toolkit);
  return '<div class="crm crm-profile" data-crm-profile="' + h(p.key) + '">' +
   '<button type="button" class="link crm-back" data-crm-back>← All profiles</button>' +
-  '<div class="crm-profile-head card"><div><h2>' + h(p.name) + '</h2><p>' + h(uniq([p.people[0], p.emails.find(e => !e.endsWith('@aigents.help')), p.phones[0], p.cities[0]]).join(' · ') || 'No contact details yet') + '</p>' +
+  '<div class="crm-contact card"><div class="crm-profile-head"><div><h2>' + h(p.name) + '</h2>' +
   '<div class="crm-pills">' + statusBadge(p.status, h) + (p.category ? '<span class="crm-pill">' + h(p.category) + '</span>' : '') + '</div></div>' +
   '<div class="crm-head-side">' + (s.next_step ? '<p><strong>Next:</strong> ' + h(s.next_step) + (s.next_step_due ? '<br><em>' + h(due(s.next_step_due)) + '</em>' : '') + '</p>' : '<p class="tiny muted">No next step set.</p>') + (s.owner ? '<p class="tiny muted">Owner: ' + h(s.owner) + '</p>' : '') +
   '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-expand="1">Open all</button><button type="button" class="btn alt small" data-crm-expand="0">Close all</button><button type="button" class="btn alt small" data-crm-copylink>Copy link</button></div></div></div>' +
+  contact + (edits ? '<div class="crm-actions crm-edit-row">' + edits + '</div>' : '') +
+  section('contact', 'Notes, next step & status', s.notes ? 'has notes' : null, plan, {}, h) + '</div>' +
   out.join('') + (more.length ? '<details class="crm-more"><summary>More: ' + h(more.length) + ' other section' + (more.length > 1 ? 's' : '') + ' <span class="muted">(portal login, projects, records…)</span></summary>' + more.join('') + '</details>' : '') + '</div>';
 }
 
@@ -628,19 +635,20 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  const save = async (table, id, patch, label) => { const res = await supabase.from(table).update(patch).eq('id', id); if (res.error) { notify(label + ': ' + res.error.message); return false; } return true; };
  root.querySelectorAll('[data-crm-edit-client]').forEach(b => b.onclick = () => {
   const c = prof.clients.find(x => x.id === b.dataset.crmEditClient); if (!c) return;
-  const site = prof.settings?.website || '';
-  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['website', 'Website', { max: 300, value: site }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
+  const site = prof.settings?.website || '', addr = prof.settings?.address || '';
+  formDialog({ title: 'Edit client details', h, fields: [['company', 'Business name', { required: true, value: c.company }], ['contact_name', 'Contact name', { value: c.contact_name }], ['contact_email', 'Contact email', { type: 'email', value: c.contact_email }], ['phone', 'Phone', { max: 40, value: c.phone }], ['address', 'Address', { max: 500, value: addr }], ['website', 'Website', { max: 300, value: site }], ['status', 'Status', { options: CLIENT_STATUSES, value: c.status || 'active' }]],
    onSubmit: async v => {
-    const { website, ...client } = v;
+    const { website, address, ...client } = v;
     if (!(await save('ag_clients', c.id, client, 'Could not save'))) return false;
-    if ((website || '') !== site && !(await run('Could not save the website', () => supabase.from(SETTINGS).upsert({ profile_key: prof.key, website: website ? String(website).slice(0, 300) : null, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: 'profile_key' })))) return false;
+    const extra = { ...((website || '') !== site ? { website: website || null } : {}), ...((address || '') !== addr ? { address: address || null } : {}) };
+    if (Object.keys(extra).length && !(await run('Could not save the address or website', () => saveSettings(prof.key, extra)))) return false;
     notify('Client details saved.'); await reload(); return true;
    } });
  });
  root.querySelectorAll('[data-crm-edit-prospect]').forEach(b => b.onclick = () => {
   const x = prof.prospects.find(r => r.id === b.dataset.crmEditProspect); if (!x) return;
-  formDialog({ title: 'Edit prospect details', h, fields: [['business_name', 'Business name', { required: true, value: x.business_name }], ['contact_name', 'Contact name', { value: x.contact_name }], ['contact_role', 'Contact role', { value: x.contact_role }], ['phone', 'Phone', { max: 40, value: x.phone }], ['website', 'Website', { max: 300, value: x.website }], ['city', 'Town', { max: 120, value: x.city }], ['category', 'Category', { max: 120, value: x.category }], ['status', 'Status', { options: PROSPECT_STATUSES, value: x.status || 'new' }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
-   onSubmit: async v => { if (!v.business_name) return false; if (!(await save('ag_prospects', x.id, { ...v, status: v.status || 'new', updated_at: new Date().toISOString() }, 'Could not save'))) return false; notify('Prospect details saved.'); await reload(); return true; } });
+  formDialog({ title: 'Edit prospect details', h, fields: [['business_name', 'Business name', { required: true, value: x.business_name }], ['contact_name', 'Contact name', { value: x.contact_name }], ['contact_role', 'Contact role', { value: x.contact_role }], ['phone', 'Phone', { max: 40, value: x.phone }], ['address', 'Address', { max: 500, value: prof.settings?.address }], ['website', 'Website', { max: 300, value: x.website }], ['city', 'Town', { max: 120, value: x.city }], ['category', 'Category', { max: 120, value: x.category }], ['status', 'Status', { options: PROSPECT_STATUSES, value: x.status || 'new' }], ['notes', 'Notes', { type: 'textarea', value: x.notes }]],
+   onSubmit: async ({ address, ...v }) => { if (!v.business_name) return false; if ((address || '') !== (prof.settings?.address || '') && !(await run('Could not save the address', () => saveSettings(prof.key, { address: address || null })))) return false; if (!(await save('ag_prospects', x.id, { ...v, status: v.status || 'new', updated_at: new Date().toISOString() }, 'Could not save'))) return false; notify('Prospect details saved.'); await reload(); return true; } });
  });
  root.querySelector('[data-crm-new-project]')?.addEventListener('click', () => {
   const clientField = prof.clients.length > 1 ? [['client_id', 'Client account', { options: prof.clients.map(c => [c.id, c.company]) }]] : [];
@@ -679,7 +687,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  if (plan) plan.onsubmit = async e => {
   e.preventDefault(); const btn = plan.querySelector('[type=submit]'), v = Object.fromEntries(new FormData(plan));
   btn.disabled = true;
-  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, ...('website' in v ? { website: String(v.website || '').trim().slice(0, 300) || null } : {}), notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
+  const payload = { profile_key: prof.key, status_override: v.status_override || null, owner: String(v.owner || '').trim() || null, next_step: String(v.next_step || '').trim() || null, next_step_due: v.next_step_due || null, category: String(v.category || '').trim() || null, brand: String(v.brand || '').trim() || null, ...('website' in v ? { website: String(v.website || '').trim().slice(0, 300) || null, address: String(v.address || '').trim() || null } : {}), notes: String(v.notes || '').trim() || null, updated_by: userId, updated_at: new Date().toISOString() };
   if (await run('Could not save', () => supabase.from(SETTINGS).upsert(payload, { onConflict: 'profile_key' }))) { notify('Saved.'); await reload(); } else btn.disabled = false;
  };
 
