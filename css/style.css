@@ -403,3 +403,5 @@
 @media(max-width:920px){.project-card.banner-card{grid-template-columns:1fr;gap:30px;padding:26px}}
 @media(max-width:480px){.banner-shot b{font-size:.6rem;padding:4px 6px}}
 @media(prefers-reduced-motion:reduce){.banner-shot{transition:none}.banner-card:hover .banner-shot:nth-child(4),.banner-card:focus-visible .banner-shot:nth-child(4){transform:rotate(-2deg)}}
+/* Kick-Start introductory price. To end the offer, remove every .intro-offer line, the FAQ sentence and the gent-chat note. */
+.intro-offer{display:block;margin-top:6px;color:var(--white);font-weight:600}
