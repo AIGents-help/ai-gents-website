@@ -1,6 +1,4 @@
 /* Online Business Mastery: free course giveaway (landing, course, site-wide promo). */
-.nav-links .nav-course{color:var(--gold);font-weight:600;display:inline-flex;align-items:center;gap:7px}
-.nav-links .nav-course::before{content:'FREE';font:700 .62rem/1 var(--sans);letter-spacing:.08em;background:var(--gold);color:var(--black);padding:3px 5px}
 
 /* Thin announcement bar on every Enterprise page */
 .obm-bar{background:var(--gold);color:var(--black);font:500 .92rem/1.4 var(--sans);text-align:center;padding:9px 44px 9px 16px;position:relative}
