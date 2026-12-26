@@ -41,6 +41,7 @@ OTHER_SITES = [
     ("Tap & Flame", "tapandflame.com", "Plumbing, hot water and heating", "/templates/img/home-hero.jpg", "Plumber kneeling beside a water heater"),
     ("Mow & Mulch", "mowandmulch.com", "Lawn care and landscaping", "/templates/img/lawn-hero.jpg", "Striped lawn and flower beds in front of a house"),
     ("Brake & Tread", "brakeandtread.com", "Brakes, tires and auto repair", "/templates/img/auto-hero.jpg", "Mechanic looking up at a red car on a lift"),
+    ("Comb & Gloss", "combandgloss.com", "Hair salons", "/templates/img/salon-hero.jpg", "Stylist finishing long waves in a plum colored salon"),
 ]
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
