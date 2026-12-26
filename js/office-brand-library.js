@@ -162,7 +162,7 @@ export function brandWire({ root, supabase, prof, h, notify, userId }) {
  const copy = async (text, said) => { try { await navigator.clipboard.writeText(text); notify(said); } catch { window.prompt('Copy this:', text); } };
 
  const paint = () => {
-  box.innerHTML = brandHtml(items, h);
+  box.innerHTML = brandHtml(items, h); box.style.minHeight = '';
   const label = host?.querySelector(':scope > summary .crm-count');
   if (label) label.textContent = brandCount(brandStats(items.filter(i => i.state !== 'retired').map(i => ({ profile_key: i.profile_key, kind: i.kind, items: 1, to_check: i.state === 'check' ? 1 : 0 })), keys));
   wire(); pictures(); fonts();
@@ -170,7 +170,7 @@ export function brandWire({ root, supabase, prof, h, notify, userId }) {
  const load = async () => {
   const { data, error } = await supabase.from(TABLE).select(BRAND_COLUMNS).in('profile_key', keys).order('sort_order').limit(1000);
   if (!box.isConnected) return;
-  if (error) { box.innerHTML = '<p class="error">Could not load the brand library: ' + h(error.message) + '</p>'; return; }
+  if (error) { box.style.minHeight = ''; box.innerHTML = '<p class="error">Could not load the brand library: ' + h(error.message) + '</p>'; return; }
   items = data || []; paint();
  };
  // Pictures come in four at a time; each stays cached until it changes.

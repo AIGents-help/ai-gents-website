@@ -853,3 +853,6 @@ form[data-proposal-decision] .btn{white-space:normal}
 .crm-lines small.acct-needs{color:#e5cf9f}
 .stats-figures small{margin-top:2px}
 .stats-gaps{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}.stats-gaps strong{color:inherit;font-weight:600}
+
+/* Saved / error messages: float over the page so nothing moves */
+.office-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));box-shadow:0 10px 30px #000a}
