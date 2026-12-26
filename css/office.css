@@ -881,3 +881,5 @@ form[data-proposal-decision] .btn{white-space:normal}
 /* Sign out in the page header, so it is reachable when the side menu is closed or collapsed. */
 .topline .role{margin-left:auto}
 .topline .top-signout{flex:none}
+
+.mk-actions .btn{min-height:40px}@media(max-width:850px){.mk-stats{display:flex;gap:8px;overflow-x:auto;grid-template-columns:none}.mk-stats .card{flex:1 0 auto;padding:10px 14px;min-width:92px}.mk-stats .eyebrow{font-size:10px;letter-spacing:.12em;margin:0 0 2px}.mk-stats .stat{font-size:24px;line-height:1.1}.mk-grid{grid-template-columns:minmax(0,1fr)}.mk-actions .btn{flex:1 1 40%}.mk-actions select{flex:1 1 40%}}
