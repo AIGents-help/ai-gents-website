@@ -17,3 +17,9 @@
 
 ## Refill agent
 A scheduled task tops the queue up to 5 Ready posts from the episode slate, generating stills in Higgsfield (about 2 credits each, with a per-run credit cap), and logs a heartbeat to `ag_agent_runs` as "AI Gents Queue Refill".
+
+## Per-network posting (Dec 27 2026)
+Each post card has **Post to each network**: Facebook, Instagram, TikTok, LinkedIn, Google Business and X.
+- A checkbox per network, saved in `posted_on` (jsonb, network → timestamp). Ticking every network in the post's `channels` moves a Ready post to Posted.
+- A caption sized for each network with its own Copy button. `captions` (jsonb, network → text) is written by the daily marketing task; when a network has no stored caption, the page builds one from the main caption (Instagram/TikTok say "link in bio", Google Business drops hashtags and emoji, X is cut to 280).
+- Migration: `supabase/migrations/20261227050000_ag_marketing_per_network.sql` (applied).
