@@ -70,3 +70,7 @@ footer p{max-width:70ch;margin-top:8px;font-size:.98rem}
 }
 @media(max-width:360px){.picks{grid-template-columns:1fr}.mark b{font-size:1.2rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+/* The sample bar on top. */
+.ribbon{margin:0;background:#17181c;color:#f4f2ee;font:500 .95rem/1.45 var(--body);text-align:center;padding:10px 18px}
+.ribbon a{color:#f4f2ee;font-weight:700;white-space:nowrap}

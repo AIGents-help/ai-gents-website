@@ -59,6 +59,10 @@
       button.disabled = false;
     }
   });
+  // The sample websites link here with their own template already picked.
+  const wanted = new URLSearchParams(location.search).get('template');
+  if ([...form.elements.template.options].some(o => o.value && o.value === wanted)) form.elements.template.value = wanted;
+
   // Coming back with the browser's Back button from Stripe.
   addEventListener('pageshow', () => { button.disabled = false; paint(); });
 
