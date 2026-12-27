@@ -12,7 +12,8 @@ const ITEMS = { off_the_rack: '0ff7e4ac-0000-4000-8000-000000000099', tailored: 
 // Sales tax is added on top by Stripe Tax. Both versions are taxed as business software used online (the Command Center).
 const TAX_CODE = 'txcd_10103001';
 const NAMES = { off_the_rack: 'Off the Rack', tailored: 'Tailored' };
-const TEMPLATES = { auto: 'Auto repair', home: 'Home services', salon: 'Hair salon', lawn: 'Landscaping' };
+const TEMPLATES = { auto: 'Auto repair', home: 'Home services', salon: 'Hair salon', lawn: 'Landscaping',
+  'stamp-and-pour': 'Concrete (Stamp & Pour)', 'tap-and-flame': 'Plumbing and heating (Tap & Flame)', 'mow-and-mulch': 'Lawn care and landscaping (Mow & Mulch)', 'brake-and-tread': 'Auto repair (Brake & Tread)', 'comb-and-gloss': 'Hair salon (Comb & Gloss)' };
 const EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed'];
 
 const clip = (v, n) => String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n);
@@ -82,7 +83,7 @@ export function makeHandler({ env, db, fetchFn = fetch, log = console.error }) {
     await mail(o.id + '-buyer', test ? TEAM : o.email, tag + 'Your ' + plan + ' order with AI Gents', [
       'Hi ' + (clip(o.contact_name, 60).split(' ')[0] || 'there') + ',',
       'Thank you. We have your order for ' + o.business + '.',
-      'What you get: the ' + tpl.toLowerCase() + ' website and its Command Center, with your name, logo, phone number and photos' + (o.plan === 'tailored' ? ', and your colors, wording and pages' : '') + '.',
+      'What you get: the ' + tpl[0].toLowerCase() + tpl.slice(1) + ' website and its Command Center, with your name, logo, phone number and photos' + (o.plan === 'tailored' ? ', and your colors, wording and pages' : '') + '.',
       'What you paid: ' + usd(o.paid_cents) + ' today (' + [o.setup_cents ? usd(o.setup_cents) + ' setup' : '', usd(o.monthly_cents) + ' for the first month', tax > 0 ? usd(tax) + ' sales tax' : ''].filter(Boolean).join(', ') + '). After that, ' + usd(o.monthly_cents) + ' plus any sales tax is charged to the same card every month until you cancel.',
       'What happens next: we write to ask for your logo, photos and web address. Then we send you your website and Command Center to look at, and nothing goes online until you say yes.',
       ...(o.setup_cents ? ['The setup fee is refundable until we start work.'] : []),

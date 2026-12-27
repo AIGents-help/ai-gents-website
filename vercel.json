@@ -54,7 +54,17 @@
     },
     {
       "source": "/sites/:path*",
-      "destination": "/digital-properties",
+      "destination": "/templates",
+      "permanent": false
+    },
+    {
+      "source": "/digital-properties",
+      "destination": "/templates",
+      "permanent": false
+    },
+    {
+      "source": "/digital-properties/:path*",
+      "destination": "/templates",
       "permanent": false
     }
   ]
