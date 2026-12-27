@@ -1,9 +1,10 @@
 // Office CRM billing: per client, the features we turn on, what each costs us, what we bill,
 // clear totals, and who pays and how. Also the same totals across every active client.
-// Amounts only: nothing here charges, invoices or contacts anyone. No card or bank numbers are
+// Amounts only, except the payment link (js/office-billing-links.js), which staff make and send themselves. No card or bank numbers are
 // ever stored (the database rejects long runs of digits in the billing text fields). Staff only.
 import { menuItems, menuGroups, priceText, toCents, dollars, toHours, hoursText, costOf, wageCents } from '/js/office-services.js';
 import { PROMOS, saleNow } from '/js/promo-price.js';
+import { linkPanel, linkWire } from '/js/office-billing-links.js';
 import { tasksOnTick, tasksOnUntick, monthlyTasks, serviceProgress } from '/js/office-service-tasks.js';
 
 export const FEATURES = 'ag_crm_features', BILLING = 'ag_crm_billing';
@@ -244,7 +245,7 @@ export function billingSection(p, rows, h, section) {
  const infoHtml = warn + (d.info ? '<dl class="crm-facts">' + fact('Bill to', info.bill_to) + fact('Contact', info.contact_name) + fact('Email', info.email) + fact('Phone', info.phone) + fact('Address', info.address) +
   fact('How they pay', label(PAY, info.pay_method)) + fact('Auto-pay', label(AUTOPAY, info.autopay)) + fact('Setup paid', day(info.setup_paid_on)) + fact('Received so far', got.length ? cash(got.reduce((t, x) => t + Number(x.amount_cents), 0)) + ', last on ' + day(got.map(x => x.paid_on).sort().pop()) : '') + fact('Monthly fee starts', day(info.monthly_starts)) +
   fact('Stripe customer', info.stripe_customer_id) + fact('Notes', info.notes) + '</dl>' : '<p class="tiny muted">No billing details yet.</p>') +
-  '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-info-edit>' + (d.info ? 'Edit billing details' : '+ Add billing details') + '</button></div>';
+  '<div class="crm-actions"><button type="button" class="btn alt small" data-bill-info-edit>' + (d.info ? 'Edit billing details' : '+ Add billing details') + '</button></div>' + (ours ? '' : linkPanel(p, rows, t.charge, h));
 
  const count = d.charges.length || d.features.length ? both(t.charge.once, t.charge.monthly) + (t.charge.yearly ? ' + ' + cash(t.charge.yearly) + '/yr' : '') : 'nothing yet';
  // Two sections: the services and their prices first, then what it adds up to and how they pay.
@@ -261,7 +262,7 @@ export function billingSection(p, rows, h, section) {
   figuresHtml(t, cash(d.wage).replace(/\.00$/, ''), h) + gift +
   fees + (fees ? '<div class="crm-actions"><button type="button" class="btn alt small" data-crm-value-custom>+ Add a charge</button></div>' : '') +
   '<h4 class="bill-h">Billing details</h4>' + infoHtml +
-  '<p class="tiny muted">Amounts only. Nothing here charges or invoices anyone. Never type card or bank numbers into The Office.</p>', { open: true }, h);
+  '<p class="tiny muted">Prices and ticks here never charge anyone. Only a payment link does, once the client uses it. Never type card or bank numbers into The Office.</p>', { open: true }, h);
 }
 
 // Totals across every active client, for the CRM list page.
@@ -303,6 +304,7 @@ export function billingWire({ root, supabase, prof, rows, h, notify, reload, for
  // New rows hang off the client account when there is one, so they stay put if other records are split off.
  const lead = prof.clients.find(c => c.status === 'active') || prof.clients[0];
  const anchor = lead ? 'ag_clients:' + lead.id : prof.key;
+ linkWire({ root, supabase, prof, rows, anchor, billing: d, h, notify, reload, formDialog });
  const money = (v, name) => { if (!v) return { ok: true, cents: null }; const c = toCents(v); if (c === null) { notify('Please enter ' + name + ' as a number, like 12 or 12.50.'); return { ok: false }; } return { ok: true, cents: c }; };
  const normUrl = v => { if (!v) return { ok: true, url: null }; let u = String(v).trim(); if (!/^https?:\/\//i.test(u) && !u.startsWith('/office')) u = 'https://' + u; u = u.replace(/^http:\/\//i, 'https://'); if (!safeUrl(u)) { notify('Please enter a web address, like dpughconcrete.com.'); return { ok: false }; } return { ok: true, url: u }; };
  const featureDialog = f => {
