@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI Front Desk preview | AI Gents</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" type="image/png" href="/images/logo-white.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;height:100dvh;background:#0c0c0c;color:#f5f4f0;font:15px/1.45 'DM Sans',system-ui,sans-serif}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #c8a96e}.bar img{width:30px;height:30px}.bar p{margin:0;flex:1;min-width:0}.bar b{color:#c8a96e}.bar span{color:#c3c6cf}
+iframe{flex:1;width:100%;border:0;background:#fff}.none{flex:1;display:grid;place-items:center;padding:24px;text-align:center;color:#c3c6cf}[hidden]{display:none!important}@media(max-width:600px){.bar{padding:8px 12px;font-size:13px}}</style></head>
+<body><header class="bar"><img src="/images/logo-white.png" alt=""><p><b>Private preview.</b> <span data-note>Loading the chat…</span></p></header><iframe title="The client's website" hidden></iframe><div class="none">One moment…</div>
+<script>
+(function () {
+  var k = new URLSearchParams(location.search).get('k') || '', note = document.querySelector('[data-note]'), none = document.querySelector('.none'), frame = document.querySelector('iframe');
+  var off = function () { note.textContent = ''; none.textContent = 'This preview link does not work. Open the client in The Office and use See preview again.'; };
+  if (!/^[a-f0-9]{32}$/.test(k)) return off();
+  var s = document.createElement('script'); s.src = '/js/site-agent.js'; s.setAttribute('data-preview', k);
+  s.addEventListener('front-desk-off', off); s.onerror = off;
+  s.addEventListener('front-desk-ready', function (e) {
+    var site = e.detail.site; note.textContent = (e.detail.on ? 'The chat is on for ' + (site || 'this client') + '.' : 'Nothing is on ' + (site || 'their site') + ' yet.') + ' Anything you send here is a test and goes only to AI Gents.';
+    if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(site)) { frame.src = 'https://' + site + '/'; frame.hidden = false; none.hidden = true; } else none.textContent = 'Add the website address in The Office to see the chat on top of it.';
+  });
+  document.body.appendChild(s);
+})();
+</script></body></html>

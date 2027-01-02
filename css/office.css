@@ -901,3 +901,19 @@ form[data-proposal-decision] .btn{white-space:normal}
 .rent-aigp{display:inline-block;text-decoration:none;cursor:help;color:#f0d49a;border-color:#6b5a32}
 .bill-paylink{border:1px solid var(--line);border-radius:10px;padding:2px 16px 14px;margin:16px 0}.bill-paylink p{margin:6px 0 10px}.bill-paylink a.btn{text-decoration:none}
 .mk-nets{border:1px solid #2a2a2e;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#121316}.mk-nets-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.mk-net{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 0;border-top:1px solid #222327}.mk-net:first-of-type{border-top:0}.mk-net-check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:14px;min-height:36px}.mk-net-check input{width:22px;height:22px;accent-color:var(--gold);flex:none}.mk-net.is-done .mk-net-check>span{color:#7be0a0}.mk-sugg{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);border:1px solid #5a4a2c;border-radius:20px;padding:1px 6px;margin-left:4px}.mk-net-preview{grid-column:1/-1}.mk-body .mk-net-preview>summary{font-size:12px;color:var(--muted);font-weight:400}
+
+/* AI Front Desk: the website chat on a client's record (js/office-site-agent.js) */
+.fdesk-top{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;flex-wrap:wrap;margin-bottom:16px}
+.fdesk-switch{display:flex;align-items:center;gap:14px;cursor:pointer;min-height:44px;flex:1 1 300px}
+.fdesk-switch input{appearance:none;flex:none;width:52px;height:30px;margin:0;padding:0;border:1px solid #6b717c;border-radius:30px;background:#2a2d33;position:relative;cursor:pointer;transition:background .15s}
+.fdesk-switch input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#d5d8dd;transition:transform .15s}
+.fdesk-switch input:checked{background:var(--gold);border-color:var(--gold)}.fdesk-switch input:checked::after{transform:translateX(22px);background:#121212}.fdesk-switch input:disabled{opacity:.5}
+.fdesk small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+.fdesk-fold{border-top:1px solid var(--line);margin-top:16px}.fdesk-fold+.fdesk-fold{margin-top:0}
+.fdesk-fold>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;color:var(--gold);font-weight:600;list-style:none}.fdesk-fold>summary::-webkit-details-marker{display:none}.fdesk-fold>summary::before{content:'▸'}.fdesk-fold[open]>summary::before{content:'▾'}
+.fdesk-fold .crm-plan{border-top:0;padding:0 0 10px}.fdesk-pair{display:grid;gap:0}.fdesk-pair input[type=color]{width:100%;height:46px;padding:5px;cursor:pointer}
+.fdesk-code{white-space:pre-wrap;overflow-wrap:anywhere;background:#0f1114;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13px;margin:0 0 12px}
+.fdesk-chat{border-top:1px solid var(--line)}.fdesk-chat>summary{cursor:pointer;padding:11px 0;list-style:none;display:flex;gap:10px;overflow-wrap:anywhere}.fdesk-chat>summary::-webkit-details-marker{display:none}.fdesk-chat>summary::before{content:'▸';color:var(--gold)}.fdesk-chat[open]>summary::before{content:'▾'}
+.fdesk-log{display:grid;gap:8px;padding:0 0 14px 20px}.fdesk-log p{margin:0;justify-self:start;max-width:min(88%,560px);padding:9px 13px;border-radius:12px;background:var(--raised);color:var(--text);overflow-wrap:anywhere}.fdesk-log .is-visitor{justify-self:end;background:#383222}
+@media(max-width:600px){.fdesk-top .btn{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.fdesk-switch input,.fdesk-switch input::after{transition:none}}
