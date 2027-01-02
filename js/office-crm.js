@@ -11,6 +11,7 @@ import { investigatePanel, investigateWire } from '/js/office-investigate.js';
 import { accountsSection, accountsWire } from '/js/office-crm-accounts.js';
 import { finishedScans, gradeText, reportUrl, scanSection, scanWire } from '/js/office-ai-scan.js';
 import { merchSection, merchWire } from '/js/office-merch.js';
+import { siteAgentSection, siteAgentWire } from '/js/office-site-agent.js';
 import { siteStatsSection, siteStatsWire } from '/js/office-site-stats.js';
 
 const SETTINGS = 'ag_crm_profile_settings', LINKS = 'ag_crm_links', INV = 'ag_crm_investigations';
@@ -363,6 +364,7 @@ function profilePage(p, model, rows, h, ctx = {}) {
  }
  out.push(scanSection(p, section, h, p.clients.length > 0 && p.status === 'active'));
  if (p.clients.length || p.valueItems.length || (rows.ag_crm_features || []).some(f => p.records.some(r => r.key === f.profile_key))) out.push(billingSection(p, rows, h, section));
+ out.push(siteAgentSection(p, rows, h, section));
  out.push(merchSection(p, rows, h, section));
  // The website's numbers and the accounts we work in: the same two panels for clients and our own sites.
  out.push(siteStatsSection(p, rows, h, section), accountsSection(p, rows, h, section));
@@ -543,6 +545,7 @@ export function crmWire({ root, supabase, rows, escape, notify, reload, userId, 
  billingWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run });
  investigateWire({ root, supabase, p: prof, rows, h, notify });
  accountsWire({ root, supabase, prof, rows, h, notify, reload, formDialog, run, userId });
+ siteAgentWire({ root, supabase, prof, rows, h, notify, reload, userId });
  siteStatsWire({ root });
  // Documents: bytes stay in the database row and are fetched only when opened.
  const upload = root.querySelector('[data-crm-doc-upload]');
