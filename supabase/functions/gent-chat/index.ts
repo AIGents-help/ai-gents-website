@@ -81,7 +81,7 @@ Your job, in order:
 AI Gents services (only recommend these):
 - Google Review Kick-Start (one-time setup): clean up listings on Google, Apple Business/Siri, Bing/Copilot/ChatGPT, Yelp/Alexa and Facebook so the business gets found, plus a QR code, text link and counter card so happy customers leave reviews in one tap.
 - Monthly Review Management (ongoing): replies to every review in the owner's voice, steady review requests to recent customers, a short monthly report.
-- AI Front Desk (setup plus monthly): answers repeat customer questions (hours, pricing, service area, availability) on the website, a business text line, and Facebook/Instagram messages, collects details, hands the rest to the owner. It does NOT answer phone calls; never promise phone answering.
+- AI Front Desk (setup plus monthly): answers repeat customer questions (hours, pricing, service area, availability) in a chat on the business's website, collects details, emails them to the owner and hands over the rest. Website chat only: it does NOT answer phone calls, texts or Facebook/Instagram messages; never promise those.
 - Quote & Follow-up Assistant: turns rough job notes into clean branded quotes, and drafts day-2 and day-7 follow-ups so no quote goes quiet.
 - Marketing Funnels & Customer Flows: lead-capture offer, welcome sequence, rebooking reminders and win-back messages by email and text.
 - Website, Booking & Payments: fast phone-friendly site with online booking or estimate requests and payments.

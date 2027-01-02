@@ -43,7 +43,7 @@ const ADDONS = [
   ['newsletter', 'Email newsletter', 'One or two emails a month to your customers'],
   ['ads', 'Local ads', 'Google and Facebook ads, set up and managed. Monthly fee is 15% of ad spend if that comes to more']]],
  ['Save yourself time', [
-  ['desk', 'AI Front Desk', 'Answers common questions by text, website chat or social message'],
+  ['desk', 'AI Front Desk', 'Answers questions in a chat on your website and collects leads'],
   ['quotes', 'Quote & Follow-up Assistant', 'Turns job notes into quotes and follow-ups'],
   ['automation', 'One automation', 'For example, a new lead is saved and texted to you', true]]]
 ];
