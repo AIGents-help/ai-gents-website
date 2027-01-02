@@ -15,7 +15,7 @@
 .gent-head img{border-radius:50%;border:1px solid var(--g-gold);padding:3px;background:#11141a}
 .gent-head>div{flex:1;min-width:0}
 .gent-name{margin:0;font:500 1.12rem/1.2 var(--serif,Georgia,serif);color:var(--g-white)}
-.gent-sub{margin:0;font-size:.78rem;color:var(--g-muted)}
+.gent-sub{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.78rem;color:var(--g-muted)}
 .gent-tony{background:none;border:1px solid var(--g-rule);color:var(--g-gold);border-radius:999px;padding:6px 11px;font:600 .78rem var(--sans,system-ui);cursor:pointer;white-space:nowrap}
 .gent-tony:hover{border-color:var(--g-gold)}
 .gent-close{background:none;border:0;color:var(--g-muted);font-size:1.5rem;line-height:1;padding:2px 4px;cursor:pointer}
@@ -49,6 +49,31 @@
 .gent-input :disabled{opacity:.5;cursor:not-allowed}
 .gent-fine{margin:0;padding:0 12px 10px;background:#0c0c0c;font-size:.7rem;color:#8e95ab}
 .gent-fine a{color:inherit}
+.gent-talk{display:inline-flex;align-items:center;gap:5px;background:var(--g-gold);border:1px solid var(--g-gold);color:#0c0c0c;border-radius:999px;padding:6px 12px 6px 9px;font:600 .78rem var(--sans,system-ui);cursor:pointer;white-space:nowrap}
+.gent-talk[hidden]{display:none}
+.gent-panel.is-voice .gent-log,.gent-panel.is-voice .gent-input,.gent-panel.is-voice .gent-fine,.gent-panel.is-voice .gent-talk,.gent-panel.is-voice .gent-tony{display:none}
+.gent-voice{--level:0;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:20px 24px calc(20px + env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 32%,rgba(200,169,110,.16),transparent 62%)}
+.gent-voice [hidden],.gent-voice[hidden]{display:none}
+.gv-test{margin:0;padding:5px 12px;border:1px solid var(--g-rule);border-radius:999px;font-size:.78rem;color:var(--g-muted)}
+.gv-orb{position:relative;flex:none;width:132px;height:132px;margin:auto auto 26px;display:grid;place-items:center;border-radius:50%;background:#000;border:1px solid var(--g-gold)}
+.gv-orb img{width:88px;height:88px}
+.gv-orb i{position:absolute;inset:-1px;border-radius:50%;border:2px solid var(--g-gold);opacity:0}
+.gent-voice[data-state=live] .gv-orb i:first-child{opacity:.75;transform:scale(calc(1 + var(--level)*.16));transition:transform .09s linear}
+.gent-voice[data-state=live] .gv-orb i:nth-child(2){opacity:.3;transform:scale(calc(1.06 + var(--level)*.38));transition:transform .16s linear}
+.gent-voice[data-state=live][data-mode=speaking] .gv-orb{box-shadow:0 0 46px rgba(200,169,110,.35)}
+.gent-voice[data-state=connecting] .gv-orb i:first-child{opacity:1;border-color:var(--g-gold) transparent transparent;animation:gv-spin 1s linear infinite}
+@keyframes gv-spin{to{transform:rotate(360deg)}}
+.gv-status{margin:0;font:500 1.5rem/1.25 var(--serif,Georgia,serif);color:var(--g-white)}
+.gv-note{margin:8px 0 0;max-width:34ch;font-size:.92rem;line-height:1.5;color:var(--g-muted);font-variant-numeric:tabular-nums}
+.gv-caption{margin:16px 0 0;width:100%;min-height:4.5em;max-height:7.5em;overflow-y:auto;font-size:1rem;line-height:1.5;color:var(--g-white)}
+.gent-voice:not([data-state=live]) .gv-caption{display:none}
+.gv-actions{display:flex;justify-content:center;gap:12px;width:100%;margin:22px 0 auto}
+.gv-actions button{min-height:50px;min-width:124px;border-radius:999px;padding:0 24px;font:600 1rem var(--sans,system-ui);cursor:pointer;border:1px solid var(--g-gold);background:transparent;color:var(--g-white)}
+.gv-actions .gv-start{background:var(--g-gold);color:#0c0c0c}
+.gv-actions .gv-end{background:#b3402e;border-color:#b3402e;color:#fff}
+.gv-actions .gv-mute[aria-pressed=true]{background:var(--g-white);border-color:var(--g-white);color:#0c0c0c}
+.gv-back{min-height:44px;margin-top:10px;padding:0 16px;background:none;border:0;color:var(--g-gold);font:600 .95rem var(--sans,system-ui);cursor:pointer}
+.gent button:focus-visible{outline:2px solid var(--g-white);outline-offset:2px}
 .gent-hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:-6px 0 34px;font-size:1rem;color:var(--g-muted,#c3c6cf)}
 .gent-hero-cta .button{margin:0;border-radius:999px;background:transparent;color:var(--gold);min-height:46px;padding:11px 20px}
 .gent-hero-cta .button:hover{background:rgba(200,169,110,.12)}
@@ -56,7 +81,9 @@
   .gent{right:12px;bottom:12px}
   .gent-panel{position:fixed;inset:0;width:auto;height:auto;border-radius:0;border:0}
   .gent.is-open .gent-launcher{display:none}
+  /* The full-screen chat comes first; the cookie notice is back as soon as it closes. */
+  body:has(.gent.is-open) .ag-cookie{display:none}
   .gent-launcher span{font-size:.9rem}
   .gent-row{flex-direction:column}
 }
-@media (prefers-reduced-motion:reduce){.gent-typing span{animation:none}}
+@media (prefers-reduced-motion:reduce){.gent-typing span{animation:none}.gent-voice .gv-orb i{transform:none!important;transition:none!important}.gent-voice[data-state=connecting] .gv-orb i:first-child{animation-duration:4s}}

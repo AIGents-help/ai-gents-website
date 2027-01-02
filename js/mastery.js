@@ -148,6 +148,8 @@
     if (!skipModal) {
       var shown = false;
       var show = function () {
+        // Never interrupt someone who is talking or typing with the Gent.
+        if (!shown && document.querySelector('.gent.is-open')) { clearTimeout(timer); timer = setTimeout(show, 10000); return; }
         if (shown || document.querySelector('dialog[open]')) return; shown = true;
         ls.set('obm_modal_at', String(Date.now()));
         var d = document.createElement('dialog'); d.className = 'obm-modal'; d.setAttribute('aria-labelledby', 'obm-modal-h');

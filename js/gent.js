@@ -19,7 +19,18 @@
 
   var state = load() || { id: newId(), messages: [], service: 'Not clear yet', summary: '', formShown: false, done: false, closed: false };
   var busy = false;
-  var root, log, input, sendBtn, panel, launcher, bubble;
+  var root, log, input, sendBtn, panel, launcher, bubble, talkBtn;
+
+  // Live voice (js/gent-voice.js, loaded only when voice is on). A private test link, /?voice=KEY, opens it early.
+  var VOICE = ENDPOINT.replace('gent-chat', 'gent-voice');
+  var VOICE_KEY = 'aigents-gent-voice';
+  var voiceKey = (new URLSearchParams(location.search).get('voice') || '').toLowerCase();
+  var voiceLink = /^[a-f0-9]{32}$/.test(voiceKey);
+  var voiceAsked = false;
+  if (voiceLink) {
+    try { sessionStorage.setItem(VOICE_KEY, voiceKey); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.hash);
+  } else { try { voiceKey = sessionStorage.getItem(VOICE_KEY) || ''; } catch (e) { voiceKey = ''; } }
 
   function newId() { return (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)); }
   function load() { try { return JSON.parse(sessionStorage.getItem(STORE)); } catch (e) { return null; } }
@@ -42,6 +53,7 @@
       '<section class="gent-panel" id="gent-panel" role="dialog" aria-label="Chat with the Gent" hidden>' +
         '<header class="gent-head"><img src="/images/logo-white.png" alt="" width="38" height="38">' +
           '<div><p class="gent-name">The Gent</p><p class="gent-sub">AI concierge · AI Gents</p></div>' +
+          '<button class="gent-talk" type="button" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6.5-3.5a1 1 0 0 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 0 0-2 0 6.5 6.5 0 0 0 5.5 6.42V20.5a1 1 0 0 0 2 0v-2.58a6.5 6.5 0 0 0 5.5-6.42Z"/></svg>Talk</button>' +
           '<button class="gent-tony" type="button">Talk to Tony</button>' +
           '<button class="gent-close" type="button" aria-label="Close chat">×</button></header>' +
         '<div class="gent-log" aria-live="polite"></div>' +
@@ -59,6 +71,8 @@
     input = root.querySelector('#gent-text');
     sendBtn = root.querySelector('.gent-input button');
 
+    talkBtn = root.querySelector('.gent-talk');
+
     launcher.addEventListener('click', function () { panel.hidden ? open() : close(); });
     root.querySelector('.gent-close').addEventListener('click', close);
     root.querySelector('.gent-bubble-open').addEventListener('click', open);
@@ -74,6 +88,7 @@
     });
 
     render();
+    if (voiceLink) open();
     if (!state.closed && !state.messages.length) setTimeout(function () { if (panel.hidden) bubble.hidden = false; }, 3500);
   }
 
@@ -84,9 +99,11 @@
     root.classList.add('is-open');
     state.closed = true; save();
     scroll();
+    checkVoice();
     if (window.matchMedia('(min-width:700px)').matches && !input.disabled) input.focus();
   }
   function close() {
+    if (window.GentVoice) window.GentVoice.leave();
     panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); root.classList.remove('is-open'); launcher.focus();
   }
 
@@ -137,12 +154,62 @@
     if (!on && t) t.remove();
   }
 
-  function post(payload) {
-    return fetch(ENDPOINT, {
-      method: 'POST',
+  function post(payload, url, keepalive) {
+    return fetch(url || ENDPOINT, {
+      method: 'POST', keepalive: !!keepalive,
       headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON },
       body: JSON.stringify(payload)
     }).then(function (r) { return r.json(); });
+  }
+
+  // Asks once whether voice is on, then shows Talk. The typed chat never waits for this.
+  function checkVoice() {
+    if (voiceAsked) return;
+    voiceAsked = true;
+    post({ action: 'status', key: voiceKey }, VOICE).then(function (res) {
+      if (!res.on && !res.waiting) return;
+      var s = document.createElement('script');
+      s.src = '/js/gent-voice.js';
+      s.onload = function () {
+        window.GentVoice.init({
+          panel: panel, seconds: res.seconds, test: res.test, waiting: res.waiting,
+          call: function (payload, keepalive) { payload.key = voiceKey; return post(payload, VOICE, keepalive); },
+          finished: afterCall
+        });
+        talkBtn.hidden = false;
+        talkBtn.addEventListener('click', window.GentVoice.show);
+        if (voiceLink) window.GentVoice.show();
+      };
+      document.body.appendChild(s);
+    }).catch(function () {});
+  }
+
+  // The spoken conversation joins the typed one, so Tony gets it with the visitor's details.
+  function afterCall(lines) {
+    if (lines.length) {
+      var chips = log.querySelector('.gent-chips'); if (chips) chips.remove();
+      var form = log.querySelector('.gent-form'); if (form) form.remove();
+      lines.forEach(function (m) {
+        state.messages.push({ role: m.role, content: m.content, voice: true });
+        bubbleMsg(m.role, m.content);
+        if (m.role === 'assistant') SPOKEN.forEach(function (x) { if (x[0].test(m.content)) state.service = x[1]; });
+      });
+      save();
+      if (!state.done && lines.some(function (m) { return m.role === 'user'; })) showForm(false);
+    }
+    scroll();
+  }
+  var SPOKEN = [
+    [/review kick-?\s?start/i, 'Google Review Kick-Start'], [/review management/i, 'Monthly Review Management'], [/front desk/i, 'AI Front Desk'],
+    [/follow-?\s?up assistant/i, 'Quote & Follow-up Assistant'], [/marketing funnel|customer flow/i, 'Marketing Funnels & Customer Flows'],
+    [/website, booking/i, 'Website, Booking & Payments'], [/command center/i, 'Proprietary Command Center'], [/decision dashboard/i, 'Data & Decision Dashboard']
+  ];
+
+  // A call has many short turns. The typed chat only needs the last few, or it would hit its own turn limit.
+  function forChat() {
+    var spoken = state.messages.filter(function (m) { return m.voice; }).slice(-4);
+    return state.messages.filter(function (m) { return !m.voice || spoken.indexOf(m) > -1; })
+      .map(function (m) { return { role: m.role, content: m.content }; });
   }
 
   function send(text) {
@@ -155,7 +222,7 @@
     bubbleMsg('user', text);
     input.value = ''; grow();
     typing(true);
-    post({ action: 'chat', session_id: state.id, messages: state.messages })
+    post({ action: 'chat', session_id: state.id, messages: forChat() })
       .then(function (res) {
         typing(false);
         var reply = null;
